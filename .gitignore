@@ -57,3 +57,6 @@ fly.toml.local
 .vercel
 .netlify
 .neon
+
+*storybook.log
+storybook-static

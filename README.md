@@ -1,27 +1,27 @@
 # Jastip Monorepo
 
-Multi-tenant Jastip Management System dengan:
+Multi-tenant Jastip Management System with:
 - **Backend**: Express + Prisma + SQLite (Fly.io)
 - **Dashboard**: Next.js Admin Panel (Vercel)
 - **POS**: Next.js Point of Sale (Vercel)
 
-## Struktur Project
+## Project Structure
 
 ```
 jastip-monorepo/
-├── apps/
-│   ├── backend/          # Express API Server
-│   ├── dashboard/        # Next.js Admin Dashboard
-│   └── pos/              # Next.js POS/Kasir
-├── packages/
-│   ├── shared-types/     # Prisma schema + TypeScript types
-│   ├── ui/               # Shared React components
-│   ├── api-client/       # React Query hooks + API client
-│   ├── auth/             # JWT auth utilities
-│   └── config/           # Shared configs (TS, ESLint, Tailwind)
-├── turbo.json            # Turborepo config
-├── pnpm-workspace.yaml   # pnpm workspaces
-└── package.json          # Root package.json
+apps/
+  backend/          # Express API Server
+  dashboard/        # Next.js Admin Dashboard
+  pos/              # Next.js POS/Kasir
+packages/
+  shared-types/     # Prisma schema + TypeScript types
+  ui/               # Shared React components
+  api-client/       # React Query hooks + API client
+  auth/             # JWT auth utilities
+  config/           # Shared configs (TS, ESLint, Tailwind)
+turbo.json            # Turborepo config
+pnpm-workspace.yaml   # pnpm workspaces
+package.json          # Root package.json
 ```
 
 ## Quick Start
@@ -29,8 +29,8 @@ jastip-monorepo/
 ### Prerequisites
 - Node.js 20+
 - pnpm 9+
-- Fly.io CLI (untuk backend)
-- Vercel CLI (untuk dashboard & POS)
+- Fly.io CLI (for backend)
+- Vercel CLI (for dashboard and POS)
 
 ### Local Development
 
@@ -45,7 +45,7 @@ pnpm db:generate
 pnpm dev
 ```
 
-Atau jalankan terpisah:
+Or run separately:
 ```bash
 # Terminal 1 - Backend
 cd apps/backend && pnpm dev
@@ -117,7 +117,7 @@ flyctl deploy
 flyctl certs add api.jastip.com admin.jastip.com toko-a.jastip.com toko-b.jastip.com
 ```
 
-### Dashboard & POS (Vercel)
+### Dashboard and POS (Vercel)
 ```bash
 # Login to Vercel
 vercel login
@@ -148,54 +148,3 @@ Set these secrets in GitHub repository settings:
 - Subdomain-based: `toko-a.jastip.com`, `toko-b.jastip.com`
 - Header-based: `x-tenant-slug: toko-a`
 - JWT claims: `tenantId`, `tenantSlug`
-
-### Roles
-- `SUPER_ADMIN` - Akses semua toko, CRUD tenant, global rules
-- `ADMIN_TENANT` - CRUD menu, orders, rules, analytics per toko
-- `STAFF` - POS operations, create orders, view menu
-
-### Jastip Rules Engine
-- `PER_UNIT` - Fee per item yang include jastip
-- `PER_MULTIPLE` - Fee per kelipatan (default 6 pcs)
-- `PER_ORDER` - Flat fee per order
-- `TIERED` - Berlapis (qty 1-5: 2k, 6-10: 1.5k, 11+: 1k)
-
-Global rules bisa di-override per tenant.
-
-## API Endpoints
-
-Base URL: `https://api.jastip.com`
-
-| Module | Endpoints |
-|--------|-----------|
-| Auth | `POST /auth/login`, `POST /auth/refresh`, `GET /auth/me` |
-| Tenants (SA) | `GET/POST /api/tenants`, `GET/PATCH/DELETE /api/tenants/:id` |
-| Users | `GET/POST /api/users`, `GET/PATCH/DELETE /api/users/:id` |
-| Restaurants | `GET/POST /api/restaurants`, `GET/PATCH/DELETE /api/restaurants/:id` |
-| Menu | `GET/POST /api/menu`, `GET/PATCH/DELETE /api/menu/:id`, `POST /api/menu/bulk` |
-| Orders | `GET/POST /api/orders`, `POST /api/orders/preview`, `PATCH /api/orders/:id/status` |
-| Customers | `GET/POST /api/customers`, `GET/PATCH/DELETE /api/customers/:id` |
-| Jastip Rules | `GET/PATCH /api/jastip-rules/global`, `GET/PATCH /api/jastip-rules/tenant` |
-| Settings | `GET/PATCH /api/settings` |
-| Analytics | `GET /api/analytics/sales`, `GET /api/analytics/top-items`, `GET /api/analytics/by-category` |
-
-## Demo Accounts
-
-| Email | Password | Role | Tenant |
-|-------|----------|------|--------|
-| admin@jastip.com | password123 | SUPER_ADMIN | Toko A |
-| admin@toko-a.com | password123 | ADMIN_TENANT | Toko A |
-| staff@toko-a.com | password123 | STAFF | Toko A |
-| admin@toko-b.com | password123 | ADMIN_TENANT | Toko B |
-| staff@toko-b.com | password123 | STAFF | Toko B |
-
-## Cost Optimization (Free Tier)
-
-- **Backend**: Fly.io scale-to-zero (`min_machines_running = 0`) + 1GB SQLite volume
-- **Dashboard**: Vercel Hobby (gratis)
-- **POS**: Vercel Hobby (gratis)
-- **Total**: ~$0-4/bulan (dalam $5 Fly.io credit)
-
-## License
-
-MIT

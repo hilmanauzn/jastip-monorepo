@@ -14,7 +14,7 @@ interface SalesChartProps {
   data: ChartDataPoint[];
   height?: number;
   showGrid?: boolean;
-  accentColor?: string;
+  color?: string;
   className?: string;
 }
 
@@ -22,7 +22,7 @@ export function SalesChart({
   data,
   height = 200,
   showGrid = true,
-  accentColor = 'from-primary-500 to-emerald-400',
+  color = 'currentColor',
   className,
 }: SalesChartProps) {
   if (!data || data.length === 0) return null;
@@ -37,17 +37,14 @@ export function SalesChart({
   const plotWidth = width - padding.left - padding.right;
   const plotHeight = chartHeight - padding.top - padding.bottom;
 
-  // Calculate points for the line
   const points = data.map((d, i) => {
     const x = padding.left + (i / (data.length - 1)) * plotWidth;
     const y = padding.top + plotHeight - ((d.value - minValue) / range) * plotHeight;
     return `${x},${y}`;
   }).join(' ');
 
-  // Area fill path
   const areaPath = `M${padding.left},${padding.top + plotHeight} L${points} L${padding.left + plotWidth},${padding.top + plotHeight} Z`;
 
-  // Grid lines
   const gridLines = showGrid
     ? [0.25, 0.5, 0.75].map((ratio) => {
         const y = padding.top + plotHeight - ratio * plotHeight;
@@ -66,7 +63,6 @@ export function SalesChart({
       })
     : null;
 
-  // Labels
   const firstLabel = data[0].label || data[0].date;
   const lastLabel = data[data.length - 1].label || data[data.length - 1].date;
 
@@ -79,6 +75,7 @@ export function SalesChart({
         className="w-full h-full"
         role="img"
         aria-label="Sales trend chart"
+        style={{ color }}
       >
         <defs>
           <linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1">
@@ -86,16 +83,10 @@ export function SalesChart({
             <stop offset="100%" stopColor="currentColor" stopOpacity={0} />
           </linearGradient>
         </defs>
-        
+
         {gridLines}
-        
-        {/* Area fill */}
-        <path
-          d={areaPath}
-          fill="url(#chartGradient)"
-        />
-        
-        {/* Line */}
+
+        <path d={areaPath} fill="url(#chartGradient)" />
         <path
           d={`M${points}`}
           fill="none"
@@ -104,8 +95,7 @@ export function SalesChart({
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-        
-        {/* Points */}
+
         {data.map((d, i) => {
           const x = padding.left + (i / (data.length - 1)) * plotWidth;
           const y = padding.top + plotHeight - ((d.value - minValue) / range) * plotHeight;
@@ -122,14 +112,12 @@ export function SalesChart({
         })}
       </svg>
 
-      {/* Axis labels */}
-      <div className="flex justify-between mt-2 text-xs text-gray-500 dark:text-gray-400">
+      <div className="flex justify-between mt-2 text-xs text-muted-foreground">
         <span>{firstLabel}</span>
         <span>{lastLabel}</span>
       </div>
 
-      {/* Value labels */}
-      <div className="flex justify-between mt-1 text-xs font-medium text-gray-900 dark:text-white">
+      <div className="flex justify-between mt-1 text-xs font-medium text-foreground">
         <span>{formatCurrency(maxValue)}</span>
         <span>{formatCurrency(minValue)}</span>
       </div>
@@ -144,24 +132,33 @@ interface MiniChartProps {
   className?: string;
 }
 
-export function MiniChart({ data, height = 60, color = 'text-primary-500', className }: MiniChartProps) {
+export function MiniChart({ data, height = 60, color = 'text-primary', className }: MiniChartProps) {
   if (!data || data.length === 0) return null;
 
   const maxValue = Math.max(...data);
   const minValue = Math.min(...data);
   const range = maxValue - minValue || 1;
   const width = 100;
-  const plotHeight = height - 10;
+  const chartHeight = height - 10;
+  const padding = { top: 5, right: 5, bottom: 5, left: 5 };
+  const plotWidth = width - padding.left - padding.right;
+  const plotHeight = chartHeight - padding.top - padding.bottom;
 
   const points = data.map((d, i) => {
-    const x = (i / (data.length - 1)) * width;
-    const y = plotHeight - ((d - minValue) / range) * plotHeight;
+    const x = padding.left + (i / (data.length - 1)) * plotWidth;
+    const y = padding.top + plotHeight - ((d - minValue) / range) * plotHeight;
     return `${x},${y}`;
   }).join(' ');
 
   return (
-    <div className={cn('relative w-full h-full', className)}>
-      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="w-full h-full">
+    <div className={cn('w-full h-full', className)}>
+      <svg
+        width={width}
+        height={chartHeight}
+        viewBox={`0 0 ${width} ${chartHeight}`}
+        className={cn('w-full h-full', color)}
+        style={{ color }}
+      >
         <path
           d={`M${points}`}
           fill="none"
@@ -170,14 +167,49 @@ export function MiniChart({ data, height = 60, color = 'text-primary-500', class
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-        {data.map((d, i) => {
-          const x = (i / (data.length - 1)) * width;
-          const y = plotHeight - ((d - minValue) / range) * plotHeight;
-          return (
-            <circle key={i} cx={x} cy={y} r={2} fill="currentColor" />
-          );
-        })}
       </svg>
+    </div>
+  );
+}
+
+interface BarChartProps {
+  data: Array<{ label: string; value: number; color?: string }>;
+  height?: number;
+  className?: string;
+}
+
+export function BarChart({ data, height = 200, className }: BarChartProps) {
+  if (!data || data.length === 0) return null;
+
+  const maxValue = Math.max(...data.map((d) => d.value));
+  const barWidth = 100 / data.length * 0.6;
+  const gap = 100 / data.length * 0.4;
+
+  return (
+    <div className={cn('w-full h-full flex items-end justify-center gap-2', className)} style={{ height }}>
+      {data.map((d, i) => {
+        const barHeight = maxValue > 0 ? (d.value / maxValue) * (height - 40) : 0;
+        return (
+          <div
+            key={i}
+            className="flex flex-col items-center w-full"
+            style={{ width: `${barWidth}%`, flexShrink: 0 }}
+          >
+            <div
+              className={cn(
+                'rounded-t transition-all duration-500 ease-out bg-current',
+                d.color || 'bg-primary'
+              )}
+              style={{ height: `${barHeight}px`, width: '100%' }}
+              role="img"
+              aria-label={`${d.label}: ${formatCurrency(d.value)}`}
+            />
+            <span className="mt-2 text-xs text-muted-foreground text-center truncate w-[60px]">
+              {d.label}
+            </span>
+          </div>
+        );
+      })}
     </div>
   );
 }

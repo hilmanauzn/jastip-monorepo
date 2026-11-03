@@ -50,6 +50,11 @@ export default function LoginForm() {
   const [formError, setFormError] = useState('');
   const [selectedDemo, setSelectedDemo] = useState<typeof demoAccounts[0] | null>(null);
   const [isDark, setIsDark] = useState(true);
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   const {
     register,
@@ -92,14 +97,20 @@ export default function LoginForm() {
     });
   };
 
-  const containerVariants = {
+  const containerVariants = isMounted ? {
     hidden: { opacity: 0, y: 30 },
     visible: { opacity: 1, y: 0, transition: { duration: 0.6, staggerChildren: 0.08 } },
+  } : {
+    hidden: { opacity: 1, y: 0 },
+    visible: { opacity: 1, y: 0 },
   };
 
-  const itemVariants = {
+  const itemVariants = isMounted ? {
     hidden: { opacity: 0, y: 20 },
     visible: { opacity: 1, y: 0, transition: { duration: 0.4 } },
+  } : {
+    hidden: { opacity: 1, y: 0 },
+    visible: { opacity: 1, y: 0 },
   };
 
   const getTenantFromDomain = () => {
@@ -139,7 +150,7 @@ export default function LoginForm() {
 
   return (
     <motion.div
-      initial="hidden"
+      initial={isMounted ? "hidden" : false}
       animate="visible"
       variants={containerVariants}
       className="min-h-screen flex items-center justify-center relative overflow-hidden transition-colors duration-300"
@@ -160,19 +171,19 @@ export default function LoginForm() {
         <motion.div
           className="absolute top-1/4 right-1/4 w-72 h-72 rounded-full blur-3xl"
           style={{ background: `radial-gradient(circle, ${styles.accent}33 0%, transparent 70%)` }}
-          initial={{ scale: 0, opacity: 0 }}
+          initial={isMounted ? { scale: 0, opacity: 0 } : false}
           animate={{ scale: 1, opacity: 1, transition: { duration: 1.5, delay: 0.2 } }}
         />
         <motion.div
           className="absolute bottom-1/4 left-1/4 w-72 h-72 rounded-full blur-3xl"
           style={{ background: `radial-gradient(circle, ${styles.accent}22 0%, transparent 70%)` }}
-          initial={{ scale: 0, opacity: 0 }}
+          initial={isMounted ? { scale: 0, opacity: 0 } : false}
           animate={{ scale: 1, opacity: 1, transition: { duration: 1.5, delay: 0.5 } }}
         />
         <motion.div
           className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] rounded-full blur-3xl"
           style={{ background: `radial-gradient(circle, ${styles.accent}11 0%, transparent 70%)` }}
-          initial={{ scale: 0 }}
+          initial={isMounted ? { scale: 0 } : false}
           animate={{ scale: 1, transition: { duration: 2, delay: 0.8 } }}
         />
       </div>

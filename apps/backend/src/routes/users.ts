@@ -37,6 +37,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<Respon
   const page = parseInt(req.query.page as string) || 1;
   const limit = parseInt(req.query.limit as string) || 20;
   const search = req.query.search as string;
+  const role = req.query.role as string;
   const skip = (page - 1) * limit;
 
   const tenantId = req.user!.role === 'SUPER_ADMIN' ? req.query.tenantId as string : req.user!.tenantId;
@@ -51,6 +52,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<Respon
           ],
         }
       : {}),
+    ...(role && ['ADMIN_TENANT', 'STAFF', 'SUPER_ADMIN'].includes(role) ? { role } : {}),
   };
 
   const [users, total] = await Promise.all([

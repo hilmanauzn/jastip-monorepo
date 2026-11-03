@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { cn } from '../utils/cn';
+import { AvatarRoot, AvatarImage, AvatarFallback } from './ui/avatar';
 
 interface AvatarProps {
   src?: string;
@@ -18,29 +19,16 @@ const sizeMap = {
   xl: 'w-16 h-16 text-lg',
 };
 
-export function Avatar({
-  src,
-  alt,
-  size = 'md',
-  className,
-  fallback,
-}: AvatarProps) {
+export function Avatar({ src, alt, size = 'md', className, fallback }: AvatarProps) {
   return (
-    <div
-      className={cn(
-        'relative flex-shrink-0 overflow-hidden rounded-full border border-gray-200 bg-gray-100 dark:border-gray-600 dark:bg-gray-700',
-        sizeMap[size],
-        className
-      )}
+    <AvatarRoot
+      className={cn('border border-border bg-muted', sizeMap[size], className)}
     >
-      {src ? (
-        <img src={src} alt={alt || 'User'} className="w-full h-full object-cover" />
-      ) : (
-        <div className="flex items-center justify-center w-full h-full text-gray-500 dark:text-gray-400 font-medium">
-          {fallback || (alt ? alt.charAt(0).toUpperCase() : '?')}
-        </div>
-      )}
-    </div>
+      {src ? <AvatarImage src={src} alt={alt || 'User'} /> : null}
+      <AvatarFallback className={sizeMap[size]}>
+        {fallback || (alt ? alt.charAt(0).toUpperCase() : '?')}
+      </AvatarFallback>
+    </AvatarRoot>
   );
 }
 
@@ -51,12 +39,7 @@ interface AvatarGroupProps {
   className?: string;
 }
 
-export function AvatarGroup({
-  avatars,
-  maxVisible = 4,
-  size = 'md',
-  className,
-}: AvatarGroupProps) {
+export function AvatarGroup({ avatars, maxVisible = 4, size = 'md', className }: AvatarGroupProps) {
   const hiddenCount = avatars.length - maxVisible;
 
   return (
@@ -68,10 +51,12 @@ export function AvatarGroup({
       ))}
       {hiddenCount > 0 && (
         <div className="-ml-2 relative z-10">
-          <div className={cn(
-            'flex items-center justify-center w-8 h-8 rounded-full border border-gray-200 bg-gray-100 text-gray-500 text-xs font-medium dark:border-gray-600 dark:bg-gray-700 dark:text-gray-400',
-            sizeMap[size]
-          )}>
+          <div
+            className={cn(
+              'flex items-center justify-center rounded-full border border-border bg-muted text-xs font-medium text-muted-foreground',
+              sizeMap[size]
+            )}
+          >
             +{hiddenCount}
           </div>
         </div>

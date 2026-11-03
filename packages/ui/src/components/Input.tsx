@@ -2,43 +2,128 @@
 
 import * as React from 'react';
 import { cn } from '../utils/cn';
+import { InputPrimitive } from './ui/input';
 
-interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
+export interface InputProps
+  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size'> {
   label?: string;
   error?: string;
   helperText?: string;
+  leftIcon?: React.ReactNode;
+  rightIcon?: React.ReactNode;
+  leftElement?: React.ReactNode;
+  rightElement?: React.ReactNode;
+  size?: 'sm' | 'md' | 'lg';
 }
 
+const sizeClasses = {
+  sm: 'h-10 px-3 text-sm',
+  md: 'h-12 px-4 text-base',
+  lg: 'h-14 px-4 text-lg',
+};
+
+const labelSizeClasses = {
+  sm: 'text-xs',
+  md: 'text-sm',
+  lg: 'text-sm',
+};
+
+const iconBoxClasses = {
+  sm: 'w-10',
+  md: 'w-12',
+  lg: 'w-12',
+};
+
+/** Input — shadcn primitive + label/error/helper/icons wrapper. */
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, label, error, helperText, id, ...props }, ref) => {
+  (
+    {
+      className,
+      label,
+      error,
+      helperText,
+      id,
+      leftIcon,
+      rightIcon,
+      leftElement,
+      rightElement,
+      size = 'md',
+      required,
+      ...props
+    },
+    ref
+  ) => {
     const inputId = id || React.useId();
+    const errorId = `${inputId}-error`;
+    const helperId = `${inputId}-helper`;
+    const hasLeft = !!leftIcon || !!leftElement;
+    const hasRight = !!rightIcon || !!rightElement;
+    const describedBy =
+      [error && errorId, helperText && !error && helperId].filter(Boolean).join(' ') || undefined;
+
     return (
       <div className="w-full">
         {label && (
-          <label htmlFor={inputId} className="block text-sm font-medium text-gray-700 mb-1">
+          <label
+            htmlFor={inputId}
+            className={cn('block font-medium text-foreground mb-1.5', labelSizeClasses[size])}
+          >
             {label}
+            {required && (
+              <span className="text-destructive ml-0.5" aria-hidden="true">
+                *
+              </span>
+            )}
           </label>
         )}
-        <input
-          id={inputId}
-          type={props.type}
-          className={cn(
-            'flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-white file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
-            error && 'border-red-500 focus-visible:ring-red-500',
-            className
+        <div className="relative">
+          {hasLeft && (
+            <div
+              className={cn(
+                'absolute inset-y-0 left-0 flex items-center justify-center text-muted-foreground',
+                leftElement ? 'pointer-events-auto' : 'pointer-events-none',
+                iconBoxClasses[size]
+              )}
+              aria-hidden={leftElement ? undefined : 'true'}
+            >
+              {leftElement || leftIcon}
+            </div>
           )}
-          ref={ref}
-          aria-invalid={error ? 'true' : 'false'}
-          aria-describedby={error ? `${inputId}-error` : helperText ? `${inputId}-helper` : undefined}
-          {...props}
-        />
+          <InputPrimitive
+            id={inputId}
+            ref={ref}
+            aria-invalid={error ? 'true' : 'false'}
+            aria-describedby={describedBy}
+            aria-required={required}
+            className={cn(
+              sizeClasses[size],
+              hasLeft && (size === 'sm' ? 'pl-10' : 'pl-12'),
+              hasRight && (size === 'sm' ? 'pr-10' : 'pr-12'),
+              error && 'border-destructive focus-visible:ring-destructive/20',
+              className
+            )}
+            {...props}
+          />
+          {hasRight && (
+            <div
+              className={cn(
+                'absolute inset-y-0 right-0 flex items-center justify-center text-muted-foreground',
+                rightElement ? 'pointer-events-auto' : 'pointer-events-none',
+                iconBoxClasses[size]
+              )}
+              aria-hidden={rightElement ? undefined : 'true'}
+            >
+              {rightElement || rightIcon}
+            </div>
+          )}
+        </div>
         {error && (
-          <p id={`${inputId}-error`} className="mt-1 text-sm text-red-500" role="alert">
+          <p id={errorId} className="mt-1.5 text-sm text-destructive" role="alert" aria-live="polite">
             {error}
           </p>
         )}
         {helperText && !error && (
-          <p id={`${inputId}-helper`} className="mt-1 text-sm text-gray-500">
+          <p id={helperId} className="mt-1.5 text-sm text-muted-foreground">
             {helperText}
           </p>
         )}

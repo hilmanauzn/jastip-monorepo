@@ -95,7 +95,7 @@ export const authApi = {
 
 // Tenant endpoints (Super Admin)
 export const tenantApi = {
-  list: (params?: { page?: number; limit?: number; search?: string }) =>
+  list: (params?: { page?: number; limit?: number; search?: string; isActive?: boolean }) =>
     apiRequest<PaginatedResponse<any>>(
       `/api/tenants?${new URLSearchParams(params as Record<string, string>).toString()}`
     ),
@@ -122,7 +122,7 @@ export const tenantApi = {
 
 // User endpoints (Admin Tenant)
 export const userApi = {
-  list: (params?: { page?: number; limit?: number; search?: string }) =>
+  list: (params?: { page?: number; limit?: number; search?: string; role?: string }) =>
     apiRequest<PaginatedResponse<any>>(
       `/api/users?${new URLSearchParams(params as Record<string, string>).toString()}`
     ),

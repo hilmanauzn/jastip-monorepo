@@ -89,7 +89,7 @@ export function useMe(options?: UseQueryOptions<any>) {
 }
 
 // Tenant hooks (Super Admin)
-export function useTenants(params?: { page?: number; limit?: number; search?: string }, options?: Partial<UseQueryOptions<any>>) {
+export function useTenants(params?: { page?: number; limit?: number; search?: string; isActive?: boolean }, options?: Partial<UseQueryOptions<any>>) {
   return useQuery({
     queryKey: ['tenants', params],
     queryFn: () => tenantApi.list(params),
@@ -138,7 +138,7 @@ export function useDeleteTenant() {
 }
 
 // User hooks (Admin Tenant)
-export function useUsers(params?: { page?: number; limit?: number; search?: string }) {
+export function useUsers(params?: { page?: number; limit?: number; search?: string; role?: string }) {
   return useQuery({
     queryKey: ['users', params],
     queryFn: () => userApi.list(params),

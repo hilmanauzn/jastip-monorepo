@@ -2,23 +2,7 @@
 
 import * as React from 'react';
 import { cn } from '../utils/cn';
-
-interface SeparatorProps {
-  orientation?: 'horizontal' | 'vertical';
-  className?: string;
-}
-
-export function Separator({ orientation = 'horizontal', className }: SeparatorProps) {
-  return (
-    <div
-      className={cn(
-        'shrink-0 border-gray-200 dark:border-gray-700',
-        orientation === 'horizontal' ? 'h-px w-full' : 'h-full w-px',
-        className
-      )}
-    />
-  );
-}
+import { Separator as SeparatorPrimitive } from './ui/separator';
 
 interface ProgressProps {
   value: number;
@@ -30,12 +14,12 @@ interface ProgressProps {
 }
 
 const progressColors = {
-  primary: 'bg-primary-600',
-  success: 'bg-emerald-500',
-  warning: 'bg-amber-500',
-  error: 'bg-rose-500',
-  emerald: 'bg-emerald-500',
-  blue: 'bg-blue-500',
+  primary: 'bg-primary',
+  success: 'bg-success',
+  warning: 'bg-warning',
+  error: 'bg-destructive',
+  emerald: 'bg-success',
+  blue: 'bg-info',
 };
 
 const progressSizes = {
@@ -58,25 +42,33 @@ export function Progress({
     <div className={cn('flex flex-col gap-2', className)}>
       {showLabel && (
         <div className="flex items-center justify-between">
-          <span className="text-xs font-medium text-gray-600 dark:text-gray-400">Progress</span>
-          <span className="text-xs font-medium text-gray-900 dark:text-white">{percentage.toFixed(0)}%</span>
+          <span className="text-xs font-medium text-muted-foreground">Progress</span>
+          <span className="text-xs font-medium text-foreground">{percentage.toFixed(0)}%</span>
         </div>
       )}
-      <div className={cn(
-        'overflow-hidden rounded-full border border-gray-200 bg-gray-200 dark:border-gray-700 dark:bg-gray-700',
-        progressSizes[size],
-        className
-      )}>
+      <div
+        role="progressbar"
+        aria-valuenow={Math.round(percentage)}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        className={cn('overflow-hidden rounded-full bg-muted', progressSizes[size], className)}
+      >
         <div
-          className={cn(
-            'h-full transition-all duration-500 ease-out',
-            progressColors[color]
-          )}
+          className={cn('h-full transition-all duration-500 ease-out', progressColors[color])}
           style={{ width: `${percentage}%` }}
         />
       </div>
     </div>
   );
+}
+
+interface SeparatorProps {
+  orientation?: 'horizontal' | 'vertical';
+  className?: string;
+}
+
+export function Separator({ orientation = 'horizontal', className }: SeparatorProps) {
+  return <SeparatorPrimitive orientation={orientation} className={className} />;
 }
 
 interface DividerProps {
@@ -88,7 +80,7 @@ export function Divider({ orientation = 'horizontal', className }: DividerProps)
   return (
     <div
       className={cn(
-        'relative flex w-full items-center border-gray-200 dark:border-gray-700 my-4',
+        'relative flex w-full items-center border-border my-4',
         orientation === 'horizontal' ? 'h-px border-t' : 'w-px border-l h-full',
         className
       )}

@@ -1,0 +1,99 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --background: 45 100% 98%;
+    --foreground: 222 47% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+    --primary: 174 83% 31%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 40 60% 97%;
+    --secondary-foreground: 222 47% 11%;
+    --muted: 40 60% 97%;
+    --muted-foreground: 215 16% 65%;
+    --accent: 30 100% 92%;
+    --accent-foreground: 222 47% 11%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 38 50% 92%;
+    --input: 38 50% 92%;
+    --ring: 174 83% 31%;
+    --radius: 0.625rem;
+    --success: 142 58% 28%;
+    --success-foreground: 0 0% 100%;
+    --success-bg: 142 69% 89%;
+    --warning: 30 72% 35%;
+    --warning-foreground: 0 0% 100%;
+    --warning-bg: 48 96% 89%;
+    --info: 221 83% 53%;
+    --info-foreground: 0 0% 100%;
+    --info-bg: 221 83% 91%;
+  }
+  .dark {
+    --background: 222 47% 6%;
+    --foreground: 40 60% 97%;
+    --card: 222 47% 8%;
+    --card-foreground: 40 60% 97%;
+    --popover: 222 47% 8%;
+    --popover-foreground: 40 60% 97%;
+    --primary: 174 70% 45%;
+    --primary-foreground: 222 47% 6%;
+    --secondary: 222 47% 12%;
+    --secondary-foreground: 40 60% 97%;
+    --muted: 222 47% 12%;
+    --muted-foreground: 215 16% 65%;
+    --accent: 30 80% 25%;
+    --accent-foreground: 40 60% 97%;
+    --destructive: 0 70% 50%;
+    --destructive-foreground: 40 60% 97%;
+    --border: 222 47% 15%;
+    --input: 222 47% 15%;
+    --ring: 174 70% 45%;
+    --success: 142 60% 55%;
+    --success-foreground: 222 47% 6%;
+    --success-bg: 142 30% 15%;
+    --warning: 38 85% 55%;
+    --warning-foreground: 222 47% 6%;
+    --warning-bg: 38 30% 15%;
+    --info: 221 80% 60%;
+    --info-foreground: 222 47% 6%;
+    --info-bg: 221 30% 15%;
+  }
+}
+
+@layer base {
+  * { @apply border-border; }
+  body { @apply bg-background text-foreground font-sans; font-feature-settings: "cv02", "cv03", "cv04", "cv11"; }
+  html { scroll-behavior: smooth; }
+  *:focus-visible { @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background; }
+  ::selection { @apply bg-primary/20 text-primary; }
+}
+
+@layer components {
+  .transition-spring { transition-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .press-scale:active { transform: scale(0.98); }
+  .card-hover { @apply transition-spring duration-200; }
+  .card-hover:hover { @apply shadow-warm-md -translate-y-0.5; }
+  .scrollbar-friendly { scrollbar-width: thin; scrollbar-color: hsl(var(--muted)) transparent; }
+  .scrollbar-friendly::-webkit-scrollbar { width: 8px; height: 8px; }
+  .scrollbar-friendly::-webkit-scrollbar-track { background: transparent; }
+  .scrollbar-friendly::-webkit-scrollbar-thumb { background-color: hsl(var(--muted)); border-radius: 4px; border: 2px solid transparent; background-clip: content-box; }
+  .touch-target { @apply min-h-[48px] min-w-[48px]; }
+  .touch-target-comfortable { @apply min-h-[56px] min-w-[56px]; }
+}
+
+@layer utilities {
+  .text-balance { text-wrap: balance; }
+  .tabular-nums { font-variant-numeric: tabular-nums; font-family: var(--font-mono), monospace; }
+  .bg-warm-gradient { background: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(174 70% 45%) 100%); }
+  .bg-accent-gradient { background: linear-gradient(135deg, hsl(25 95% 53%) 0%, hsl(35 92% 50%) 100%); }
+}

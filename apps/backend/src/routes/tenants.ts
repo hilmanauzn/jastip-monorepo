@@ -32,16 +32,20 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
   const page = parseInt(req.query.page as string) || 1;
   const limit = parseInt(req.query.limit as string) || 20;
   const search = req.query.search as string;
+  const isActive = req.query.isActive as string;
   const skip = (page - 1) * limit;
 
-  const where = search
-    ? {
-        OR: [
-          { name: { contains: search, mode: 'insensitive' as const } },
-          { slug: { contains: search, mode: 'insensitive' as const } },
-        ],
-      }
-    : {};
+  const where = {
+    ...(search
+      ? {
+          OR: [
+            { name: { contains: search, mode: 'insensitive' as const } },
+            { slug: { contains: search, mode: 'insensitive' as const } },
+          ],
+        }
+      : {}),
+    ...(isActive !== undefined ? { isActive: isActive === 'true' } : {}),
+  };
 
   const [tenants, total] = await Promise.all([
     prisma.tenant.findMany({

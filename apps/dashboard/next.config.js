@@ -7,6 +7,16 @@ const nextConfig = {
   images: {
     domains: ['localhost', 'api.jastip.com'],
   },
+  async redirects() {
+    return [
+      {
+        // Duplicate of /super-admin/global-rules. Kept as a permanent pointer for old links.
+        source: '/super-admin/tenants/global-rules',
+        destination: '/super-admin/global-rules',
+        permanent: false,
+      },
+    ];
+  },
   async rewrites() {
     return [
       {
