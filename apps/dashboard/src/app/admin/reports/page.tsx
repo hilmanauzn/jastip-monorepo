@@ -81,6 +81,10 @@ export default function AdminReportsPage() {
 
   const data = reports.data;
   const emptyRange = Boolean(data && data.orders.total === 0);
+  const rows = data ? [
+    ...data.rejastipers,
+    { ...data.self, userId: 'self', name: 'Admin Jastiper (SELF)' },
+  ] : [];
 
   return (
     <RequireRole role="admin">
@@ -185,8 +189,26 @@ export default function AdminReportsPage() {
 
             <section className="rounded-lg border border-border bg-card p-4">
               <h2 className="mb-3 text-lg font-bold">Performa Re-Jastiper</h2>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[560px] border-collapse text-sm">
+              {data.rejastipers.length === 0 && (
+                <p className="py-4 text-sm text-muted-foreground">Belum ada membership Re-Jastiper aktif di tenant ini.</p>
+              )}
+              <ul className="space-y-3 text-sm md:hidden">
+                {rows.map((row) => (
+                  <li key={row.userId} className="rounded-md border p-3 last:bg-secondary">
+                    <h3 className="break-words font-semibold">{row.name}</h3>
+                    <dl className="mt-2 grid grid-cols-[auto_1fr] gap-2 tabular-nums">
+                      <dt className="text-muted-foreground">Order selesai</dt>
+                      <dd className="text-right">{row.completedOrders}</dd>
+                      <dt className="text-muted-foreground">Order aktif</dt>
+                      <dd className="text-right">{row.activeOrders}</dd>
+                      <dt className="text-muted-foreground">Terakhir aktif</dt>
+                      <dd className="text-right">{formatWibTime(row.lastActiveAt)}</dd>
+                    </dl>
+                  </li>
+                ))}
+              </ul>
+              <div className="hidden md:block">
+                <table className="w-full border-collapse text-sm">
                   <thead>
                     <tr className="border-b border-border text-left text-xs text-muted-foreground">
                       <th className="py-2 pr-3 font-semibold">Re-Jastiper</th>
@@ -196,28 +218,14 @@ export default function AdminReportsPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {data.rejastipers.length === 0 ? (
-                      <tr>
-                        <td colSpan={4} className="py-4 text-center text-muted-foreground">
-                          Belum ada membership Re-Jastiper aktif di tenant ini.
-                        </td>
+                    {rows.map((row) => (
+                      <tr key={row.userId} className="border-b last:border-b-0 last:bg-secondary">
+                        <td className="max-w-[220px] break-words py-3 pr-3 font-semibold">{row.name}</td>
+                        <td className="py-3 pr-3 text-right tabular-nums">{row.completedOrders}</td>
+                        <td className="py-3 pr-3 text-right tabular-nums">{row.activeOrders}</td>
+                        <td className="py-3 text-muted-foreground">{formatWibTime(row.lastActiveAt)}</td>
                       </tr>
-                    ) : (
-                      data.rejastipers.map((row) => (
-                        <tr key={row.userId} className="border-b border-border last:border-b-0">
-                          <td className="py-3 pr-3 font-semibold">{row.name}</td>
-                          <td className="py-3 pr-3 text-right tabular-nums">{row.completedOrders}</td>
-                          <td className="py-3 pr-3 text-right tabular-nums">{row.activeOrders}</td>
-                          <td className="py-3 text-muted-foreground">{formatWibTime(row.lastActiveAt)}</td>
-                        </tr>
-                      ))
-                    )}
-                    <tr className="bg-secondary">
-                      <td className="py-3 pr-3 font-semibold">Admin Jastiper (SELF)</td>
-                      <td className="py-3 pr-3 text-right tabular-nums">{data.self.completedOrders}</td>
-                      <td className="py-3 pr-3 text-right tabular-nums">{data.self.activeOrders}</td>
-                      <td className="py-3 text-muted-foreground">{formatWibTime(data.self.lastActiveAt)}</td>
-                    </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>

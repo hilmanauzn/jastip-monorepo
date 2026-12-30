@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { staffAuthApi } from '@jastip/api-client';
 import { btnPrimary, ErrorText, inputClass, labelClass, saveLoginContext, ThemeToggle } from '@/components/Bits';
 
@@ -11,6 +11,11 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -50,19 +55,21 @@ export default function LoginPage() {
       </span>
       <h1 className="mb-1 text-2xl font-bold">Masuk Backoffice Jastip</h1>
       <p className="mb-4 text-sm text-muted-foreground">Super Admin, Admin Jastiper, atau Re-Jastiper.</p>
-      <form onSubmit={submit} className="space-y-3 rounded-lg border bg-card p-4">
-        <div>
-          <label htmlFor="email" className={labelClass}>Email</label>
-          <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} required />
-        </div>
-        <div>
-          <label htmlFor="password" className={labelClass}>Password</label>
-          <input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} className={inputClass} required />
-        </div>
-        {error ? <ErrorText message={error} /> : null}
-        <button type="submit" disabled={loading} className={`${btnPrimary} w-full`}>
-          {loading ? 'Memproses…' : 'Masuk'}
-        </button>
+      <form onSubmit={submit}>
+        <fieldset disabled={!mounted || loading} className="min-w-0 space-y-3 rounded-lg border bg-card p-4">
+          <div>
+            <label htmlFor="email" className={labelClass}>Email</label>
+            <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} required />
+          </div>
+          <div>
+            <label htmlFor="password" className={labelClass}>Password</label>
+            <input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} className={inputClass} required />
+          </div>
+          {error ? <ErrorText message={error} /> : null}
+          <button type="submit" className={`${btnPrimary} w-full`}>
+            {loading ? 'Memproses…' : 'Masuk'}
+          </button>
+        </fieldset>
       </form>
     </main>
   );

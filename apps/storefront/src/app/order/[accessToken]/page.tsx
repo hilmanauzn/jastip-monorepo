@@ -130,9 +130,12 @@ export default function OrderPage({ params }: { params: { accessToken: string } 
           {latest?.status !== 'SUBMITTED' ? (
             <form onSubmit={submitProof} className="mt-3 space-y-2 border-t pt-3">
               <h3 className="font-medium">Unggah Bukti Bayar</h3>
-              <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="block w-full text-sm" required />
-              <input value={senderName} onChange={(e) => setSenderName(e.target.value)} placeholder="Nama pengirim di mutasi/QRIS" className="min-h-[48px] w-full rounded-md border px-3" required />
-              <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Catatan (opsional)" className="min-h-[48px] w-full rounded-md border px-3" />
+              <label htmlFor="payment-file" className="block text-sm font-medium">File bukti bayar</label>
+              <input id="payment-file" ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="block min-h-[48px] w-full text-sm" required />
+              <label htmlFor="payment-sender" className="block text-sm font-medium">Nama pengirim di mutasi/QRIS</label>
+              <input id="payment-sender" value={senderName} onChange={(e) => setSenderName(e.target.value)} className="min-h-[48px] w-full rounded-md border px-3" required />
+              <label htmlFor="payment-note" className="block text-sm font-medium">Catatan (opsional)</label>
+              <input id="payment-note" value={note} onChange={(e) => setNote(e.target.value)} className="min-h-[48px] w-full rounded-md border px-3" />
               {formMessage ? <p className="text-sm text-muted-foreground">{formMessage}</p> : null}
               <button type="submit" disabled={upload.isPending} className="min-h-[48px] w-full rounded-md bg-primary px-4 font-medium text-primary-foreground disabled:opacity-60">
                 {upload.isPending ? 'Mengunggah…' : latest?.status === 'REJECTED' ? 'Kirim Ulang Bukti Bayar' : 'Kirim Bukti Bayar'}

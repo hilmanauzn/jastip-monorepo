@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
+import { request as httpRequest } from 'node:http';
 import path from 'node:path';
 import {
   ROOT,
@@ -258,6 +259,33 @@ export async function runApi(reporter, { keep = false } = {}) {
       const st = expectStatus(res, 200);
       if (!st.ok) return st;
       return { ok: res.json?.status === 'ok' && res.json?.storage === 'local', detail: `storage=${res.json?.storage}` };
+    });
+
+    test('GET: body null atau JSON rusak → 400 tanpa membocorkan isi body', async () => {
+      for (const pathname of ['/api/admin/orders/test', '/api/storefront/orders/test', '/api/admin/reports/summary']) {
+        for (const body of ['null', '{"invalid":']) {
+          const result = await new Promise((resolve, reject) => {
+            const req = httpRequest(baseUrl + pathname, {
+              headers: { ...SF('demo'), 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) },
+            }, (res) => {
+              let text = '';
+              res.setEncoding('utf8');
+              res.on('data', (chunk) => { text += chunk; });
+              res.on('error', reject);
+              res.on('end', () => resolve({ status: res.statusCode, text }));
+            });
+            req.on('error', reject);
+            req.setTimeout(8000, () => req.destroy(new Error('Timeout GET JSON')));
+            req.end(body);
+          });
+          const payload = JSON.parse(result.text);
+          if (result.status !== 400 || payload.success !== false || payload.error?.code !== 'VALIDATION_ERROR' ||
+              !payload.error.message || result.text.includes('invalid')) {
+            return { ok: false, detail: `${pathname}: HTTP ${result.status}, ${payload.error?.code}` };
+          }
+        }
+      }
+      return { ok: true };
     });
 
     test('auth: password salah ditolak 401', async () => {
@@ -614,6 +642,11 @@ export async function runApi(reporter, { keep = false } = {}) {
       const st = expectStatus(res, 200);
       if (!st.ok) return st;
       const d = res.json.data;
+      const image = await request('GET', d.qris?.qrisImageUrl);
+      if (image.status !== 200 || !image.contentType.startsWith('image/png') ||
+          !image.buffer?.subarray(0, 8).equals(PNG_BYTES.subarray(0, 8))) {
+        return { ok: false, detail: `QRIS ${d.qris?.qrisImageUrl}: HTTP ${image.status}, bukan PNG` };
+      }
       const ok = d.customer.phone === '+6281234567890' && d.status === 'WAITING_PAYMENT' && d.qris?.merchantName === 'Jastip Viral Bandung' && d.items.length === 1;
       return { ok, detail: ok ? '' : JSON.stringify({ phone: d.customer?.phone, status: d.status }) };
     });

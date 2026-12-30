@@ -5,6 +5,7 @@ import morgan from 'morgan';
 import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { authRouter } from './routes/auth';
 import { superAdminRouter } from './routes/super-admin';
 import { adminRouter } from './routes/admin';
@@ -77,6 +78,12 @@ app.use(
 app.get('/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString(), storage: storageDriver() });
 });
+
+for (const file of ['seed-qris-demo.png', 'seed-qris-demo2.png']) {
+  app.get(`/files/public/${file}`, (_req, res) => {
+    res.sendFile(path.join(__dirname, '../fixtures', file));
+  });
+}
 
 // Public stored files (logo, menu images, QRIS).
 app.use('/files/public', express.static(publicDir(), { fallthrough: true, maxAge: '1h' }));

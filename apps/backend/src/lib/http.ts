@@ -65,7 +65,11 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     fail(res, 400, 'VALIDATION_ERROR', 'Validasi input gagal', err.flatten());
     return;
   }
-  const e = err as { code?: string; name?: string; message?: string };
+  const e = err as { code?: string; name?: string; type?: string };
+  if (e?.type === 'entity.parse.failed') {
+    fail(res, 400, 'VALIDATION_ERROR', 'Body harus berupa objek atau array JSON yang valid');
+    return;
+  }
   if (e?.name === 'PrismaClientKnownRequestError') {
     if (e.code === 'P2002') {
       fail(res, 409, 'DUPLICATE', 'Data unik sudah terdaftar');
