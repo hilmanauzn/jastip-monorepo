@@ -1,7 +1,7 @@
 # STATUS — Jastip Monorepo
 
 **Tanggal**: 2026-12-30  
-**Fase**: PRD v2.1 disetujui Bos; test case konsep baru siap; menunggu implementasi  
+**Fase**: PRD v2.1 disetujui; test case dan skrip QA E2E/exploratory siap; menunggu integrasi untuk eksekusi
 **Branch kerja**: `feature/pm` (commit lokal, belum di-push)
 
 ## Ringkasan Fase
@@ -28,6 +28,8 @@ isolasi tenant, desain NOTA, dark mode, laporan, dan build/harness.
 | `docs/API.md` | Final v2.1, dimasukkan laporan Admin (`/admin/reports`) |
 | `docs/PAGES.md` | Final v2.1, dimasukkan route `/admin/reports` dan requirement dark mode |
 | `TEST_CASES.md` | Final v2.0, 102 test case konsep baru (belum dieksekusi) |
+| `qa/EXPLORATORY_CHECKLIST.md` | Siap: 8 charter exploratory, gate blocker, format temuan |
+| `qa/e2e/` | Siap: 8 spec Playwright, 28 test, runner terisolasi dari kode produk/harness |
 | `STATUS.md` | Diperbarui untuk konsep baru |
 | `QUICK_REFERENCE.md` | Diperbarui untuk konsep baru |
 | `README.md` | Diperbarui untuk konsep baru |
@@ -69,6 +71,10 @@ fullstack/backend/frontend dan diverifikasi lewat harness baru.
   domain AUTH/TNT/SF/ADM/RJ/SA/UI/XC/BLD, dan pemetaan user story/desain. Test
   case belum dieksekusi karena implementasi dan pembaruan desain belum tersedia
   di branch ini.
+- Aset QA E2E divalidasi lokal: semua file `.mjs` lolos `node --check`;
+  `qa/e2e/run.sh --list` mendaftar 28 test dalam 8 spec; smoke launch Chromium
+  Playwright berhasil. Belum dijalankan terhadap aplikasi karena app konsep baru
+  belum terintegrasi/berjalan di branch ini.
 
 ## Keputusan yang Sudah Dijawab Bos
 
@@ -103,8 +109,9 @@ Tidak ada. Semua pertanyaan produk sudah dijawab (2026-12-30).
    (branch designer).
 2. Fullstack/backend/frontend mereset schema Prisma, backend, backoffice, dan
    storefront sesuai PRD v2.1.
-3. QA mengeksekusi `TEST_CASES.md` setelah slice implementasi dan pembaruan
-   desain/token tersedia, lalu melaporkan lulus/gagal/belum diuji/terblokir.
+3. QA menjalankan `qa/e2e/run.sh` dan charter `qa/EXPLORATORY_CHECKLIST.md`
+   setelah slice implementasi dan pembaruan desain/token terintegrasi, lalu
+   melaporkan lulus/gagal/belum diuji/terblokir beserta bukti.
 4. Harness-verifier menulis ulang cek untuk kontrak baru.
 5. Implementasi diverifikasi dengan harness baru setelah slice tersedia.
 

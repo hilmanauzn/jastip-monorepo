@@ -10,6 +10,8 @@
 - `docs/API.md` — endpoint dan tenant resolution
 - `docs/PAGES.md` — halaman storefront dan dashboard per role
 - `TEST_CASES.md` — 102 test case konsep baru per domain (belum dieksekusi)
+- `qa/README.md` — cara menjalankan E2E Playwright dan aset QA
+- `qa/EXPLORATORY_CHECKLIST.md` — charter exploratory manual dan gate blocker
 - `STATUS.md` — status proyek saat ini
 
 ## Konsep Inti
