@@ -449,6 +449,8 @@ Constraint:
 - `INDEX (tenant_id)`.
 - Dibuat sistem dalam transaksi yang sama dengan perubahan payment ke `VERIFIED`,
   perubahan status order ke `PAYMENT_VERIFIED`, dan pembuatan `resi_tracking`.
+  Gambar receipt dirender server-side dari komponen/template receipt HTML repo
+  menjadi PNG. Detail package render dipilih saat implementasi.
 - Tidak diubah setelah terbit. Bila file gagal dibuat, verifikasi dibatalkan dan
   Admin bisa mencoba lagi.
 

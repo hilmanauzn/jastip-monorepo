@@ -69,20 +69,19 @@ Reset kode, schema, seed, dan harness dilakukan setelah PRD disetujui.
 
 - **Fee jastip (2026-12-30)**: flat Rupiah per unit quantity, satu nilai per tenant.
   Harga asli menu dan fee jastip ditampilkan terpisah.
-- **Receipt (2026-12-30)**: output gambar (PNG), bukan PDF, memakai generator
-  receipt yang sudah ada di repo.
+- **Tracking HP (2026-12-30)**: cocokkan nomor HP yang dinormalisasi ke `+62`
+  tanpa OTP. Rate limit wajib. OTP WhatsApp masuk fitur lanjutan.
+- **Receipt (2026-12-30)**: output gambar (PNG), bukan PDF. Render server-side
+  HTML ke PNG dari komponen/template receipt repo; detail package render dipilih
+  saat implementasi.
 
 ## Keputusan yang Dibutuhkan dari Bos
 
 Rincian ada di `PRD.md` §11.1:
 
-1. Verifikasi nomor HP untuk tracking: cocokkan nomor lengkap tanpa OTP
-   (rekomendasi), atau OTP WhatsApp sekarang.
-2. Generator receipt gambar: mohon tunjukkan path/nama generator yang dimaksud
-   (repo baru terlihat punya komponen receipt HTML `PrintReceipt`/`ReceiptPreview`).
-3. Pengelolaan membership Re-Jastiper: Super Admin saja (rekomendasi), atau Admin
+1. Pengelolaan membership Re-Jastiper: Super Admin saja (rekomendasi), atau Admin
    Jastiper boleh mengundang.
-4. Tampilan bukti pembelian ke customer: gambar di tracking (rekomendasi dengan
+2. Tampilan bukti pembelian ke customer: gambar di tracking (rekomendasi dengan
    peringatan privasi), atau status saja.
 
 ## Langkah Berikutnya

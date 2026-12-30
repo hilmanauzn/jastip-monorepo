@@ -73,7 +73,7 @@ tidak ada fitur customer memilih jastiper.
 | 4 | QRIS per tenant | Satu QRIS aktif per tenant di MVP. Boleh diganti dengan riwayat tersimpan. Skema siap multi-QRIS. |
 | 5 | Assign order | Assign manual oleh Admin Jastiper dan pool klaim oleh Re-Jastiper. Diatur per tenant. |
 | 6 | Cakupan Re-Jastiper | Satu akun bisa tergabung di beberapa tenant. Pilih tenant aktif setelah login. Isolasi data per tenant aktif. |
-| 7 | Receipt | Sistem generate receipt otomatis setelah Admin Jastiper memverifikasi pembayaran. Output gambar (PNG), bukan PDF, memakai generator receipt yang sudah ada di repo. |
+| 7 | Receipt | Sistem generate receipt otomatis setelah Admin Jastiper memverifikasi pembayaran. Output gambar (PNG), bukan PDF, dirender server-side dari komponen/template receipt yang sudah ada di repo. Detail package render dipilih saat implementasi. |
 | 8 | Nomor resi | Satu nomor resi per order, dibuat otomatis saat pembayaran diverifikasi. Dipakai untuk tracking customer dan referensi unggah bukti pembelian. |
 | 9 | Customer | Guest checkout plus opsi buat akun. Tracking lewat link unik dan nomor resi dengan verifikasi nomor HP/WhatsApp. Detail teknis diverifikasi saat desain. |
 | 10 | `settlement_accounts` | Disiapkan di skema MVP sebagai fondasi integrasi PJSP. Fitur generate QRIS belum ada di MVP. |
@@ -587,9 +587,9 @@ berarti perlu mitigasi teknis atau operasional.
 | ID | Jenis | Isi | Rekomendasi / Mitigasi |
 |---|---|---|---|
 | A-01 | DIPUTUSKAN BOS | Fee jastip flat Rupiah per unit quantity, satu nilai per tenant (`tenants.jastip_fee_per_item`). Tidak ada override per menu di MVP. | Tampilan wajib memisahkan harga asli menu dan fee jastip. Fee dihitung server-side dan di-snapshot ke `order_items`. Contoh: menu 20.000 x2, fee 5.000 per unit menghasilkan subtotal menu 40.000, fee jastip 10.000, total 50.000. Angka harga dan fee ditampilkan sebagai dua baris terpisah. |
-| A-02 | ASUMSI | Verifikasi nomor HP/WhatsApp untuk tracking. | Maksudnya: customer membuka link unik atau memasukkan nomor resi, lalu diminta memasukkan nomor HP/WA. Sistem mencocokkan nomor (format `+62`) dengan `orders.customer_phone`. Opsi A (rekomendasi MVP): cukup pencocokan nomor, tanpa kode OTP. Opsi B: sistem mengirim kode OTP ke WhatsApp nomor tersebut dan customer wajib memasukkan kode. Opsi A lebih murah dan sederhana; Opsi B lebih kuat tetapi butuh layanan WhatsApp dan biaya. Rate limit wajib. OTP WhatsApp ditunda bila memilih Opsi A. |
+| A-02 | DIPUTUSKAN BOS | Verifikasi nomor HP/WhatsApp untuk tracking. | Customer membuka link unik atau memasukkan nomor resi, lalu memasukkan nomor HP/WA. Sistem mencocokkan nomor yang dinormalisasi ke format `+62` dengan `orders.customer_phone` tanpa OTP. Wajib rate limit percobaan. OTP WhatsApp masuk fitur lanjutan. |
 | A-03 | ASUMSI | Bukti bayar customer sebelum verifikasi manual. | Rekomendasi MVP: customer wajib mengunggah bukti bayar (gambar) dan nama pengirim. Admin hanya bisa verifikasi payment berstatus `SUBMITTED`. Admin tetap mencocokkan dengan mutasi QRIS. |
-| A-04 | DIPUTUSKAN BOS | Output receipt berupa gambar (PNG), bukan PDF. Gunakan generator receipt yang sama dengan yang ada di repo. | Repo saat ini punya komponen receipt HTML (`packages/ui/src/components/PrintReceipt.tsx` dan `apps/pos/src/components/ReceiptPreview.tsx`), belum ada util render gambar. Perlu konfirmasi path generator gambar yang dimaksud saat implementasi. Verifikasi pembayaran harus atomik dengan pembuatan receipt gambar dan resi. Sediakan regenerasi idempoten bila file gagal dibuat. |
+| A-04 | DIPUTUSKAN BOS | Output receipt berupa gambar (PNG), bukan PDF. Render server-side HTML ke PNG dari komponen/template receipt yang sudah ada di repo. | Komponen yang ada: `packages/ui/src/components/PrintReceipt.tsx` dan `apps/pos/src/components/ReceiptPreview.tsx`. Util/server-side render HTML ke PNG ditambahkan saat implementasi; detail package render dipilih saat implementasi. Verifikasi pembayaran harus atomik dengan pembuatan receipt gambar dan resi. Sediakan regenerasi idempoten bila file gagal dibuat. |
 | A-05 | ASUMSI | Akun customer per tenant, bukan global. | Rekomendasi: akun customer disimpan per tenant agar selaras dengan white-label dan isolasi data. Customer tenant lain harus mendaftar ulang di storefront tenant baru. |
 | A-06 | ASUMSI | Siapa yang mengelola akun dan membership Re-Jastiper. | Rekomendasi MVP: Super Admin membuat akun staff dan menambah/menghapus membership tenant. Admin Jastiper hanya melihat daftar Re-Jastiper tenant dan memakai mereka untuk assign. Undangan langsung oleh Admin Jastiper masuk lanjutan. |
 | A-07 | ASUMSI | Apakah customer melihat gambar bukti pembelian di tracking. | Rekomendasi MVP: tampilkan bukti pembelian terbaru di tracking setelah verifikasi nomor HP, dengan peringatan bahwa pelaksana harus mengunggah bukti per order dan tidak membuka data customer lain. Bila privasi dianggap terlalu berisiko, ubah menjadi status saja tanpa gambar. |
@@ -619,23 +619,21 @@ Sudah dijawab Bos (2026-12-30):
 
 - **A-01 Fee**: flat Rupiah per unit quantity, satu nilai per tenant. Harga menu
   asli dan fee jastip ditampilkan terpisah.
-- **A-04 Receipt**: gambar (PNG), bukan PDF, memakai generator receipt yang sudah
-  ada di repo.
+- **A-02 Tracking**: cocokkan nomor HP yang dinormalisasi ke `+62` tanpa OTP.
+  Rate limit wajib. OTP WhatsApp masuk fitur lanjutan.
+- **A-04 Receipt**: gambar (PNG), bukan PDF, dirender server-side dari
+  komponen/template receipt yang ada di repo. Detail package render dipilih saat
+  implementasi.
 
 Masih menunggu jawaban Bos:
 
-1. **A-02 Tracking**: mohon konfirmasi apakah verifikasi nomor HP cukup dengan
-   mencocokkan nomor HP yang diisi customer (tanpa OTP), atau wajib OTP WhatsApp.
-2. **A-04 Generator**: mohon tunjukkan path/nama generator gambar yang dimaksud.
-   Di repo ini yang ditemukan baru komponen receipt HTML (`PrintReceipt`,
-   `ReceiptPreview`), belum ada util render HTML ke gambar.
-3. **A-06 Membership**: setuju Super Admin yang mengelola membership Re-Jastiper,
+1. **A-06 Membership**: setuju Super Admin yang mengelola membership Re-Jastiper,
    atau Admin Jastiper boleh mengundang Re-Jastiper sendiri?
-4. **A-07 Bukti pembelian**: tampilkan gambar ke customer di tracking, atau status
+2. **A-07 Bukti pembelian**: tampilkan gambar ke customer di tracking, atau status
    saja?
 
-Rekomendasi PM/QA: pilih rekomendasi di kolom tengah untuk A-02, A-06, dan A-07
-agar desain dan skema bisa dilanjutkan.
+Rekomendasi PM/QA: pilih rekomendasi di kolom tengah untuk A-06 dan A-07 agar
+desain dan skema bisa dilanjutkan.
 
 ---
 
@@ -657,7 +655,7 @@ Validasi terhadap stack repo saat ini.
 | Role lama | `SUPER_ADMIN`, `ADMIN_TENANT`, `STAFF` | **Diganti** menjadi platform `SUPER_ADMIN`, membership `ADMIN_JASTIPER` dan `RE_JASTIPER`, serta customer per tenant |
 | Fee engine lama | Aturan `PER_UNIT`, `PER_MULTIPLE`, `PER_ORDER`, `TIERED` | **Diganti** fee jastip flat Rupiah per unit di level tenant |
 | File storage | Object storage S3-compatible untuk produksi, disk lokal untuk dev | **Baru**, perlu keputusan dependency/penyedia |
-| Receipt generator | Output gambar (PNG), reuse generator receipt yang sudah ada di repo | **Tetap/reuse**, lihat A-04. Bukan PDF |
+| Receipt generator | Output gambar (PNG), render server-side HTML ke PNG dari komponen/template receipt repo; detail package saat implementasi | **Tetap/reuse + util render baru**, lihat A-04. Bukan PDF |
 | Hosting | Backend Render, database Neon, frontend Vercel dengan wildcard subdomain `*.<PLATFORM_BASE_DOMAIN>` | **Tetap**, sesuaikan domain |
 | Harness | `scripts/harness/**` | **Perlu ditulis ulang** untuk kontrak konsep baru; jangan andalkan harness lama |
 | Antrian/worker | Tidak diperlukan di MVP | Hindari dulu; receipt dibuat sinkron dalam request verifikasi |

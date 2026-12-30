@@ -241,6 +241,8 @@ Aturan:
 
 - Minimal satu dari `resiNumber` atau `trackingToken` wajib ada.
 - Nomor HP dinormalisasi lalu dicocokkan dengan `orders.customer_phone`.
+- Verifikasi MVP tanpa OTP: cukup nomor HP cocok. OTP WhatsApp masuk fitur
+  lanjutan. Rate limit wajib.
 - Respons sukses berisi `trackingAccessToken` berlaku 30 menit, terikat order dan
   tenant. Token ini tidak memberi akses ke order lain.
 - Rate limit percobaan verify untuk mencegah tebak nomor HP.
@@ -348,7 +350,8 @@ Aturan aksi:
 - Verify payment:
   - Order harus `WAITING_PAYMENT`; payment harus `SUBMITTED` milik order.
   - Payment menjadi `VERIFIED`, order menjadi `PAYMENT_VERIFIED`.
-  - Buat `receipts` (gambar PNG) dan `resi_tracking` unik.
+  - Buat `receipts` (gambar PNG dirender server-side dari komponen/template receipt)
+  dan `resi_tracking` unik.
   - Tulis `order_status_history`.
   - Semua dalam satu transaksi. Jika receipt gagal dibuat, batalkan semua.
   - Bila sudah pernah diverifikasi, balas `409`.

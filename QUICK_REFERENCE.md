@@ -21,7 +21,7 @@
 - Verifikasi pembayaran memicu receipt dan satu nomor resi per order.
 - Pelaksana = Admin Jastiper sendiri atau Re-Jastiper (assign manual atau pool klaim).
 - Pelaksana mengunggah bukti pembelian. Customer tracking lewat link unik atau resi
-  plus verifikasi nomor HP.
+  plus verifikasi nomor HP tanpa OTP.
 - Super Admin mengelola tenant, domain, katalog Toko dan menu global, user, dan
   monitoring read-only.
 

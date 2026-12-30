@@ -143,6 +143,8 @@ Setelah verifikasi cocok, tampil:
 - Bukti pembelian terbaru (sesuai keputusan A-07).
 - Alasan bila `FAILED_EXPIRED`.
 - Tanpa data order lain.
+- Verifikasi MVP hanya mencocokkan nomor HP yang diisi dengan nomor HP order
+  (format `+62`), tanpa OTP. Batasi percobaan.
 
 State:
 
