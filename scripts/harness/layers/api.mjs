@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { createHmac } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import { request as httpRequest } from 'node:http';
@@ -615,6 +615,7 @@ export async function runApi(reporter, { keep = false } = {}) {
       const res = await request('POST', '/api/storefront/orders', {
         headers: SF('demo'),
         body: {
+          attemptKey: randomBytes(32).toString('hex'),
           items: [{ menuId: need(ctx.demoMenuId, 'menu demo'), quantity: 2, notes: 'tanpa sambal', price: 1 }],
           customer: { name: 'Harness Customer', phone: '081234567890', note: 'tes order' },
         },
@@ -634,13 +635,13 @@ export async function runApi(reporter, { keep = false } = {}) {
     test('storefront: item tidak tersedia / HP invalid ditolak 400', async () => {
       const badItem = await request('POST', '/api/storefront/orders', {
         headers: SF('demo'),
-        body: { items: [{ menuId: 'tidak-ada', quantity: 1 }], customer: { name: 'Nope', phone: '081234567890' } },
+        body: { attemptKey: randomBytes(32).toString('hex'), items: [{ menuId: 'tidak-ada', quantity: 1 }], customer: { name: 'Nope', phone: '081234567890' } },
       });
       const st1 = expectStatus(badItem, 400);
       if (!st1.ok) return st1;
       const badPhone = await request('POST', '/api/storefront/orders', {
         headers: SF('demo'),
-        body: { items: [{ menuId: need(ctx.demoMenuId, 'menu demo'), quantity: 1 }], customer: { name: 'Nope', phone: 'abc' } },
+        body: { attemptKey: randomBytes(32).toString('hex'), items: [{ menuId: need(ctx.demoMenuId, 'menu demo'), quantity: 1 }], customer: { name: 'Nope', phone: 'abc' } },
       });
       return expectStatus(badPhone, 400);
     });
@@ -649,7 +650,7 @@ export async function runApi(reporter, { keep = false } = {}) {
       const line = { menuId: ctx.demoMenuId, quantity: 1 };
       const post = (count, authorization) => request('POST', '/api/storefront/orders', {
         headers: { ...SF('demo'), ...(authorization === undefined ? {} : { Authorization: authorization }) },
-        body: { items: Array(count).fill(line), customer: { name: 'Batas', phone: '081234567890' } },
+        body: { attemptKey: randomBytes(32).toString('hex'), items: Array(count).fill(line), customer: { name: 'Batas', phone: '081234567890' } },
       });
       const results = await Promise.all([post(101), post(1, 'Bearer expired'), post(1, 'Basic invalid'), post(1, '')]);
       const statuses = results.map(r => r.status).join();
@@ -671,7 +672,7 @@ export async function runApi(reporter, { keep = false } = {}) {
       const listed = await request('POST', '/api/admin/tenant-menus', { token: ctx.demoAdmin.token, body: { menuId } });
       if (listed.status !== 201) return expectStatus(listed, 201);
       const result = await request('POST', '/api/storefront/orders', {
-        headers: SF('demo'), body: { items: Array(100).fill({ menuId, quantity: 1 }), customer: { name: 'Batas', phone: '081234567890' } },
+        headers: SF('demo'), body: { attemptKey: randomBytes(32).toString('hex'), items: Array(100).fill({ menuId, quantity: 1 }), customer: { name: 'Batas', phone: '081234567890' } },
       });
       return { ok: result.status === 400 && result.json.error?.code === 'RECEIPT_TOO_LONG', detail: `${result.status} ${result.json.error?.code}` };
     });
@@ -965,6 +966,7 @@ export async function runApi(reporter, { keep = false } = {}) {
       const created = await request('POST', '/api/storefront/orders', {
         headers: SF('demo'),
         body: {
+          attemptKey: randomBytes(32).toString('hex'),
           items: [{ menuId: need(ctx.demoMenuId, 'menu demo'), quantity: 1, price: 1 }],
           customer: { name: 'Order Dua', phone: '081211112222' },
         },
@@ -1026,7 +1028,7 @@ export async function runApi(reporter, { keep = false } = {}) {
       const adminToken = need(ctx.demoAdmin?.token, 'demo admin token');
       const created = await request('POST', '/api/storefront/orders', {
         headers: SF('demo'),
-        body: { items: [{ menuId: need(ctx.demoMenuId, 'menu demo'), quantity: 1 }], customer: { name: 'Order Tiga', phone: '081233334444' } },
+        body: { attemptKey: randomBytes(32).toString('hex'), items: [{ menuId: need(ctx.demoMenuId, 'menu demo'), quantity: 1 }], customer: { name: 'Order Tiga', phone: '081233334444' } },
       });
       if (!expectStatus(created, 201).ok) return { ok: false, detail: 'create order3 gagal' };
       ctx.order3 = created.json.data;
@@ -1062,7 +1064,7 @@ export async function runApi(reporter, { keep = false } = {}) {
       const adminToken = need(ctx.demoAdmin?.token, 'demo admin token');
       const created = await request('POST', '/api/storefront/orders', {
         headers: SF('demo'),
-        body: { items: [{ menuId: need(ctx.demoMenuId, 'menu demo'), quantity: 1 }], customer: { name: 'Order Pool', phone: '081255556666' } },
+        body: { attemptKey: randomBytes(32).toString('hex'), items: [{ menuId: need(ctx.demoMenuId, 'menu demo'), quantity: 1 }], customer: { name: 'Order Pool', phone: '081255556666' } },
       });
       if (!expectStatus(created, 201).ok) return { ok: false, detail: 'create order4 gagal' };
       ctx.order4 = created.json.data;
@@ -1176,7 +1178,7 @@ export async function runApi(reporter, { keep = false } = {}) {
 
       const created = await request('POST', '/api/storefront/orders', {
         headers: { ...SF('demo'), Authorization: `Bearer ${custToken}` },
-        body: { items: [{ menuId: need(ctx.demoMenuId, 'menu demo'), quantity: 1 }], customer: { name: 'Customer Harness', phone: '081200001111' } },
+        body: { attemptKey: randomBytes(32).toString('hex'), items: [{ menuId: need(ctx.demoMenuId, 'menu demo'), quantity: 1 }], customer: { name: 'Customer Harness', phone: '081200001111' } },
       });
       const stC = expectStatus(created, 201);
       if (!stC.ok) return stC;
@@ -1190,6 +1192,24 @@ export async function runApi(reporter, { keep = false } = {}) {
       const otherCustomer = await request('GET', `/api/storefront/orders/${created.json.data.accessToken}`, { headers: SF('demo') });
       const stPublic = expectStatus(otherCustomer, 200);
       return { ok: guestNotLinked && linked && stPublic.ok, detail: guestNotLinked && linked ? '' : `before=${guestNotLinked}, linked=${linked}` };
+    });
+
+    test('checkout: retry, payload berubah dan isolasi pembeli serta tenant', async () => {
+      const post = (body, token, slug = 'demo') => request('POST', '/api/storefront/orders', { headers: SF(slug), body, token });
+      const body = { items: [{ menuId: ctx.demoMenuId, quantity: 1 }], customer: { name: 'Retry', phone: '081234567890' } };
+      if ((await post(body)).status !== 400) return { ok: false, detail: 'Kunci wajib' };
+      for (const token of [undefined, ctx.customerToken]) {
+        const input = { ...body, attemptKey: randomBytes(32).toString('hex') };
+        const first = await post(input, token);
+        const retry = await post(input, token);
+        if (first.status !== 201 || retry.status !== 200 || first.json.data.orderId !== retry.json.data.orderId || first.json.data.accessToken !== retry.json.data.accessToken) {
+          return { ok: false, detail: 'Retry tidak memulihkan order' };
+        }
+        for (const result of [await post({ ...input, items: [{ ...input.items[0], quantity: 2 }] }, token), await post(input, token ? undefined : ctx.customerToken), await post(input, undefined, 'demo-2')]) {
+          if (result.status !== 409 || result.json.error?.code !== 'CHECKOUT_CONFLICT' || result.json.data) return { ok: false, detail: 'Konflik checkout tidak ditolak' };
+        }
+      }
+      return { ok: true };
     });
 
     test('customer: logout mencabut access dan refresh tanpa mencabut login baru', async () => {
@@ -1260,11 +1280,11 @@ export async function runApi(reporter, { keep = false } = {}) {
       const d = reports.json.data;
       const statusKeys = Object.keys(d.orders?.byStatus || {});
       const byStatusOk =
-        d.orders?.total === 5 &&
+        d.orders?.total === 7 &&
         statusKeys.length === 7 &&
         d.orders?.byStatus?.COMPLETED === 2 &&
         d.orders?.byStatus?.FAILED_EXPIRED === 1 &&
-        d.orders?.byStatus?.WAITING_PAYMENT === 1 &&
+        d.orders?.byStatus?.WAITING_PAYMENT === 3 &&
         d.orders?.byStatus?.READY_TO_PROCESS === 1 &&
         d.orders?.byStatus?.PAYMENT_VERIFIED === 0 &&
         d.orders?.byStatus?.IN_PROCESS === 0 &&
@@ -1345,7 +1365,7 @@ export async function runApi(reporter, { keep = false } = {}) {
     test('paralel: verify/reject dan pool/manual hanya satu pemenang', async () => {
       const token = ctx.demoAdmin.token;
       const created = await request('POST', '/api/storefront/orders', {
-        headers: SF('demo'), body: { items: [{ menuId: ctx.demoMenuId, quantity: 1 }], customer: { name: 'Uji Paralel', phone: '081211112222' } },
+        headers: SF('demo'), body: { attemptKey: randomBytes(32).toString('hex'), items: [{ menuId: ctx.demoMenuId, quantity: 1 }], customer: { name: 'Uji Paralel', phone: '081211112222' } },
       });
       if (created.status !== 201) return expectStatus(created, 201);
       const { orderId, accessToken } = created.json.data;
@@ -1581,7 +1601,7 @@ export async function runApi(reporter, { keep = false } = {}) {
         token, body: { name: `Batas ${price}`, price },
       })).json.data.id;
       const post = items => request('POST', '/api/storefront/orders', {
-        headers: SF('demo'), body: { items, customer: { name: 'Batas', phone: '081234567890' } },
+        headers: SF('demo'), body: { attemptKey: randomBytes(32).toString('hex'), items, customer: { name: 'Batas', phone: '081234567890' } },
       });
       const line = (menuId, quantity = 1) => ({ menuId, quantity });
       if ((await setFee(0)).status !== 200) return { ok: false, detail: 'Fee nol gagal' };

@@ -148,6 +148,13 @@ async function start() {
     if (!check.ready || !indexes.ready) throw new Error('Skema platform belum siap');
     await prisma.user.findFirst({ select: { sessionVersion: true } });
     await prisma.customer.findFirst({ select: { sessionVersion: true } });
+    await prisma.order.findFirst({ select: { checkoutAttemptHash: true, checkoutPayloadHash: true } });
+    const [checkout] = await prisma.$queryRaw<Array<{ ready: boolean }>>`
+      SELECT EXISTS (SELECT 1 FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
+        WHERE i.indisvalid AND i.indisunique AND i.indpred IS NULL
+          AND i.indrelid = 'orders'::regclass AND c.relname = 'orders_checkout_attempt_hash_key') AS ready
+    `;
+    if (!checkout.ready) throw new Error('Indeks percobaan checkout belum siap');
   }
   app.listen(PORT, process.env.LISTEN_HOST || '0.0.0.0', () => {
     console.log(`Jastip API berjalan di port ${PORT}`);

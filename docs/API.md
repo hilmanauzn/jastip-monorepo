@@ -201,6 +201,7 @@ Body:
 
 ```json
 {
+  "attemptKey": "<64 digit hex kecil dari 32 byte acak>",
   "items": [
     { "menuId": "menu_id", "quantity": 2, "notes": "tanpa sambal" }
   ],
@@ -220,8 +221,11 @@ Server wajib:
 - Checkout dan pembayaran hanya menerima tamu tanpa header Authorization. Token customer tidak valid menghasilkan `401`. Token tenant lain menghasilkan `404`.
 - Menghitung ulang harga dan fee dari database. Harga dari client diabaikan.
 - Menolak checkout bila tenant belum punya QRIS aktif.
-- Membuat `orders` (`WAITING_PAYMENT`), `order_items` snapshot, dan token order
-  acak. Token mentah dikembalikan sekali; database menyimpan hash.
+- Buat `attemptKey` baru dengan generator acak kriptografis untuk setiap checkout. Rahasiakan kunci seperti token order. Jangan catat di log atau URL.
+- Simpan order, item dan riwayat dalam satu transaksi. Database hanya menyimpan hash kunci, payload dan token. Permintaan pertama menghasilkan `201`.
+- Jika respons hilang, kirim ulang kunci dan payload yang sama sebagai pembeli asli. Server mengembalikan `200` dengan order, status terkini, QRIS awal dan token yang sama. Perubahan harga atau ketersediaan tidak mengubah hasil.
+- Kunci yang sama dengan tenant, pembeli, atau payload berbeda menghasilkan `409 CHECKOUT_CONFLICT` tanpa token. Bandingkan kontak dan item setelah validasi. Abaikan harga dari client.
+- Browser menyimpan percobaan tertunda di tab asal. Buka ulang checkout di tenant yang sama sebagai tamu atau akun asal, lalu pilih Coba Lagi. Menutup tab dapat menghilangkan akses pemulihan.
 - Mengisi `customer_id` hanya bila customer login di tenant tersebut. Guest
   menggunakan snapshot kontak di order.
 - Mengembalikan `orderNumber`, `accessToken`, `grandTotal`, `subtotal`,

@@ -9,6 +9,13 @@ export interface CartItem {
 }
 
 const KEY = 'jastip_storefront_cart_v1';
+const REVISION = `${KEY}_revision`;
+
+function markCartChanged() {
+  const revision = crypto.getRandomValues(new Uint32Array(4)).join('-');
+  localStorage.setItem(REVISION, revision);
+  return revision;
+}
 
 export function readCart(): CartItem[] {
   if (typeof window === 'undefined') return [];
@@ -31,14 +38,39 @@ export function readCart(): CartItem[] {
 
 export function writeCart(items: CartItem[]): void {
   if (typeof window === 'undefined') return;
+  markCartChanged();
   localStorage.setItem(KEY, JSON.stringify(items));
   window.dispatchEvent(new Event('jastip-cart-updated'));
 }
 
-export function clearCart(): void {
-  if (typeof window === 'undefined') return;
+export function clearCart() {
+  if (typeof window === 'undefined') return null;
+  const revision = markCartChanged();
   localStorage.removeItem(KEY);
   window.dispatchEvent(new Event('jastip-cart-updated'));
+  return revision;
+}
+
+export interface CartSnapshot {
+  revision: string | null;
+  items: CartItem[];
+}
+
+export function cartSnapshot(): CartSnapshot {
+  return { revision: localStorage.getItem(REVISION), items: readCart() };
+}
+
+export function takeCart(snapshot: CartSnapshot) {
+  if (snapshot.revision !== localStorage.getItem(REVISION) || JSON.stringify(snapshot.items) !== JSON.stringify(readCart())) {
+    return null;
+  }
+  return clearCart();
+}
+
+export function restoreCart(revision: string, items: CartItem[]) {
+  if (localStorage.getItem(REVISION) !== revision || localStorage.getItem(KEY) !== null) return false;
+  writeCart(items);
+  return true;
 }
 
 export function cartTotals(items: CartItem[]): { subtotal: number; jastipTotal: number; grandTotal: number; count: number } {

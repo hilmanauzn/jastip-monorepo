@@ -242,6 +242,8 @@ model Order {
   grandTotal        Int       @default(0) @map("grand_total")
   qrisAccountId     String    @map("qris_account_id")
   accessTokenHash   String    @unique @map("access_token_hash")
+  checkoutAttemptHash String? @unique @map("checkout_attempt_hash")
+  checkoutPayloadHash String? @map("checkout_payload_hash")
   failureReason     String?   @map("failure_reason")
   failedByUserId    String?   @map("failed_by_user_id")
   failedAt          DateTime? @map("failed_at")

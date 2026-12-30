@@ -276,6 +276,7 @@ export const storefrontApi = {
   catalog: (params: { storeId?: string; category?: string; q?: string } = {}) =>
     apiData<CatalogItemDto[]>(storefrontPath(`/catalog${qs(params)}`), storefrontOptions()),
   createOrder: (payload: {
+    attemptKey: string;
     items: Array<{ menuId: string; quantity: number; notes?: string | null }>;
     customer: { name: string; phone: string; note?: string | null };
   }) =>

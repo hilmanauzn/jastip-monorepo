@@ -272,6 +272,7 @@ storefrontRouter.get(
 // ============================================
 
 const createOrderSchema = z.object({
+  attemptKey: z.string().regex(/^[a-f0-9]{64}$/),
   items: z
     .array(
       z.object({
@@ -297,6 +298,27 @@ storefrontRouter.post(
     const phone = normalizePhone(body.customer.phone);
     if (!phone) throw badRequest('Nomor HP tidak valid');
     const customerCtx = await checkoutCustomer(req);
+    const customerId = customerCtx?.customer.id ?? null;
+    res.setHeader('Cache-Control', 'no-store');
+    const checkoutAttemptHash = sha256Hex(`attempt:${body.attemptKey}`);
+    const checkoutPayloadHash = sha256Hex(JSON.stringify({
+      tenantId: tenant.id, customerId, customer: { ...body.customer, phone, note: body.customer.note ?? null },
+      items: body.items.map(item => ({ ...item, notes: item.notes ?? null })),
+    }));
+    const rawAccessToken = sha256Hex(JSON.stringify(['order', body.attemptKey, tenant.id, customerId]));
+    const accessTokenHash = sha256Hex(rawAccessToken);
+    const include = { items: true, qrisAccount: true } as const;
+    const replay = async () => {
+      const order = await prisma.order.findUnique({ where: { checkoutAttemptHash }, include });
+      if (!order) return null;
+      if (order.tenantId !== tenant.id || order.customerId !== customerId ||
+          order.checkoutPayloadHash !== checkoutPayloadHash || order.accessTokenHash !== accessTokenHash) {
+        throw conflict('Percobaan checkout tidak cocok', 'CHECKOUT_CONFLICT');
+      }
+      return order;
+    };
+    const existing = await replay();
+    if (existing) return sendCheckout(res, existing, rawAccessToken, 200);
 
     const menuIds = [...new Set(body.items.map((item) => item.menuId))];
     const tenantMenus = await prisma.tenantMenu.findMany({
@@ -360,9 +382,6 @@ storefrontRouter.post(
     });
     if (!qris) throw conflict('Tenant belum memiliki QRIS aktif', 'QRIS_NOT_READY');
 
-    const rawAccessToken = randomBytes(32).toString('hex');
-    const accessTokenHash = sha256Hex(rawAccessToken);
-
     let orderNumber = makeOrderNumber();
     for (let i = 0; i < 5; i++) {
       const taken = await prisma.order.findUnique({
@@ -399,9 +418,11 @@ storefrontRouter.post(
           grandTotal,
           qrisAccountId: qris.id,
           accessTokenHash,
+          checkoutAttemptHash,
+          checkoutPayloadHash,
           items: { create: itemRows },
         },
-        include: { items: true },
+        include,
       });
       await tx.orderStatusHistory.create({
         data: {
@@ -416,8 +437,19 @@ storefrontRouter.post(
         },
       });
       return created;
+    }).catch(async (error: unknown) => {
+      if (!(error instanceof Error) || !('code' in error) || error.code !== 'P2002') throw error;
+      const winner = await replay();
+      if (!winner) throw error;
+      sendCheckout(res, winner, rawAccessToken, 200);
+      return null;
     });
+    if (order) sendCheckout(res, order, rawAccessToken, 201);
+  })
+);
 
+function sendCheckout(res: Response, order: Prisma.OrderGetPayload<{ include: { items: true; qrisAccount: true } }>, rawAccessToken: string, status: number) {
+    const qris = order.qrisAccount;
     ok(
       res,
       {
@@ -425,7 +457,7 @@ storefrontRouter.post(
         orderNumber: order.orderNumber,
         accessToken: rawAccessToken,
         status: order.status,
-        statusLabel: ORDER_STATUS_LABELS.WAITING_PAYMENT,
+        statusLabel: ORDER_STATUS_LABELS[order.status as OrderStatus],
         subtotal: order.subtotal,
         jastipTotal: order.jastipTotal,
         grandTotal: order.grandTotal,
@@ -446,10 +478,9 @@ storefrontRouter.post(
         paymentInstructions:
           'Scan QRIS di atas, bayar sesuai grand total, lalu unggah bukti bayar dan isi nama pengirim.',
       },
-      201
+      status
     );
-  })
-);
+}
 
 storefrontRouter.get(
   '/orders/:accessToken',
