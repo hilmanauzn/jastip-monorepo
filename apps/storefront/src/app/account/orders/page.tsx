@@ -11,7 +11,7 @@ export default function CustomerOrdersPage() {
   const orders = useCustomerOrders();
   const logout = useCustomerLogout();
 
-  if (hasInvalidSession(me.error) || hasInvalidSession(orders.error) || hasInvalidSession(logout.error) || (!tokenStore.getCustomerAccess() && tokenStore.getCustomerRefresh())) {
+  if (hasInvalidSession(me.error) || hasInvalidSession(orders.error) || (!tokenStore.getCustomerAccess() && tokenStore.getCustomerRefresh())) {
     return <Shell title="Riwayat Order"><CustomerSessionInvalid /></Shell>;
   }
   if (me.isError) {
@@ -37,22 +37,18 @@ export default function CustomerOrdersPage() {
           <p className="text-sm text-muted-foreground">Masuk sebagai {me.data?.customer.name}</p>
         </div>
         <button
-          onClick={async () => {
-            try {
-              await logout.mutateAsync();
-              router.replace('/account/login');
-            } catch {
-              return;
-            }
+          type="button"
+          onClick={() => {
+            logout.mutate();
+            if (navigator.onLine) router.replace('/account/login');
           }}
           disabled={logout.isPending}
-          className="min-h-[48px] rounded-md border px-3 text-sm disabled:opacity-60"
+          className="min-h-[48px] cursor-pointer rounded-md border px-3 text-sm hover:bg-secondary active:bg-muted disabled:opacity-60"
         >
           Keluar
         </button>
       </div>
 
-      {logout.isError ? <ErrorBox message="Server belum mengonfirmasi keluar. Coba lagi." /> : null}
       {orders.isLoading ? <Loading /> : null}
       {orders.isError ? <ErrorBox message="Gagal memuat riwayat order." onRetry={() => orders.refetch()} /> : null}
       {orders.data && orders.data.length === 0 ? (

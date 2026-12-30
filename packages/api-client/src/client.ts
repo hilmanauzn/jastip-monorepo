@@ -145,6 +145,7 @@ export const tokenStore = {
   },
   setCustomerTokens(accessToken: string, refreshToken: string): void {
     if (!isBrowser) return;
+    localStorage.removeItem('customer_logout_warning');
     localStorage.setItem('customer_access_token', accessToken);
     localStorage.setItem('customer_refresh_token', refreshToken);
     publishSession('customer');
@@ -325,11 +326,24 @@ export const storefrontApi = {
       method: 'POST',
       body: { refreshToken },
     }),
-  customerLogout: () =>
-    apiData<{ loggedOut: boolean }>(storefrontPath('/auth/logout'), {
-      ...storefrontOptions(tokenStore.getCustomerRefresh() || tokenStore.getCustomerAccess()),
+  customerLogout: async () => {
+    checkSession('customer');
+    const options = storefrontOptions(tokenStore.getCustomerRefresh() || tokenStore.getCustomerAccess());
+    if (isBrowser) localStorage.setItem('customer_logout_warning', '1');
+    tokenStore.clearCustomerTokens();
+    const session = checkSession('customer');
+    const result = await apiData<{ loggedOut: boolean }>(storefrontPath('/auth/logout'), {
+      ...options,
       method: 'POST',
-    }),
+    });
+    checkSession('customer', session);
+    if (result?.loggedOut !== true) throw new Error('Server belum mengonfirmasi keluar.');
+    if (isBrowser) {
+      localStorage.removeItem('customer_logout_warning');
+      window.dispatchEvent(new Event('jastip-customer-logout-confirmed'));
+    }
+    return result;
+  },
   customerMe: () =>
     apiData<{ customer: CustomerDto; tenant: { id: string; name: string; slug: string } }>(
       storefrontPath('/auth/me'),

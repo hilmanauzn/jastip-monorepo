@@ -143,16 +143,7 @@ export function useCustomerRegister() {
 }
 
 export function useCustomerLogout() {
-  return useMutation({
-    networkMode: 'always',
-    onMutate: () => checkSession('customer'),
-    mutationFn: () => storefrontApi.customerLogout(),
-    onSuccess: (data, _, session) => {
-      checkSession('customer', session);
-      if (!data?.loggedOut) throw new Error('Server belum mengonfirmasi keluar.');
-      tokenStore.clearCustomerTokens();
-    },
-  });
+  return useMutation({ networkMode: 'always', retry: false, mutationFn: storefrontApi.customerLogout });
 }
 
 export function useCustomerMe(enabled = true) {
