@@ -1,10 +1,10 @@
 # WORK PLAN — Jastip Monorepo
 
-**Status**: Active  
-**Version**: 1.0  
+**Status**: Approved (keputusan Bos 2026-12-30; commit lokal `feature/pm`)  
+**Version**: 1.2  
 **Last Updated**: 2026-12-30  
 **Owner**: pm / QA  
-**Base commit**: `8226855` (`feature/pm`)  
+**Branch rencana**: `feature/pm` @ `8b11e22` (dokumen) · **Kode rujukan**: `ce37bbc` (`feature/fullstack`, `origin/feature/jastip`)  
 **Sources of truth**: `AGENTS.md` (invariants + harness), `PRD-01..08`, `DESIGN.md` v2.1, current code in `apps/**` and `packages/**`.
 
 ---
@@ -30,17 +30,18 @@ Menyelesaikan seluruh domain PRD-01..08 secara end-to-end (backend, dashboard, P
 - Push, PR/MR, merge, publish, deploy, migrasi database produksi (Neon/Render): satu izin terpisah per aksi, setelah Bos menyetujui.
 - Fitur di luar PRD (misalnya POS offline penuh/service worker, integrasi pembayaran nyata, notifikasi nyata) tanpa persetujuan scope dari Bos.
 - Perubahan token/warna/versi design system di luar kebutuhan halaman (design system v2.1 sudah sinkron).
-- Implementasi perbaikan temuan QA di kode produk/harness (dikerjakan frontend/backend/designer/harness-verifier; PM/QA hanya menyusun test case dan melaporkan temuan).
+- Implementasi perbaikan temuan QA di kode produk/harness (dikerjakan fullstack/designer; PM/QA hanya menyusun test case dan melaporkan temuan).
 
 ### Baseline saat ini (2026-12-30)
 
 | Fakta | Status |
 |---|---|
-| Commit kerja | `8226855` di `feature/pm`; semua branch kerja menunjuk commit yang sama |
-| Harness awal | 69 pass / 48 fail (laporan Rani) |
-| Fix links + web | 8/8 hijau setelah perbaikan (laporan Rani) |
-| Sedang dikerjakan di `feature/jastip` | Auth guard `/api/settings` + `/api/jastip-rules/tenant`; ID default/create `Restaurant` & `MenuItem` (belum masuk ke `8226855`) |
-| Design system | 55 komponen/story tersinkron dari `main`; `DESIGN.md` v2.1 (2026-12-30) |
+| Branch rencana | `feature/pm` @ `8b11e22` (dokumen `WORK_PLAN.md` + `TEST_CASES.md`) |
+| Kode rujukan | `feature/fullstack` / `origin/feature/jastip` @ `ce37bbc`; sudah di-push ke origin; worktree `jastip` sudah dihapus; belum di-merge ke `main` (`origin/main` @ `2439063`) |
+| Worker aktif | designer, pm (PM/QA), fullstack |
+| Harness aktual | `pnpm harness` 97 pass / 0 fail / 0 skip: build 7, links 4, web 4, api 63, design 19 (laporan Rani atas `ce37bbc`) |
+| Status P0 | P0-1, P0-4 (kode), P0-5, P0-7 selesai; P0-2 belum terbukti; P0-3 terbuka (`JWT_SECRET` fallback); P0-6 sebagian |
+| Design system | 44 komponen non-story + 28 `*.stories.tsx` di `packages/ui/src/components` (verifikasi `find`, 2026-12-30); `DESIGN.md` v2.1 (2026-12-30) |
 | Seed terverifikasi | tenant `demo`, `admin@demo.com` / `password123`, 19 restoran, 279 menu, 1 global rule `PER_MULTIPLE` multiple 6 fee 15000 |
 | Prisma | `packages/shared-types/prisma/schema.prisma` provider `postgresql`; `apps/backend/prisma/*` masih salinan SQLite usang |
 
@@ -48,13 +49,13 @@ Menyelesaikan seluruh domain PRD-01..08 secara end-to-end (backend, dashboard, P
 
 | # | Temuan | Bukti | Pemilik |
 |---|---|---|---|
-| D1 | PRD-02 menulis UI tenant "404" dan route `/dashboard/tenants`, padahal halaman sudah ada di route `/tenants`, `/tenants/new`, `/tenants/[id]`, `/tenants/[id]/users/...`. Sebaliknya sidebar dan link internal tenant masih menunjuk `/dashboard/tenants` | `apps/dashboard/src/app/(super-admin)/tenants/**`; `apps/dashboard/src/app/(super-admin)/layout.tsx:25`; `tenants/page.tsx:128-169` | frontend + pm |
-| D2 | Sidebar dan Quick Actions dashboard menautkan route yang belum dibangun (`/dashboard/menu`, `/dashboard/orders`, `/dashboard/rules`, `/dashboard/global-rules`, `/dashboard/analytics`, `/dashboard/settings`), melanggar aturan `DESIGN.md` §9 "No navigation to 404" | `apps/dashboard/src/app/(super-admin)/layout.tsx:25-31`; `apps/dashboard/src/app/(super-admin)/dashboard/page.tsx:229,348,369,417` | frontend |
-| D3 | PRD-03, PRD-04, PRD-05, PRD-06, PRD-08 benar bahwa UI dashboard belum ada (hanya backend + sebagian POS) | `find apps/dashboard/src/app` hanya route login, dashboard, tenants | frontend + designer |
-| D4 | PRD-07 menyebut komponen belum diekstrak; kode kini punya `CategoryFilter`, `CustomerForm`, `PaymentModal`, `ReceiptPreview`, dan resolusi subdomain di `(pos)/layout.tsx`; halaman utama masih 402 baris dan belum ada persistensi cart/search/receipt lengkap | `apps/pos/src/app/(pos)/page.tsx`; `apps/pos/src/components/*`; `apps/pos/src/app/(pos)/layout.tsx:16-66` | frontend + designer |
+| D1 | PRD-02 menulis UI tenant "404" dan route `/dashboard/tenants`; di `ce37bbc` halaman sudah berada di `/tenants*` dan seluruh link internal tenant sudah diperbaiki. PRD-02 masih perlu diselaraskan | `PRD-02` §4; `ce37bbc` `apps/dashboard/src/app/(super-admin)/tenants/**` dan `layout.tsx:16-17` | pm/QA + fullstack |
+| D2 | Sidebar dan Quick Actions dashboard dulu menautkan route yang belum dibangun; di `ce37bbc` sidebar hanya Overview + Toko (`/tenants`) dan Quick Actions ke `/tenants*`, links/web 4/4 hijau. Aturan ini harus dijaga saat menambah halaman P1 | `ce37bbc:apps/dashboard/src/app/(super-admin)/layout.tsx:16-17`; `ce37bbc:apps/dashboard/src/app/(super-admin)/dashboard/page.tsx` | fullstack |
+| D3 | PRD-03, PRD-04, PRD-05, PRD-06, PRD-08 benar bahwa UI dashboard belum ada (hanya backend + sebagian POS) | `find apps/dashboard/src/app` di `ce37bbc` hanya route login, dashboard, tenants | fullstack + designer |
+| D4 | PRD-07 menyebut komponen belum diekstrak; kode kini punya `CategoryFilter`, `CustomerForm`, `PaymentModal`, `ReceiptPreview`, dan resolusi subdomain di `(pos)/layout.tsx`; halaman utama masih 402 baris dan belum ada persistensi cart/search/receipt lengkap | `apps/pos/src/app/(pos)/page.tsx`; `apps/pos/src/components/*`; `apps/pos/src/app/(pos)/layout.tsx:16-66` | fullstack + designer |
 | D5 | `README.md`, `PROJECT_PLAN.md`, `QUICK_REFERENCE.md` masih menulis Fly.io/SQLite, kredensial lama (`admin@jastip.com`, 5 user/4 restoran/17 menu), port POS 3001/4000, dan target deploy lama | `README.md:4,99-127`; `PROJECT_PLAN.md:15,92,149`; `QUICK_REFERENCE.md:2-8,28,61,80` | pm (README perlu koordinasi/izin) |
-| D6 | Matriks izin PRD-01 memberi `ADMIN_TENANT` `tenant:read`/`tenant:update`; `packages/auth` memang memberikannya, tetapi `tenants.ts` mensyaratkan role `SUPER_ADMIN` dan `AGENTS.md` invariant 3 menyatakan hanya `SUPER_ADMIN` yang mengelola tenant. Matriks harus diselaraskan | `PRD-01-auth-rbac.md` §2.5; `packages/auth/src/index.ts:74-90`; `apps/backend/src/routes/tenants.ts:22` | pm + backend |
-| D7 | `packages/auth` memakai fallback `JWT_SECRET || 'dev-secret-change-in-production'`, sedangkan invariant 7 mewajibkan `JWT_SECRET` di produksi | `packages/auth/src/index.ts:8` | backend |
+| D6 | Matriks izin PRD-01 memberi `ADMIN_TENANT` `tenant:read`/`tenant:update`; `packages/auth` memang memberikannya, tetapi `tenants.ts` mensyaratkan role `SUPER_ADMIN` dan `AGENTS.md` invariant 3 menyatakan hanya `SUPER_ADMIN` yang mengelola tenant. Matriks harus diselaraskan | `PRD-01-auth-rbac.md` §2.5; `packages/auth/src/index.ts:74-90`; `apps/backend/src/routes/tenants.ts:22` | pm/QA + fullstack |
+| D7 | `packages/auth` memakai fallback `JWT_SECRET || 'dev-secret-change-in-production'`, sedangkan invariant 7 mewajibkan `JWT_SECRET` di produksi; masih ada di `ce37bbc` | `ce37bbc:packages/auth/src/index.ts:8` | fullstack |
 | D8 | `STATUS.md` terakhir 2026-10-28 dan belum mencakup sinkronisasi design system, harness, serta status PRD-02 terbaru | `STATUS.md` | pm |
 | D9 | `PRD-01..08` masih bertanggal 2025-10-28 dan belum mencerminkan status UI/POS terbaru | `PRD-*.md` header | pm |
 
@@ -76,28 +77,28 @@ Menyelesaikan seluruh domain PRD-01..08 secara end-to-end (backend, dashboard, P
 
 ### P0 — Kontrak, blocker, dan keamanan (harus selesai lebih dulu)
 
-| ID | Pekerjaan | Pemilik | Acceptance |
-|---|---|---|---|
-| P0-1 | Selesaikan auth guard `/api/settings` dan `/api/jastip-rules/tenant` + aturan create/default ID `Restaurant` & `MenuItem` (sedang berjalan) | jastip (backend), verifikasi harness-verifier | Test API harness hijau: anonim ditolak 401/403 tanpa crash; STAFF/ADMIN_TENANT sesuai izin; create restaurant/menu tanpa `id` tidak error |
-| P0-2 | Audit cepat RBAC per action semua route mutasi + scoping tenant (`tenantId` dari JWT, `?tenantId`/body hanya SUPER_ADMIN, cross-tenant 404) | backend | Semua route mutasi memeriksa permission spesifik; harness API/regresi hijau |
-| P0-3 | Wajibkan `JWT_SECRET` di produksi (tanpa fallback hardcoded); jaga token access 15m/refresh 7d, tanpa `passwordHash` di response | backend | Build/start gagal jelas bila `JWT_SECRET` hilang di `NODE_ENV=production`; harness auth hijau |
-| P0-4 | Putuskan dan terapkan konvensi route dashboard: `/tenants*` (sesuai `AGENTS.md` invariant 6 + mockup) dan `/dashboard/*` untuk domain lain; hapus/ubah link mati di sidebar & quick actions, atau tandai "Coming soon" sampai halaman jadi | pm (dokumen) + frontend (kode) | `pnpm harness --only=links,web` hijau; tidak ada link ke route yang tidak ada |
-| P0-5 | Lengkapi layer API harness sampai hijau (awal 48 fail) | harness-verifier + jastip/backend | `pnpm harness --only=api` hijau; tidak memakai perilaku Postgres-only di test SQLite |
-| P0-6 | Sinkronkan dokumen produk: status/URL/RBAC PRD, `STATUS.md`, `PROJECT_PLAN.md`, `QUICK_REFERENCE.md`; usulkan perbaikan `README.md` | pm | Tidak ada kontradiksi PRD ↔ AGENTS ↔ DESIGN ↔ kode; kredensial/seed/port terverifikasi |
-| P0-7 | Susun test case kontrak PRD-01..08 + cross-cutting di `TEST_CASES.md`: ID, domain/PRD, prioritas, prasyarat, langkah, expected result; catat cakupan & kontradiksi kontrak | pm / QA | `TEST_CASES.md` ada; tiap domain PRD-01..08 punya kasus; kolom lengkap; cakupan/pengecualian eksplisit; tidak mengubah kode produk/harness |
+| ID | Pekerjaan | Pemilik | Status | Acceptance |
+|---|---|---|---|---|
+| P0-1 | Auth guard `/api/settings` dan `/api/jastip-rules/tenant` + aturan create/default ID `Restaurant` & `MenuItem` | fullstack | **Selesai di `ce37bbc`**: guard auth/role ditambahkan; `Restaurant.id`/`MenuItem.id` memakai `@default(cuid())`; API harness 63 lolos (laporan Rani) | Test API harness hijau: anonim ditolak 401/403 tanpa crash; STAFF/ADMIN_TENANT sesuai izin; create restaurant/menu tanpa `id` tidak error |
+| P0-2 | Audit RBAC per action semua route mutasi + scoping tenant (`tenantId` dari JWT, `?tenantId`/body hanya SUPER_ADMIN, cross-tenant 404) | fullstack | **Belum terbukti selesai** — perlu audit/verifikasi independen; `ce37bbc` menyentuh guard/scoping beberapa route tetapi belum ada bukti lengkap per action | Semua route mutasi memeriksa permission spesifik; harness API/regresi hijau |
+| P0-3 | Wajibkan `JWT_SECRET` di produksi (tanpa fallback hardcoded); jaga token access 15m/refresh 7d, tanpa `passwordHash` di response | fullstack | **Terbuka** — fallback `JWT_SECRET` masih ada di `ce37bbc:packages/auth/src/index.ts:8` | Build/start gagal jelas bila `JWT_SECRET` hilang di `NODE_ENV=production`; harness auth hijau |
+| P0-4 | Konvensi route dashboard `/tenants*` (sesuai `AGENTS.md` invariant 6 + mockup) dan `/dashboard/*` untuk domain lain; hapus/ubah link mati di sidebar & quick actions | pm/QA (dokumen) + fullstack (kode) | **Kode selesai di `ce37bbc`**: sidebar hanya Overview + Toko (`/tenants`), quick action ke `/tenants*`; links 4/web 4 hijau (laporan Rani). **K1 dikonfirmasi Bos**: `/tenants*` tenant/user, `/dashboard/*` domain lain; PRD-02 disinkronkan di P0-6 | `pnpm harness --only=links,web` hijau; tidak ada link ke route yang tidak ada |
+| P0-5 | Lengkapi layer API harness sampai hijau | fullstack (verifikasi koordinator) | **Selesai**: `pnpm harness` 97 pass / 0 fail / 0 skip, API 63 lolos (laporan Rani atas `ce37bbc`) | `pnpm harness --only=api` hijau; tidak memakai perilaku Postgres-only di test SQLite |
+| P0-6 | Sinkronkan dokumen produk: status/URL/RBAC PRD, `STATUS.md`, `PROJECT_PLAN.md`, `QUICK_REFERENCE.md`, `README.md` | pm/QA | **Sebagian** — `WORK_PLAN.md` + `TEST_CASES.md` selesai; **K1 dikonfirmasi**, **K2: `README.md` di-assign ke pm**; PRD/STATUS/PROJECT_PLAN/QUICK_REFERENCE/README masih perlu disinkronkan | Tidak ada kontradiksi PRD ↔ AGENTS ↔ DESIGN ↔ kode; kredensial/seed/port terverifikasi |
+| P0-7 | Susun test case kontrak PRD-01..08 + cross-cutting di `TEST_CASES.md`: ID, domain/PRD, prioritas, prasyarat, langkah, expected result; catat cakupan & kontradiksi kontrak | pm/QA | **Selesai**: `TEST_CASES.md` 138 test case (commit `8b11e22`) | `TEST_CASES.md` ada; tiap domain PRD-01..08 punya kasus; kolom lengkap; cakupan/pengecualian eksplisit; tidak mengubah kode produk/harness |
 
 ### P1 — Domain fungsional (dashboard, POS, backend)
 
 | ID | Pekerjaan | Pemilik | Acceptance |
 |---|---|---|---|
-| P1-1 | PRD-02 Tenant & User UI: perbaiki URL/link ke `/tenants*`; list/search/filter/pagination tenant; create/edit/deactivate tenant; stats cards; tab Users; create/edit/deactivate user; role dropdown hanya ADMIN_TENANT/STAFF | frontend (+ designer review) | Semua aksi UI memanggil API yang benar; error 400/401/403/404/409 tampil; tidak ada link mati; route manifest/link/web hijau |
-| P1-2 | PRD-03 Restaurant & Menu UI: list/form/detail restoran, jastip override, list menu per kategori, filter/search, inline edit harga/ketersediaan/includeJastip, form menu, bulk import | frontend (+ designer) | Restaurant/menu create/update/delete/override bekerja; validasi harga positif & kategori wajib; tenant scoping; link/web hijau |
-| P1-3 | PRD-04 Rules UI: halaman global rules (SUPER_ADMIN) + tenant rules (ADMIN_TENANT) dengan preview calculator, editor tier, tombol Customize/kembali ke global | frontend (+ designer) | Hanya SUPER_ADMIN bisa ubah global; tenant bisa inherit/custom; preview fee sesuai tipe `PER_UNIT`/`PER_MULTIPLE`/`PER_ORDER`/`TIERED`; override priority benar |
-| P1-4 | PRD-05 Orders & Customers UI: list filter status/payment/tanggal/cari customer; detail order dengan breakdown fee/tax/ongkir; update status/payment; cancel; CRUD customer + riwayat order | frontend (+ designer) | Order list/detail/status/payment/cancel bekerja; breakdown sama dengan preview API; customer CRUD + riwayat; error/tenant scoping benar |
-| P1-5 | PRD-06 Analytics UI: halaman `/dashboard/analytics` dengan tab Penjualan, Menu Terlaris, Kategori, Restoran (SUPER_ADMIN), filter tanggal/periode/tenant, tabel/chart, export CSV sesuai PRD | frontend (+ designer) | Data sesuai endpoint analytics; tab Restoran hanya SUPER_ADMIN; empty state jujur; link/web hijau |
-| P1-6 | PRD-08 Settings UI: 7 tab (Branding, Operasional, Jastip, POS, Notifikasi, Integrasi, Custom Fields), simpan per tab, peringatan unsaved changes, validasi field | frontend (+ designer) | GET/PATCH `/api/settings` benar; STAFF tidak bisa akses; field sensitif tidak tampil sembarangan; link/web hijau |
-| P1-7 | PRD-07 POS: pertahankan resolusi subdomain + redirect mismatch; persist cart/restoran di `localStorage`; search/filter + category tabs; receipt print; customer lookup phone→name; ekstraksi komponen lanjutan; halaman history/settings bila disepakati | frontend (+ designer) | Cart & restoran bertahan setelah refresh; tidak ada kebocoran data antar tenant; alur preview→submit→receipt berjalan; tidak ada link mati |
-| P1-8 | Lengkapi kontrak backend yang belum terverifikasi untuk PRD-02..08: error contract, validasi zod, `autoConfirmOrders`/prefix order number, analytics filter, settings merge/validasi | backend | Semua endpoint mengembalikan status 400/401/403/404/409 sesuai `AGENTS.md`; harness API + cek regresi hijau |
+| P1-1 | PRD-02 Tenant & User UI: list/search/filter/pagination tenant; create/edit/deactivate tenant; stats cards; tab Users; create/edit/deactivate user; role dropdown hanya ADMIN_TENANT/STAFF (link `/tenants*` sudah diperbaiki di `ce37bbc`) | fullstack (+ designer review) | Semua aksi UI memanggil API yang benar; error 400/401/403/404/409 tampil; tidak ada link mati; route manifest/link/web hijau |
+| P1-2 | PRD-03 Restaurant & Menu UI: list/form/detail restoran, jastip override, list menu per kategori, filter/search, inline edit harga/ketersediaan/includeJastip, form menu, bulk import | fullstack (+ designer) | Restaurant/menu create/update/delete/override bekerja; validasi harga positif & kategori wajib; tenant scoping; link/web hijau |
+| P1-3 | PRD-04 Rules UI: halaman global rules (SUPER_ADMIN) + tenant rules (ADMIN_TENANT) dengan preview calculator, editor tier, tombol Customize/kembali ke global | fullstack (+ designer) | Hanya SUPER_ADMIN bisa ubah global; tenant bisa inherit/custom; preview fee sesuai tipe `PER_UNIT`/`PER_MULTIPLE`/`PER_ORDER`/`TIERED`; override priority benar |
+| P1-4 | PRD-05 Orders & Customers UI: list filter status/payment/tanggal/cari customer; detail order dengan breakdown fee/tax/ongkir; update status/payment; cancel; CRUD customer + riwayat order | fullstack (+ designer) | Order list/detail/status/payment/cancel bekerja; breakdown sama dengan preview API; customer CRUD + riwayat; error/tenant scoping benar |
+| P1-5 | PRD-06 Analytics UI: halaman `/dashboard/analytics` dengan tab Penjualan, Menu Terlaris, Kategori, Restoran (SUPER_ADMIN), filter tanggal/periode/tenant, tabel/chart, **export CSV wajib di iterasi ini (K3)** | fullstack (+ designer) | Data sesuai endpoint analytics; tab Restoran hanya SUPER_ADMIN; export CSV berfungsi; empty state jujur; link/web hijau |
+| P1-6 | PRD-08 Settings UI: 7 tab (Branding, Operasional, Jastip, POS, Notifikasi, Integrasi, Custom Fields), simpan per tab, peringatan unsaved changes, validasi field | fullstack (+ designer) | GET/PATCH `/api/settings` benar; STAFF tidak bisa akses; field sensitif tidak tampil sembarangan; link/web hijau |
+| P1-7 | PRD-07 POS: pertahankan resolusi subdomain + redirect mismatch; persist cart/restoran di `localStorage`; search/filter + category tabs; receipt print; customer lookup phone→name; ekstraksi komponen lanjutan; **halaman `/pos/history` dan `/pos/settings` wajib di iterasi ini (K3, sesuai PRD-07 §4)** | fullstack (+ designer) | Cart & restoran bertahan setelah refresh; tidak ada kebocoran data antar tenant; alur preview→submit→receipt berjalan; halaman history/settings berfungsi sesuai PRD; tidak ada link mati |
+| P1-8 | Lengkapi kontrak backend yang belum terverifikasi untuk PRD-02..08: error contract, validasi zod, `autoConfirmOrders`/prefix order number, analytics filter, settings merge/validasi | fullstack | Semua endpoint mengembalikan status 400/401/403/404/409 sesuai `AGENTS.md`; harness API + cek regresi hijau |
 
 ### P2 — Kualitas, design, dan penutupan
 
@@ -105,9 +106,9 @@ Menyelesaikan seluruh domain PRD-01..08 secara end-to-end (backend, dashboard, P
 |---|---|---|---|
 | P2-1 | Mockup visual untuk layar yang belum ada di `design/mockups/` (menu, orders, analytics, settings, rules) dan indeks di `design/README.md` | designer | SVG statis valid, terindeks, `pnpm harness --only=design` hijau |
 | P2-2 | Review komponen/story yang dipakai halaman baru; pastikan semua komponen diekspor dari `packages/ui/src/index.ts`, terdokumentasi di `UI_RULES.md`, punya `*.stories.tsx`, kontras AA | designer | `pnpm harness --only=design` hijau; tidak ada komponen tanpa story/export |
-| P2-3 | Review kualitas + security pass (tenant scoping, passwordHash, JWT, CORS, input validation) | reviewer/security-reviewer + backend | Tidak ada temuan blocker; temuan diperbaiki atau dicatat dengan persetujuan |
+| P2-3 | Review kualitas + security pass (tenant scoping, passwordHash, JWT, CORS, input validation) | fullstack + pm/QA | Tidak ada temuan blocker; temuan diperbaiki atau dicatat dengan persetujuan |
 | P2-4 | Sinkronisasi akhir dokumen produk + laporan status/risiko | pm | `STATUS.md` faktual bertanggal, PRD/QUICK_REFERENCE/PROJECT_PLAN konsisten dengan kode dan hasil harness |
-| P2-5 | Gate akhir `pnpm harness` setelah edit terakhir | orchestrator/harness-verifier | Exit 0 semua layer; hasil dilaporkan ke Bos |
+| P2-5 | Gate akhir `pnpm harness` setelah edit terakhir | koordinator (rani) | Exit 0 semua layer; hasil dilaporkan ke Bos |
 | P2-6 | Verifikasi implementasi/hasil harness terhadap `TEST_CASES.md`, catat status lulus/gagal/belum diuji + bukti, laporkan temuan ke rani/Bos (tanpa edit kode produk/harness) | pm / QA | Laporan verifikasi aktual; temuan punya ID test case + bukti (`file:line`/perintah/output); kegagalan diteruskan ke pemilik slice |
 
 ---
@@ -119,17 +120,16 @@ Write set dijaga terpisah agar aman dikerjakan paralel. Perubahan kontrak bersam
 | Worker | Write set utama | Deliverable |
 |---|---|---|
 | **designer** | `DESIGN.md`, `apps/*/DESIGN.md`, `packages/ui/UI_RULES.md`, `packages/ui/src/design-system/tokens.ts`, `design/mockups/**`, `packages/ui/src/components/**` + stories | Mockup layar baru, komponen/story yang dibutuhkan halaman, verifikasi `pnpm harness --only=design`; tidak menyentuh logika bisnis/backend |
-| **frontend** | `apps/dashboard/src/**`, `apps/pos/src/**` (kecuali kontrak bersama) | P0-4, P1-1..P1-7; halaman dashboard/POS berfungsi, link/route konsisten, error state & empty state; lapor kebutuhan komponen ke designer |
-| **backend** | `apps/backend/src/**`, `packages/shared-types/prisma/schema.prisma`, `packages/shared-types/prisma/seed.ts`, `packages/auth/src/**`, `packages/api-client/src/**` | P0-2, P0-3, P1-8; melengkapi fix jastip setelah kontrak selesai; pastikan satu Prisma client bersama, scoping tenant, error contract, tanpa passwordHash |
-| **jastip** | Slice backend yang sedang dikerjakan (`P0-1`: auth guard settings/jastip-rules + ID Restaurant/MenuItem) | Selesaikan P0-1 dan serahkan ke backend/harness-verifier setelah API hijau; tidak paralel dengan perubahan schema/auth lain |
+| **fullstack** | `apps/backend/src/**`, `apps/dashboard/src/**`, `apps/pos/src/**`, `packages/shared-types/**`, `packages/auth/src/**`, `packages/api-client/src/**` (kecuali `packages/ui` milik designer) | P0-2, P0-3, P1-1..P1-8, perbaikan temuan QA untuk kode produk; pastikan satu Prisma client bersama, scoping tenant, error contract, tanpa passwordHash; halaman dashboard/POS berfungsi, link/route konsisten, error state & empty state; lapor kebutuhan komponen ke designer |
 | **pm / QA** | `PRD-01..08`, `PROJECT_PLAN.md`, `STATUS.md`, `QUICK_REFERENCE.md`, `WORK_PLAN.md`, `TEST_CASES.md`, laporan QA | P0-4 (dokumen), P0-6, P0-7, P2-4, P2-6; jaga scope, prioritas, acceptance criteria, status faktual; susun & jaga test case kontrak; verifikasi implementasi/hasil harness terhadap test case dan laporkan temuan; tidak mengubah `apps/**`, `packages/**`, `scripts/harness/**`, dokumen design, atau kode produk lain |
-| **harness-verifier** | `scripts/harness/**`, `AGENTS.md` | P0-5; menambah cek regresi yang gagal sebelum fix dan lolos sesudahnya, menjalankan layer; tidak mengubah kode produk |
-| **orchestrator/rani** | Integrasi, urutan merge, gate akhir | Menyelesaikan konflik/urutan branch, meminta izin Bos untuk aksi ship, menjalankan `pnpm harness` final |
 
 Catatan kepemilikan:
 
-- `packages/ui` adalah milik designer; frontend memakai komponen yang sudah ada dan mengajukan kebutuhan baru ke designer.
-- `packages/api-client` dan `packages/auth` adalah kontrak bersama; backend mengubahnya secara berurutan dan memberi tahu frontend setelah stabil.
+- Worker aktif hanya **designer**, **pm / QA**, dan **fullstack**; `backend`/`frontend` digabung ke fullstack, `jastip` dihapus (worktree `jastip` sudah dihapus, commit `ce37bbc` ada di `feature/fullstack` dan `origin/feature/jastip`).
+- `packages/ui` adalah milik designer; fullstack memakai komponen yang sudah ada dan mengajukan kebutuhan baru ke designer.
+- `packages/api-client` dan `packages/auth` adalah kontrak bersama; fullstack mengubahnya secara berurutan dan memberi tahu designer bila memengaruhi UI.
+- `scripts/harness/**` dan `AGENTS.md` saat ini hijau (`pnpm harness` 97/0/0, laporan Rani); perubahan hanya bila diperlukan untuk cek regresi dan dikoordinasikan dengan rani/Bos.
+- Gate akhir, integrasi branch, dan permintaan izin ship dijalankan koordinator (rani); bukan worker.
 - `README.md` belum tercantum di scope dokumen pm pada `.omp/agents/product-manager.md`; usulan perbaikannya dilaporkan ke rani/Bos untuk diputuskan pemiliknya.
 
 ---
@@ -138,37 +138,38 @@ Catatan kepemilikan:
 
 ```mermaid
 flowchart TD
-  A[P0-1 jastip: auth guard + ID create] --> B[P0-5 harness API hijau]
-  A --> C[P0-2/3 backend: RBAC, tenant scoping, JWT_SECRET]
-  C --> B
-  D[P0-4 keputusan route + link mati] --> E[P1-1 Tenant/User UI di /tenants]
+  A[P0-1 SELESAI ce37bbc] --> B[P0-5 SELESAI: harness 97/0/0]
+  A --> C[P0-2/P0-3 fullstack: audit RBAC, scoping, JWT_SECRET]
+  D[P0-4 kode SELESAI ce37bbc; dokumen tunggu K1] --> E[P1-1 Tenant/User UI di /tenants]
   D --> F[P1-2..P1-6 halaman dashboard baru]
   G[P2-1/P2-2 designer: mockup + komponen] --> F
-  G --> H[P1-7 POS polish]
+  G --> H[P1-7 POS polish fullstack]
+  C --> I[P2-3 review + security]
   B --> F
   B --> H
-  E --> I[P2-3 review + security]
+  E --> I
   F --> I
   H --> I
-  I --> J[P2-4 sinkron dokumen]
+  I --> J[P2-4 sinkron dokumen pm/QA]
   J --> K[P2-5 pnpm harness final]
   K --> L[Ship hanya dengan izin Bos]
 ```
 
 Urutan praktis:
 
-1. **Fase 0 — Kontrak & blocker**: selesaikan P0-1 (jastip), putuskan konvensi route (P0-4), siapkan P0-2/P0-3 (backend), mulai P0-6 (pm). Designer menyiapkan mockup/komponen yang tidak bergantung backend.
-2. **Fase 1 — Hijaukan harness dasar**: P0-5 (`--only=api`), P0-4 (`--only=links,web`), pastikan `--only=design` tetap hijau.
-3. **Fase 2 — Dashboard domain**: frontend mengerjakan P1-1 sampai P1-6 per domain setelah route dan API stabil; designer merilis komponen/mockup yang dibutuhkan; backend menyelesaikan P1-8 untuk endpoint yang dipakai.
-4. **Fase 3 — POS**: P1-7 paralel dengan dashboard selama write set `apps/pos` terpisah dan kontrak API tidak berubah.
-5. **Fase 4 — Penutupan**: review/security P2-3, sinkron dokumen P2-4, gate `pnpm harness` penuh P2-5. Push/merge/deploy/migrasi hanya dengan izin Bos.
+1. **Fase 0 — Kontrak & blocker**: P0-1, P0-4 (kode), P0-5, dan P0-7 sudah selesai (`ce37bbc` harness 97/0/0; test case di `8b11e22`). Sisa blocker: P0-2 (audit RBAC/scoping) dan P0-3 (`JWT_SECRET`); P0-6 dokumen disinkronkan dengan K1/K2 yang sudah dikonfirmasi. **K1-K5 sudah diputuskan Bos (2026-12-30), lihat §8.** Designer menyiapkan mockup/komponen yang tidak bergantung backend.
+2. **Fase 1 — Harness dasar**: sudah hijau di `ce37bbc` (build 7, links 4, web 4, api 63, design 19 — laporan Rani); pertahankan tiap slice.
+3. **Fase 2 — Dashboard domain**: fullstack mengerjakan P1-1 sampai P1-6 per domain setelah route dan API stabil; designer merilis komponen/mockup yang dibutuhkan; fullstack menyelesaikan P1-8 untuk endpoint yang dipakai.
+4. **Fase 3 — POS**: P1-7 (fullstack) paralel dengan dashboard selama write set `apps/pos` terpisah dan kontrak API tidak berubah.
+5. **Fase 4 — Penutupan**: review/security P2-3, sinkron dokumen P2-4 (pm/QA), gate `pnpm harness` penuh P2-5 (koordinator). Push/merge/deploy/migrasi hanya dengan izin Bos.
 
 Aturan ketergantungan:
 
 - Jangan mulai halaman yang memanggil endpoint yang kontraknya masih diubah.
 - Perubahan `schema.prisma`, `@jastip/auth`, izin RBAC, bentuk response API, dan URL route = **sequential**; satu pemilik pada satu waktu.
-- Frontend tidak menunggu backend untuk halaman yang bisa memakai hook/API yang sudah ada; mock data tidak boleh masuk produksi.
-- P0-7 (`TEST_CASES.md`) dapat dimulai paralel sejak Fase 0; verifikasi QA (P2-6) dijalankan setelah P0-5 dan setiap slice selesai, lalu final setelah P2-5.
+- Fullstack tidak menunggu backend terpisah untuk halaman yang bisa memakai hook/API yang sudah ada; mock data tidak boleh masuk produksi.
+- `TEST_CASES.md` (P0-7) sudah ada; verifikasi QA (P2-6) dijalankan setelah instruksi Bos dan setiap slice selesai, lalu final setelah P2-5.
+- `ce37bbc` sudah di-push ke `origin/feature/jastip` tetapi belum di-merge ke `main`; integrasi ke `main` menunggu keputusan K4/Bos.
 
 ---
 
@@ -247,26 +248,26 @@ Aturan ketergantungan:
 
 | Risiko | Dampak | Mitigasi |
 |---|---|---|
-| Konvensi route dashboard bertentangan (PRD `/dashboard/tenants` vs kode `/tenants` vs sidebar) | Link 404, harness links/web merah, pekerjaan frontend salah arah | Putuskan lebih dulu di P0-4 mengikuti `AGENTS.md` invariant 6 + mockup (`/tenants*`), update PRD/sidebar/link dalam satu perubahan |
+| Konvensi route dashboard bertentangan (PRD `/dashboard/tenants` vs kode `/tenants`) | Link 404, harness links/web merah, pekerjaan fullstack salah arah | Kode di `ce37bbc` sudah mengikuti `AGENTS.md` invariant 6 + mockup (`/tenants*`) dan links/web hijau; dokumen PRD-02 menunggu K1 |
 | Perubahan kontrak bersama dikerjakan paralel | Konflik merge, tipe/harness pecah | Schema, auth, RBAC, response API, URL = sequential; satu pemilik; rebase sebelum mulai slice |
-| Harness API 48 fail dan bug API masih terbuka | Frontend memanggil API rusak; regresi | P0-1/P0-5 sebelum integrasi halaman; tiap fix tambah cek regresi; jaga `--only=api` hijau |
+| Regresi API setelah harness hijau (97/0/0 di `ce37bbc`) | Bug API kembali muncul; halaman dashboard/POS rusak | Pertahankan `--only=api` hijau tiap slice; tambah cek regresi untuk fix; eksekusi test case QA (XC-04) setelah instruksi Bos |
 | SQLite harness tidak menguji perilaku Postgres (`mode: 'insensitive'`, raw SQL) | Bug hanya muncul di Neon | Test harness bebas Postgres-only; verifikasi Postgres nyata terpisah hanya setelah izin Bos |
-| ID `Restaurant`/`MenuItem` tanpa `@default` | Create gagal bila id tidak disuplai | Samakan semua create path dengan schema; harness create restoran/menu wajib hijau |
+| ID `Restaurant`/`MenuItem` dan create path | Create gagal bila id tidak disuplai atau seed IDs berubah | `ce37bbc` sudah menambahkan `@default(cuid())` pada `Restaurant.id`/`MenuItem.id`; verifikasi REST-02/MENU-03 dan pastikan seed `rest1..rest19`/`m1..m279` tetap valid |
 | `JWT_SECRET` fallback dev terbawa ke produksi | Keamanan token lemah | P0-3 wajib gagal start di produksi tanpa env; review security P2-3 |
-| Matriks izin PRD-01 vs kode tidak sinkron | Implementation/QA salah asumsi izin | PM perbarui matriks; backend verifikasi guard per action lewat harness |
+| Matriks izin PRD-01 vs kode tidak sinkron | Implementation/QA salah asumsi izin | PM/QA perbarui matriks; fullstack verifikasi guard per action lewat harness |
 | Dokumen produk sudah drift (README/PROJECT_PLAN/QUICK_REFERENCE) | Onboarding/deploy salah | P0-6 dan P2-4 sinkron di milestone; jangan klaim tanpa cek kode |
 | Cakupan 8 domain terlalu besar untuk satu gelombang | Selesai setengah, scope melebar | Kerjakan per domain vertikal (UI+API+check+doc), prioritas P0→P1; jangan parallelisasi kontrak; minta keputusan Bos untuk fitur di luar PRD |
 | Aksi ship/migrasi tanpa izin | Pelanggaran aturan Bos | Semua push/PR/merge/deploy/migrasi menunggu izin eksplisit Bos; tracker `--decision` untuk hal yang butuh keputusan |
-| PM/QA tidak sengaja mengubah kode produk/harness saat verifikasi | Konflik write set, melanggar batas peran | PM/QA hanya menulis dokumen produk + `TEST_CASES.md`/laporan; perbaikan temuan diteruskan ke frontend/backend/designer/harness-verifier |
+| PM/QA tidak sengaja mengubah kode produk/harness saat verifikasi | Konflik write set, melanggar batas peran | PM/QA hanya menulis dokumen produk + `TEST_CASES.md`/laporan; perbaikan temuan diteruskan ke fullstack/designer |
 
 ---
 
-## 8. Keputusan yang Masih Dibutuhkan
+## 8. Keputusan Bos (disetujui 2026-12-30)
 
-| # | Pertanyaan | Rekomendasi |
+| # | Keputusan | Status / Tindak lanjut |
 |---|---|---|
-| K1 | Konfirmasi route kanonik: `/tenants*` untuk tenant/user (sesuai `AGENTS.md` + mockup) dan `/dashboard/*` untuk domain lain? | Ya, ikuti `AGENTS.md` invariant 6; perbaiki sidebar/link now, PRD-02 ikut |
-| K2 | Apakah `README.md` di luar scope pm boleh diperbarui pm, atau pemilik lain? | Beri izin/assign ke pm agar tidak drift |
-| K3 | Apakah P1-5 wajib ekspor CSV dan P1-7 wajib halaman `/pos/history` + `/pos/settings` di iterasi ini? | Kerjakan yang tercantum PRD; konfirmasi bila ingin ditunda |
-| K4 | Siapa yang merge `feature/jastip` dan kapan, sebelum frontend mulai P1? | rani/orchestrator setelah P0-1 + API hijau |
-| K5 | Apakah perbaikan produksi (JWT_SECRET, migrasi DB) butuh aksi terpisah di luar harness? | Cukup cek kode + harness dulu; deploy/migrasi nanti dengan izin Bos |
+| K1 | Route kanonik: `/tenants*` untuk tenant/user; `/dashboard/*` untuk domain lain | **Disetujui.** Kode `ce37bbc` sudah mengikuti; PRD-02 dan dokumen produk disinkronkan di P0-6 |
+| K2 | `README.md` di-assign ke pm | **Disetujui.** `README.md` masuk write set pm/QA dan disinkronkan di P0-6 |
+| K3 | Export CSV analytics + halaman `/pos/history` dan `/pos/settings` ikut PRD di iterasi ini | **Disetujui.** P1-5 wajib export CSV; P1-7 wajib halaman history & settings sesuai PRD-07 §4 |
+| K4 | Merge `feature/jastip` setelah API hijau | **Disetujui.** Status aktual: `ce37bbc` sudah di-push ke `origin/feature/jastip`, harness 97/0/0 (laporan Rani), worktree `jastip` sudah dihapus, tersedia di `feature/fullstack`; **belum di-merge ke `main`** (`origin/main` @ `2439063`). Merge ke `main` dijalankan koordinator/Bos setelah izin aksi ship. |
+| K5 | Perbaikan produksi (JWT_SECRET, migrasi DB) terpisah | **Disetujui:** cek kode + harness dulu; deploy/migrasi nanti dengan izin eksplisit Bos |
