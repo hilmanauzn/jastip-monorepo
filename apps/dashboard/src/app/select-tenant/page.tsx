@@ -2,11 +2,13 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { staffAuthApi, tokenStore, type MembershipDto } from '@jastip/api-client';
 import { btnPrimary, ErrorText, saveLoginContext, ThemeToggle } from '@/components/Bits';
 
 export default function SelectTenantPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [memberships, setMemberships] = useState<MembershipDto[]>([]);
   const [token, setToken] = useState<string>('');
   const [error, setError] = useState('');
@@ -51,6 +53,7 @@ export default function SelectTenantPage() {
     setError('');
     try {
       const result = await staffAuthApi.selectTenant(tenantId, token);
+      queryClient.clear();
       const ctx = saveLoginContext(result);
       localStorage.removeItem('selection_token');
       localStorage.removeItem('pending_memberships');

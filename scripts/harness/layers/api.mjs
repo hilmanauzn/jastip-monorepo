@@ -1329,8 +1329,9 @@ export async function runApi(reporter, { keep = false } = {}) {
       const foreign = await request('PATCH', `/api/admin/members/${id}`, { token: ctx.demoAdmin.token, body: { status: 'SUSPENDED' } });
       const suspended = await request('PATCH', `/api/admin/members/${id}`, { token, body: { status: 'SUSPENDED' } });
       const original = await request('GET', '/api/rejastiper/orders', { token: ctx.rejDemo.token });
+      ctx.invitedId = id;
       const rows = [invited.json.data, list.json.data.find(m => m.id === id), suspended.json.data];
-      const ok = foreign.status === 404 && original.status === 200 && suspended.status === 200 &&
+      const ok = foreign.status === 404 && original.status === 401 && suspended.status === 200 &&
         rows.every((m, i) => m?.status === (i === 2 ? 'SUSPENDED' : 'ACTIVE') && m.user?.phone &&
           m.user.email === REJ_EMAIL && !('status' in m.user) && !('platformRole' in m.user));
       return { ok, detail: ok ? '' : 'Data anggota atau isolasi suspend salah' };
@@ -1338,6 +1339,10 @@ export async function runApi(reporter, { keep = false } = {}) {
 
     test('sesi staff: token tanpa versi dan token lintas role ditolak', async () => {
       const { userId, tenantId } = ctx.rejDemo;
+      const { data: fresh } = await login(REJ_EMAIL, DEMO_PASSWORD);
+      const live = await request('POST', '/api/auth/select-tenant', { token: fresh.selectionToken, body: { tenantId } });
+      if (live.status !== 200) return expectStatus(live, 200);
+      const version = JSON.parse(Buffer.from(live.json.data.accessToken.split('.')[1], 'base64url')).sessionVersion;
       const sign = payload => {
         const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
         const data = `${encode({ alg: 'HS256' })}.${encode({ kind: 'staff', userId, platformRole: 'MEMBER',
@@ -1348,10 +1353,42 @@ export async function runApi(reporter, { keep = false } = {}) {
         request('GET', '/api/rejastiper/orders', { token: sign({ type: 'access' }) }),
         request('POST', '/api/auth/refresh', { body: { refreshToken: sign({ type: 'refresh' }) } }),
         request('POST', '/api/auth/select-tenant', { token: sign({ type: 'select' }), body: { tenantId } }),
-        request('GET', '/api/super-admin/tenants', { token: ctx.rejDemo.token }),
-        request('GET', '/api/rejastiper/orders', { token: sign({ type: 'access', sessionVersion: 0, platformRole: 'SUPER_ADMIN' }) }),
+        request('GET', '/api/super-admin/tenants', { token: live.json.data.accessToken }),
+        request('GET', '/api/rejastiper/orders', { token: sign({ type: 'access', sessionVersion: version, platformRole: 'SUPER_ADMIN' }) }),
       ]);
       return { ok: checks.map(r => r.status).join() === '401,401,401,403,401', detail: checks.map(r => r.status).join() };
+    });
+
+    test('membership: suspend, remove dan logout mencabut semua token setelah reaktivasi', async () => {
+      const change = status => request('PATCH', `/api/admin/members/${ctx.invitedId}`, { token: ctx.tenantAdmin.token, body: { status } });
+      const select = token => request('POST', '/api/auth/select-tenant', { token, body: { tenantId: ctx.rejDemo.tenantId } });
+      const fresh = async () => {
+        const { data } = await login(REJ_EMAIL, DEMO_PASSWORD);
+        const result = (await select(data.selectionToken)).json.data;
+        ctx.rejDemo = { ...ctx.rejDemo, token: result.accessToken, refresh: result.refreshToken, selection: data.selectionToken };
+        ctx.rejTwo.token = (await request('POST', '/api/auth/select-tenant', {
+          token: result.accessToken, body: { tenantId: data.memberships.find(m => m.tenant.slug === 'demo-2').tenantId },
+        })).json.data.accessToken;
+      };
+      for (const status of ['SUSPENDED', 'REMOVED', 'logout']) {
+        const { token, refresh, selection } = ctx.rejDemo;
+        const logout = () => request('POST', '/api/auth/logout', { token: refresh });
+        if (status === 'logout') {
+          if ((await logout()).status !== 200) return { ok: false, detail: status };
+        } else {
+          if (status === 'REMOVED' && (await change(status)).status !== 200) return { ok: false, detail: status };
+          if ((await change('ACTIVE')).status !== 200) return { ok: false, detail: status };
+        }
+        const stale = await Promise.all([
+          request('GET', '/api/auth/me', { token }), request('GET', '/api/auth/me', { token: ctx.rejTwo.token }),
+          request('POST', '/api/auth/refresh', { body: { refreshToken: refresh } }), select(selection), select(token),
+        ]);
+        if (!stale.every(r => r.status === 401)) return { ok: false, detail: status };
+        await fresh();
+        if (status === 'logout') await logout();
+        if ((await request('GET', '/api/auth/me', { token: ctx.rejDemo.token })).status !== 200) return { ok: false, detail: 'Login baru gagal' };
+      }
+      return { ok: true };
     });
 
     test('suspend global: konflik, cabut darurat, isolasi tenant dan pemulihan order', async () => {

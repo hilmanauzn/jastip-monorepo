@@ -17,9 +17,12 @@ function useInvalidate(keys: string[][]) {
 }
 
 export function useStaffLogin() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ email, password }: { email: string; password: string }) => staffAuthApi.login(email, password),
     onSuccess: (data: StaffLoginResult) => {
+      queryClient.clear();
+      tokenStore.clearStaffTokens();
       if (data.accessToken && data.refreshToken) {
         tokenStore.setStaffTokens(data.accessToken, data.refreshToken);
         tokenStore.setActiveContext(data.activeContext ?? {});
@@ -29,10 +32,13 @@ export function useStaffLogin() {
 }
 
 export function useSelectTenant() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ tenantId, token }: { tenantId: string; token: string }) =>
       staffAuthApi.selectTenant(tenantId, token),
     onSuccess: (data: StaffLoginResult) => {
+      queryClient.clear();
+      tokenStore.clearStaffTokens();
       if (data.accessToken && data.refreshToken) {
         tokenStore.setStaffTokens(data.accessToken, data.refreshToken);
         tokenStore.setActiveContext(data.activeContext ?? {});
@@ -114,17 +120,25 @@ export function useTrackingOrder(token: string | null) {
 }
 
 export function useCustomerLogin() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (payload: { identifier: string; password: string }) => storefrontApi.customerLogin(payload),
-    onSuccess: (data) => tokenStore.setCustomerTokens(data.accessToken, data.refreshToken),
+    onSuccess: (data) => {
+      queryClient.clear();
+      tokenStore.setCustomerTokens(data.accessToken, data.refreshToken);
+    },
   });
 }
 
 export function useCustomerRegister() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (payload: { name: string; phone: string; email?: string; password: string }) =>
       storefrontApi.customerRegister(payload),
-    onSuccess: (data) => tokenStore.setCustomerTokens(data.accessToken, data.refreshToken),
+    onSuccess: (data) => {
+      queryClient.clear();
+      tokenStore.setCustomerTokens(data.accessToken, data.refreshToken);
+    },
   });
 }
 

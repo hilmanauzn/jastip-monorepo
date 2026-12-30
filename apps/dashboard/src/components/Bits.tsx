@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { tokenStore, type StaffLoginResult } from '@jastip/api-client';
+import { tokenStore, useStaffLogout, type StaffLoginResult } from '@jastip/api-client';
 import {
   Activity,
   AlertTriangle,
@@ -269,9 +269,12 @@ export function Shell({
     return () => window.removeEventListener('keydown', onKey);
   }, [sheetOpen]);
 
+  const signOut = useStaffLogout();
   function logout() {
-    tokenStore.clearStaffTokens();
-    router.replace('/login');
+    signOut.mutate(undefined, {
+      onSuccess: () => router.replace('/login'),
+      onError: () => window.alert('Sesi belum dicabut. Coba lagi.'),
+    });
   }
 
   const groups = NAV_GROUPS[role];
@@ -343,6 +346,7 @@ export function Shell({
               <button
                 type="button"
                 onClick={logout}
+                disabled={signOut.isPending}
                 aria-label="Keluar"
                 title="Keluar"
                 className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center gap-2 rounded-md border border-input bg-card px-3 text-sm font-medium text-foreground hover:bg-secondary"

@@ -2,11 +2,13 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { staffAuthApi } from '@jastip/api-client';
+import { useQueryClient } from '@tanstack/react-query';
+import { staffAuthApi, tokenStore } from '@jastip/api-client';
 import { btnPrimary, ErrorText, inputClass, labelClass, saveLoginContext, ThemeToggle } from '@/components/Bits';
 
 export default function LoginPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -23,6 +25,8 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const result = await staffAuthApi.login(email.trim(), password);
+      queryClient.clear();
+      tokenStore.clearStaffTokens();
       if (result.requiresTenantSelection && result.selectionToken) {
         localStorage.setItem('selection_token', result.selectionToken);
         localStorage.setItem('pending_memberships', JSON.stringify(result.memberships || []));

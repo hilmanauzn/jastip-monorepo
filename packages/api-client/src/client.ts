@@ -59,6 +59,8 @@ export const tokenStore = {
     localStorage.removeItem('access_token');
     localStorage.removeItem('refresh_token');
     localStorage.removeItem('active_context');
+    localStorage.removeItem('selection_token');
+    localStorage.removeItem('pending_memberships');
     document.cookie = 'access_token=; path=/; max-age=0';
     document.cookie = 'refresh_token=; path=/; max-age=0';
   },
@@ -318,7 +320,9 @@ export const staffAuthApi = {
       body: { refreshToken },
       token: null,
     }),
-  logout: () => apiData<{ loggedOut: boolean }>('/api/auth/logout', { method: 'POST' }),
+  logout: () => apiData<{ loggedOut: boolean }>('/api/auth/logout', {
+    method: 'POST', token: tokenStore.getStaffRefresh() || tokenStore.getStaffAccess(),
+  }),
   me: () =>
     apiData<{
       user: StaffUserDto;

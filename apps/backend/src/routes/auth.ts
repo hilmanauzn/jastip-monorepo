@@ -7,6 +7,7 @@ import {
   createSelectTenantToken,
   normalizeEmail,
   verifyPassword,
+  verifyAnyToken,
   verifySelectTenantToken,
   verifyStaffAccessToken,
   verifyStaffRefreshToken,
@@ -217,7 +218,15 @@ authRouter.post(
 
 authRouter.post(
   '/logout',
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
+    const token = bearerToken(req) || req.cookies?.refresh_token;
+    if (!token) throw unauthorized();
+    const claims = await verifyAnyToken(token).catch(() => { throw unauthorized('Token tidak valid'); });
+    if (claims.kind !== 'staff') throw unauthorized();
+    await prisma.user.updateMany({
+      where: { id: claims.userId, sessionVersion: claims.sessionVersion },
+      data: { sessionVersion: { increment: 1 } },
+    });
     res.clearCookie('access_token');
     res.clearCookie('refresh_token');
     ok(res, { loggedOut: true });

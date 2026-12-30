@@ -49,10 +49,12 @@ export async function changeMembershipStatus(
   status: 'ACTIVE' | 'SUSPENDED' | 'REMOVED'
 ) {
   return prisma.$transaction(async (tx) => {
+    const member = await tx.tenantMembership.findFirst({ where, select: { userId: true } });
+    if (!member) throw notFound('Membership tidak ditemukan');
     if (status === 'ACTIVE') {
-      const member = await tx.tenantMembership.findFirst({ where, select: { userId: true } });
-      if (!member) throw notFound('Membership tidak ditemukan');
       await lockMemberAccount(tx, member.userId);
+    } else {
+      await tx.user.update({ where: { id: member.userId }, data: { sessionVersion: { increment: 1 } } });
     }
     const { count } = await tx.tenantMembership.updateMany({
       where, data: { status, removedAt: status === 'REMOVED' ? new Date() : null },

@@ -150,13 +150,14 @@ Permission baca tidak pernah mengizinkan create, update, atau delete.
 | `POST` | `/api/auth/login` | Publik | Body `{ email, password }`. Mengembalikan data user, daftar membership, dan token |
 | `POST` | `/api/auth/select-tenant` | selection token atau access token | Body `{ tenantId }`. Validasi membership aktif. Mengembalikan access token dan refresh token dengan `activeTenantId` dan `membershipRole` |
 | `POST` | `/api/auth/refresh` | Refresh token | Menerbitkan access token baru. Refresh token menyimpan konteks tenant aktif atau user |
-| `POST` | `/api/auth/logout` | Staff | Hapus cookie atau token |
+| `POST` | `/api/auth/logout` | Staff | Cabut versi sesi yang dikirim dan hapus cookie |
 | `GET` | `/api/auth/me` | Staff | Profil, platform role, membership, tenant aktif |
 
 Aturan login:
 
 - Super Admin langsung mendapat token platform tanpa `activeTenantId`.
 - User dengan satu membership langsung mendapat token tenant tersebut.
+- Logout staff, suspend dan remove membership mencabut sesi akun di semua perangkat dan tenant. Login ulang diperlukan. Aktivasi ulang tidak memulihkan token access, refresh atau pilih tenant. Logout dengan token lama tidak membatalkan sesi baru.
 - User dengan beberapa membership mendapat `requiresTenantSelection: true`, daftar
   `memberships[]` berisi `tenantId`, `slug`, `name`, `role`, dan token sementara
   ber-scope pilih tenant.
@@ -214,6 +215,8 @@ Server wajib:
 
 - Normalisasi nomor HP ke `+62...`.
 - Validasi semua item milik tenant dan tersedia.
+- Batasi order hingga 100 baris dan total Rp1 sampai Rp2.147.483.647. Receipt maksimal 12.000 piksel tinggi.
+- Checkout dan pembayaran hanya menerima tamu tanpa header Authorization. Token customer tidak valid menghasilkan `401`. Token tenant lain menghasilkan `404`.
 - Menghitung ulang harga dan fee dari database. Harga dari client diabaikan.
 - Menolak checkout bila tenant belum punya QRIS aktif.
 - Membuat `orders` (`WAITING_PAYMENT`), `order_items` snapshot, dan token order
@@ -226,7 +229,7 @@ Server wajib:
 
 Detail unggah bukti bayar:
 
-- Multipart: `proof` (file gambar), `senderName`, `note`.
+- Multipart: `proof` (file gambar), `senderName` (2–120 karakter), `note`.
 - Hanya boleh saat order `WAITING_PAYMENT`.
 - Ditolak `409` bila masih ada payment `SUBMITTED`.
 - Boleh setelah payment sebelumnya `REJECTED`.
@@ -355,7 +358,7 @@ Aturan:
 
 | Method | Path | Keterangan |
 |---|---|---|
-| `GET` | `/api/admin/orders` | Filter `status`, `from`, `to`, `search`, `page`, `limit` |
+| `GET` | `/api/admin/orders` | Filter `status`, `from`, `to`, `search`, `page`, `limit`. Admin dan monitoring memakai tanggal `YYYY-MM-DD` WIB, termasuk hari terakhir. |
 | `GET` | `/api/admin/orders/:id` | Detail order: item, payment, bukti pembelian, assignment, receipt, resi, timeline |
 | `POST` | `/api/admin/orders/:id/payments/:paymentId/verify` | Verifikasi pembayaran. Atomik membuat receipt gambar (PNG) dan resi |
 | `POST` | `/api/admin/orders/:id/payments/:paymentId/reject` | Body `{ reason }`. Tolak bukti bayar |
