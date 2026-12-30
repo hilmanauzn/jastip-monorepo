@@ -642,6 +642,10 @@ superAdminRouter.patch(
     const phone = body.phone ? normalizePhone(body.phone) : null;
     if (body.phone && !phone) throw badRequest('Nomor HP tidak valid');
     const updated = await inTx(async (tx) => {
+      // Take the shared lock before any account row. SQLite serializes writers itself.
+      if ((body.status || body.platformRole) && !process.env.DATABASE_URL?.startsWith('file:')) {
+        await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(74125, 1)`;
+      }
       const user = await tx.user.update({
         where: { id },
         data: {

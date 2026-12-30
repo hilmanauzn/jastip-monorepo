@@ -1434,6 +1434,25 @@ export async function runApi(reporter, { keep = false } = {}) {
       return { ok, detail: ok ? '' : 'Log memuat data sensitif' };
     });
 
+    test('Super Admin: suspend dan demosi paralel menyisakan satu akun yang bisa login', async () => {
+      const email = 'second-super@harness.test';
+      const created = await request('POST', '/api/super-admin/users', {
+        token: ctx.super.token, body: { name: 'Super Kedua', email, password: HARNESS_PASSWORD, platformRole: 'SUPER_ADMIN' },
+      });
+      if (created.status !== 201) return expectStatus(created, 201);
+      const second = await login(email, HARNESS_PASSWORD);
+      if (second.res.status !== 200) return expectStatus(second.res, 200);
+      const [a, b] = await Promise.all([
+        request('PATCH', `/api/super-admin/users/${ctx.super.user.id}`, { token: ctx.super.token, body: { status: 'SUSPENDED' } }),
+        request('PATCH', `/api/super-admin/users/${created.json.data.id}`, { token: second.data.accessToken, body: { platformRole: 'MEMBER' } }),
+      ]);
+      const remaining = a.status === 200 ? await login(email, HARNESS_PASSWORD) : await login(SUPER_EMAIL, DEMO_PASSWORD);
+      const loser = a.status === 200 ? b : a;
+      const ok = [a.status, b.status].sort().join() === '200,409' && loser.json?.error?.code === 'LAST_SUPER_ADMIN' &&
+        remaining.res.status === 200 && remaining.data.user?.platformRole === 'SUPER_ADMIN';
+      return { ok, detail: `suspend=${a.status}, demote=${b.status}, login=${remaining.res.status}` };
+    });
+
     test('storefront: access token tidak valid → 404', async () => {
       const res = await request('GET', '/api/storefront/orders/token-tidak-valid', { headers: SF('demo') });
       return expectStatus(res, 404);
