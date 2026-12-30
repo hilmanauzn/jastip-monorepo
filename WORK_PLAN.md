@@ -3,7 +3,7 @@
 **Status**: Active  
 **Version**: 1.0  
 **Last Updated**: 2026-12-30  
-**Owner**: pm  
+**Owner**: pm / QA  
 **Base commit**: `8226855` (`feature/pm`)  
 **Sources of truth**: `AGENTS.md` (invariants + harness), `PRD-01..08`, `DESIGN.md` v2.1, current code in `apps/**` and `packages/**`.
 
@@ -23,12 +23,14 @@ Menyelesaikan seluruh domain PRD-01..08 secara end-to-end (backend, dashboard, P
 - Shared packages: schema Prisma, `@jastip/auth`, `@jastip/api-client`, `@jastip/ui`, `@jastip/shared-types`.
 - Harness `scripts/harness/**`: cek regresi untuk setiap bug fix dan kontrak baru.
 - Dokumentasi produk: `PRD-01..08`, `PROJECT_PLAN.md`, `STATUS.md`, `QUICK_REFERENCE.md`, `WORK_PLAN.md`.
+- QA test case kontrak: `TEST_CASES.md` (ID, domain/PRD, prioritas, prasyarat, langkah, expected result) beserta verifikasi implementasi/harness terhadap test case dan laporan temuan.
 
 ### Out of scope / butuh izin Bos
 
 - Push, PR/MR, merge, publish, deploy, migrasi database produksi (Neon/Render): satu izin terpisah per aksi, setelah Bos menyetujui.
 - Fitur di luar PRD (misalnya POS offline penuh/service worker, integrasi pembayaran nyata, notifikasi nyata) tanpa persetujuan scope dari Bos.
 - Perubahan token/warna/versi design system di luar kebutuhan halaman (design system v2.1 sudah sinkron).
+- Implementasi perbaikan temuan QA di kode produk/harness (dikerjakan frontend/backend/designer/harness-verifier; PM/QA hanya menyusun test case dan melaporkan temuan).
 
 ### Baseline saat ini (2026-12-30)
 
@@ -66,6 +68,7 @@ Menyelesaikan seluruh domain PRD-01..08 secara end-to-end (backend, dashboard, P
 4. Tidak ada link internal ke route 404; tidak ada tombol/navigasi dekoratif.
 5. Dokumen produk sinkron dengan kode dan seed terverifikasi.
 6. Tidak ada push/merge/deploy/migrasi DB tanpa izin Bos.
+7. `TEST_CASES.md` mencakup acceptance criteria PRD-01..08 + cross-cutting; verifikasi aktual terhadap implementasi/harness dilaporkan dengan status lulus/gagal/belum diuji dan bukti, tanpa mengubah kode produk atau `scripts/harness/**`.
 
 ---
 
@@ -81,6 +84,7 @@ Menyelesaikan seluruh domain PRD-01..08 secara end-to-end (backend, dashboard, P
 | P0-4 | Putuskan dan terapkan konvensi route dashboard: `/tenants*` (sesuai `AGENTS.md` invariant 6 + mockup) dan `/dashboard/*` untuk domain lain; hapus/ubah link mati di sidebar & quick actions, atau tandai "Coming soon" sampai halaman jadi | pm (dokumen) + frontend (kode) | `pnpm harness --only=links,web` hijau; tidak ada link ke route yang tidak ada |
 | P0-5 | Lengkapi layer API harness sampai hijau (awal 48 fail) | harness-verifier + jastip/backend | `pnpm harness --only=api` hijau; tidak memakai perilaku Postgres-only di test SQLite |
 | P0-6 | Sinkronkan dokumen produk: status/URL/RBAC PRD, `STATUS.md`, `PROJECT_PLAN.md`, `QUICK_REFERENCE.md`; usulkan perbaikan `README.md` | pm | Tidak ada kontradiksi PRD ↔ AGENTS ↔ DESIGN ↔ kode; kredensial/seed/port terverifikasi |
+| P0-7 | Susun test case kontrak PRD-01..08 + cross-cutting di `TEST_CASES.md`: ID, domain/PRD, prioritas, prasyarat, langkah, expected result; catat cakupan & kontradiksi kontrak | pm / QA | `TEST_CASES.md` ada; tiap domain PRD-01..08 punya kasus; kolom lengkap; cakupan/pengecualian eksplisit; tidak mengubah kode produk/harness |
 
 ### P1 — Domain fungsional (dashboard, POS, backend)
 
@@ -104,6 +108,7 @@ Menyelesaikan seluruh domain PRD-01..08 secara end-to-end (backend, dashboard, P
 | P2-3 | Review kualitas + security pass (tenant scoping, passwordHash, JWT, CORS, input validation) | reviewer/security-reviewer + backend | Tidak ada temuan blocker; temuan diperbaiki atau dicatat dengan persetujuan |
 | P2-4 | Sinkronisasi akhir dokumen produk + laporan status/risiko | pm | `STATUS.md` faktual bertanggal, PRD/QUICK_REFERENCE/PROJECT_PLAN konsisten dengan kode dan hasil harness |
 | P2-5 | Gate akhir `pnpm harness` setelah edit terakhir | orchestrator/harness-verifier | Exit 0 semua layer; hasil dilaporkan ke Bos |
+| P2-6 | Verifikasi implementasi/hasil harness terhadap `TEST_CASES.md`, catat status lulus/gagal/belum diuji + bukti, laporkan temuan ke rani/Bos (tanpa edit kode produk/harness) | pm / QA | Laporan verifikasi aktual; temuan punya ID test case + bukti (`file:line`/perintah/output); kegagalan diteruskan ke pemilik slice |
 
 ---
 
@@ -117,7 +122,7 @@ Write set dijaga terpisah agar aman dikerjakan paralel. Perubahan kontrak bersam
 | **frontend** | `apps/dashboard/src/**`, `apps/pos/src/**` (kecuali kontrak bersama) | P0-4, P1-1..P1-7; halaman dashboard/POS berfungsi, link/route konsisten, error state & empty state; lapor kebutuhan komponen ke designer |
 | **backend** | `apps/backend/src/**`, `packages/shared-types/prisma/schema.prisma`, `packages/shared-types/prisma/seed.ts`, `packages/auth/src/**`, `packages/api-client/src/**` | P0-2, P0-3, P1-8; melengkapi fix jastip setelah kontrak selesai; pastikan satu Prisma client bersama, scoping tenant, error contract, tanpa passwordHash |
 | **jastip** | Slice backend yang sedang dikerjakan (`P0-1`: auth guard settings/jastip-rules + ID Restaurant/MenuItem) | Selesaikan P0-1 dan serahkan ke backend/harness-verifier setelah API hijau; tidak paralel dengan perubahan schema/auth lain |
-| **pm** | `PRD-01..08`, `PROJECT_PLAN.md`, `STATUS.md`, `QUICK_REFERENCE.md`, `WORK_PLAN.md` | P0-4 (dokumen), P0-6, P2-4; jaga scope, prioritas, acceptance criteria, status faktual; tidak mengubah `apps/**`, `packages/**`, `scripts/harness/**`, dokumen design |
+| **pm / QA** | `PRD-01..08`, `PROJECT_PLAN.md`, `STATUS.md`, `QUICK_REFERENCE.md`, `WORK_PLAN.md`, `TEST_CASES.md`, laporan QA | P0-4 (dokumen), P0-6, P0-7, P2-4, P2-6; jaga scope, prioritas, acceptance criteria, status faktual; susun & jaga test case kontrak; verifikasi implementasi/hasil harness terhadap test case dan laporkan temuan; tidak mengubah `apps/**`, `packages/**`, `scripts/harness/**`, dokumen design, atau kode produk lain |
 | **harness-verifier** | `scripts/harness/**`, `AGENTS.md` | P0-5; menambah cek regresi yang gagal sebelum fix dan lolos sesudahnya, menjalankan layer; tidak mengubah kode produk |
 | **orchestrator/rani** | Integrasi, urutan merge, gate akhir | Menyelesaikan konflik/urutan branch, meminta izin Bos untuk aksi ship, menjalankan `pnpm harness` final |
 
@@ -163,6 +168,7 @@ Aturan ketergantungan:
 - Jangan mulai halaman yang memanggil endpoint yang kontraknya masih diubah.
 - Perubahan `schema.prisma`, `@jastip/auth`, izin RBAC, bentuk response API, dan URL route = **sequential**; satu pemilik pada satu waktu.
 - Frontend tidak menunggu backend untuk halaman yang bisa memakai hook/API yang sudah ada; mock data tidak boleh masuk produksi.
+- P0-7 (`TEST_CASES.md`) dapat dimulai paralel sejak Fase 0; verifikasi QA (P2-6) dijalankan setelah P0-5 dan setiap slice selesai, lalu final setelah P2-5.
 
 ---
 
@@ -228,6 +234,13 @@ Aturan ketergantungan:
 - `PRD-01..08`, `PROJECT_PLAN.md`, `STATUS.md`, `QUICK_REFERENCE.md`, `WORK_PLAN.md` tidak saling bertentangan dan sesuai kode terverifikasi.
 - Kredensial/seed di dokumen hanya angka yang terverifikasi dari seed: `demo`, `admin@demo.com` / `password123`, 19 restoran, 279 menu, rule global `PER_MULTIPLE` multiple 6 fee 15000.
 
+### QA / Test Case (PM/QA)
+
+- `TEST_CASES.md` memuat test case kontrak untuk seluruh PRD-01..08 + cross-cutting; setiap baris wajib punya ID, domain/PRD, prioritas, prasyarat, langkah, dan expected result.
+- Setiap acceptance criteria di §6 tertelusuri ke minimal satu test case; cakupan bertahap dan pengecualian dicatat eksplisit (tidak mengurangi scope PRD).
+- Verifikasi QA dilakukan terhadap implementasi/harness aktual setelah perubahan; laporan memuat status lulus/gagal/belum diuji, bukti (perintah/output/`file:line`), dan temuan ber-ID test case.
+- QA tidak mengubah kode produk (`apps/**`, `packages/**`), `scripts/harness/**`, atau dokumen design; perbaikan temuan diserahkan ke pemilik slice.
+
 ---
 
 ## 7. Risiko dan Mitigasi
@@ -244,6 +257,7 @@ Aturan ketergantungan:
 | Dokumen produk sudah drift (README/PROJECT_PLAN/QUICK_REFERENCE) | Onboarding/deploy salah | P0-6 dan P2-4 sinkron di milestone; jangan klaim tanpa cek kode |
 | Cakupan 8 domain terlalu besar untuk satu gelombang | Selesai setengah, scope melebar | Kerjakan per domain vertikal (UI+API+check+doc), prioritas P0→P1; jangan parallelisasi kontrak; minta keputusan Bos untuk fitur di luar PRD |
 | Aksi ship/migrasi tanpa izin | Pelanggaran aturan Bos | Semua push/PR/merge/deploy/migrasi menunggu izin eksplisit Bos; tracker `--decision` untuk hal yang butuh keputusan |
+| PM/QA tidak sengaja mengubah kode produk/harness saat verifikasi | Konflik write set, melanggar batas peran | PM/QA hanya menulis dokumen produk + `TEST_CASES.md`/laporan; perbaikan temuan diteruskan ke frontend/backend/designer/harness-verifier |
 
 ---
 
