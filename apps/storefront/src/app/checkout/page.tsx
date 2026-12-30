@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { useCreateStorefrontOrder, useCustomerMe, useStorefrontContext } from '@jastip/api-client';
-import { ErrorBox, Loading, Money, Shell } from '@/components/Bits';
+import { tokenStore, useCreateStorefrontOrder, useCustomerMe, useStorefrontContext } from '@jastip/api-client';
+import { CustomerSessionInvalid, ErrorBox, hasInvalidSession, Loading, Money, Shell } from '@/components/Bits';
 import { cartTotals, clearCart, readCart, type CartItem } from '@/lib/cart';
 
 export default function CheckoutPage() {
@@ -65,6 +65,11 @@ export default function CheckoutPage() {
   }
 
   if (context.isLoading || items === null) return <Shell><Loading /></Shell>;
+  if (hasInvalidSession(customer.error) || hasInvalidSession(createOrder.error) || (!tokenStore.getCustomerAccess() && tokenStore.getCustomerRefresh())) {
+    return <Shell><CustomerSessionInvalid /></Shell>;
+  }
+  if (customer.isError) return <Shell><ErrorBox message="Gagal memuat akun." onRetry={() => customer.refetch()} /></Shell>;
+  if (tokenStore.getCustomerAccess() && !customer.data) return <Shell><Loading /></Shell>;
   if (context.isError) return <Shell><ErrorBox message="Tenant tidak ditemukan." onRetry={() => context.refetch()} /></Shell>;
 
   if (items.length === 0) {

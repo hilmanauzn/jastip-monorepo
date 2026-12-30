@@ -8,6 +8,9 @@ import type { Prisma } from '@prisma/client';
 import { MAX_UPLOAD_BYTES } from '@jastip/shared-types';
 import { AppError, badRequest, tooLarge } from './http';
 import { prisma } from './prisma';
+import { detectMime } from './upload-format';
+
+export { detectMime };
 
 export type StorageDriver = 'local' | 's3';
 
@@ -166,7 +169,7 @@ function parseMultipartBuffer(body: Buffer, boundary: string): ParsedUpload {
       const data = part.slice(headerEnd + 4);
       const nameMatch = headerText.match(/name="([^"]*)"/);
       const fileMatch = headerText.match(/filename="([^"]*)"/);
-      const typeMatch = headerText.match(/content-type:\s*([^\r\n;]+)/i);
+      const typeMatch = headerText.match(/^content-type:[ \t]*([^\r\n;]+)/im);
       const name = nameMatch?.[1] ?? '';
       const contentType = typeMatch?.[1]?.trim().toLowerCase() ?? null;
       if (fileMatch) {
@@ -219,21 +222,6 @@ export async function parseUpload(req: Request): Promise<ParsedUpload> {
   return { fields, files };
 }
 
-export function detectMime(data: Buffer): string | null {
-  if (data.length < 4) return null;
-  if (data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff) return 'image/jpeg';
-  if (data[0] === 0x89 && data[1] === 0x50 && data[2] === 0x4e && data[3] === 0x47) return 'image/png';
-  if (
-    data.length >= 12 &&
-    data.slice(0, 4).toString('ascii') === 'RIFF' &&
-    data.slice(8, 12).toString('ascii') === 'WEBP'
-  ) {
-    return 'image/webp';
-  }
-  if (data.slice(0, 4).toString('ascii') === '%PDF') return 'application/pdf';
-  return null;
-}
-
 const EXT_BY_MIME: Record<string, string> = {
   'image/jpeg': '.jpg',
   'image/png': '.png',
@@ -247,11 +235,9 @@ export function assertAllowedImage(
 ): { file: UploadedFile; mimeType: string; ext: string } {
   if (!file || file.data.length === 0) throw badRequest(`${opts.label || 'File'} wajib diunggah`);
   if (file.data.length > MAX_UPLOAD_BYTES) throw tooLarge('Ukuran file melebihi batas 5 MB');
+  const declared = file.mimeType?.split(';', 1)[0].trim().toLowerCase();
   const detected = detectMime(file.data);
-  const allowed = opts.allowPdf
-    ? ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
-    : ['image/jpeg', 'image/png', 'image/webp'];
-  if (!detected || !allowed.includes(detected)) {
+  if (!detected || declared !== detected || (detected === 'application/pdf' && !opts.allowPdf)) {
     throw badRequest(`Tipe ${opts.label || 'file'} tidak didukung`, 'UNSUPPORTED_FILE_TYPE');
   }
   return { file, mimeType: detected, ext: EXT_BY_MIME[detected] };

@@ -6,6 +6,7 @@ import { fromJsonField } from './json';
 import { signPrivateKey } from './upload';
 
 type OrderWithRelations = Prisma.OrderGetPayload<{ include: typeof orderDetailInclude }>;
+type RejastiperOrder = Prisma.OrderGetPayload<{ include: typeof rejastiperOrderDetailInclude }>;
 type PaymentRow = Prisma.PaymentGetPayload<Record<string, never>>;
 type ProofRow = Prisma.ProofOfPurchaseGetPayload<{
   include: { uploadedByUser: { select: { id: true; name: true; email: true } } };
@@ -15,11 +16,10 @@ export function sha256Hex(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }
 
-export const orderDetailInclude = {
+export const rejastiperOrderDetailInclude = {
   items: true,
   qrisAccount: true,
   customer: { select: { id: true, name: true, phone: true, email: true } },
-  payments: { orderBy: { submittedAt: 'desc' } },
   receipt: true,
   resiTracking: true,
   statusHistory: { orderBy: { createdAt: 'asc' } },
@@ -34,6 +34,11 @@ export const orderDetailInclude = {
     orderBy: { createdAt: 'desc' },
     include: { uploadedByUser: { select: { id: true, name: true, email: true } } },
   },
+} as const;
+
+export const orderDetailInclude = {
+  ...rejastiperOrderDetailInclude,
+  payments: { orderBy: { submittedAt: 'desc' } },
 } as const;
 
 export async function loadOrderDetail(tenantId: string, orderId: string): Promise<OrderWithRelations | null> {
@@ -140,10 +145,15 @@ export function mapOrderSummary(order: {
 }
 
 export async function serializeOrderDetail(
-  order: NonNullable<OrderWithRelations>,
+  order: OrderWithRelations,
   opts: { receiptUrl?: string; includeAdminMeta?: boolean } = {}
 ) {
+  const detail = await serializeRejastiperOrderDetail(order, opts);
   const payments = await Promise.all(order.payments.map(mapPayment));
+  return { ...detail, payments, latestPayment: payments[0] ?? null };
+}
+
+export async function serializeRejastiperOrderDetail(order: RejastiperOrder, opts: { receiptUrl?: string }) {
   const proofs = await Promise.all(order.proofs.map(mapProof));
   return {
     id: order.id,
@@ -187,8 +197,6 @@ export async function serializeOrderDetail(
       lineTotal: item.lineTotal,
       notes: item.notes,
     })),
-    payments,
-    latestPayment: payments.length ? payments[0] : null,
     receipt: order.receipt
       ? {
           receiptNumber: order.receipt.receiptNumber,

@@ -3,16 +3,16 @@
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useStorefrontOrder, useUploadPaymentProof } from '@jastip/api-client';
-import { ErrorBox, Loading, Money, Shell, StatusBadge } from '@/components/Bits';
+import { devTenantHost, tokenStore, useCustomerMe, useStorefrontOrder, useUploadPaymentProof } from '@jastip/api-client';
+import { CustomerSessionInvalid, ErrorBox, hasInvalidSession, Loading, Money, Shell, StatusBadge } from '@/components/Bits';
 import { apiUrl, downloadBlob } from '@/lib/download';
-import { devTenantHost } from '@jastip/api-client';
 
 export default function OrderPage({ params }: { params: { accessToken: string } }) {
   const { accessToken } = params;
   const queryClient = useQueryClient();
   const order = useStorefrontOrder(accessToken);
   const upload = useUploadPaymentProof();
+  const customer = useCustomerMe();
   const fileRef = useRef<HTMLInputElement>(null);
   const [senderName, setSenderName] = useState('');
   const [note, setNote] = useState('');
@@ -127,7 +127,13 @@ export default function OrderPage({ params }: { params: { accessToken: string } 
             </p>
           ) : null}
 
-          {latest?.status !== 'SUBMITTED' ? (
+          {latest?.status !== 'SUBMITTED' && (hasInvalidSession(customer.error) || hasInvalidSession(upload.error) || (!tokenStore.getCustomerAccess() && tokenStore.getCustomerRefresh())) ? (
+            <CustomerSessionInvalid />
+          ) : latest?.status !== 'SUBMITTED' && customer.isError ? (
+            <ErrorBox message="Gagal memuat akun." onRetry={() => customer.refetch()} />
+          ) : latest?.status !== 'SUBMITTED' && tokenStore.getCustomerAccess() && !customer.data ? (
+            <Loading />
+          ) : latest?.status !== 'SUBMITTED' ? (
             <form onSubmit={submitProof} className="mt-3 space-y-2 border-t pt-3">
               <h3 className="font-medium">Unggah Bukti Bayar</h3>
               <label htmlFor="payment-file" className="block text-sm font-medium">File bukti bayar</label>

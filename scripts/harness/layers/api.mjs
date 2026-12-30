@@ -656,6 +656,26 @@ export async function runApi(reporter, { keep = false } = {}) {
       return { ok: statuses === '400,401,401,401', detail: statuses };
     });
 
+    test('checkout: 100 baris dengan nama panjang tidak boleh membuat order yang tidak bisa dicetak', async () => {
+      const token = ctx.super.token;
+      const words = lengths => lengths.map(n => 'A'.repeat(n)).join(' ');
+      const store = await request('POST', '/api/super-admin/stores', {
+        token, body: { name: words([30, 53, 34]), slug: 'receipt-limit' },
+      });
+      if (store.status !== 201) return expectStatus(store, 201);
+      const menu = await request('POST', '/api/super-admin/menus', {
+        token, body: { storeId: store.json.data.id, name: words([52, 52, 52]), price: 5000, category: 'Makanan' },
+      });
+      if (menu.status !== 201) return expectStatus(menu, 201);
+      const menuId = menu.json.data.id;
+      const listed = await request('POST', '/api/admin/tenant-menus', { token: ctx.demoAdmin.token, body: { menuId } });
+      if (listed.status !== 201) return expectStatus(listed, 201);
+      const result = await request('POST', '/api/storefront/orders', {
+        headers: SF('demo'), body: { items: Array(100).fill({ menuId, quantity: 1 }), customer: { name: 'Batas', phone: '081234567890' } },
+      });
+      return { ok: result.status === 400 && result.json.error?.code === 'RECEIPT_TOO_LONG', detail: `${result.status} ${result.json.error?.code}` };
+    });
+
     test('storefront: get order by access token (HP dinormalisasi +62, QRIS snapshot)', async () => {
       const res = await request('GET', `/api/storefront/orders/${need(ctx.order1?.accessToken, 'accessToken order1')}`, {
         headers: SF('demo'),
@@ -681,6 +701,21 @@ export async function runApi(reporter, { keep = false } = {}) {
       const stBad = expectStatus(bad, 400);
       if (!stBad.ok) return stBad;
 
+      for (const [type, bytes] of [
+        ['image/png', PNG_BYTES.subarray(0, 4)],
+        ['image/png', PNG_BYTES.subarray(0, -1)],
+        ['image/jpeg', PNG_BYTES],
+        ['image/jpeg', Buffer.from('ffd8ffe000104a464946', 'hex')],
+        ['image/webp', Buffer.from('RIFF1234WEBP')],
+        ['application/pdf', Buffer.from('%PDF-1.7\n%%EOF')],
+        ['', PNG_BYTES],
+      ]) {
+        const malformed = new FormData();
+        malformed.append('proof', new Blob([bytes], { type }), 'upload');
+        malformed.append('senderName', 'Budi');
+        const result = await request('POST', `/api/storefront/orders/${token}/payments`, { headers: SF('demo'), form: malformed });
+        if (result.status !== 400) return { ok: false, detail: `Bukti rusak ${type}: ${result.status}` };
+      }
       const long = new FormData();
       long.append('proof', pngBlob(), 'bukti.png');
       long.append('senderName', 'A'.repeat(121));
@@ -857,7 +892,9 @@ export async function runApi(reporter, { keep = false } = {}) {
       const proof = await request('POST', `/api/rejastiper/orders/${orderId}/proof-of-purchase`, { token, form });
       const stProof = expectStatus(proof, 201);
       if (!stProof.ok) return stProof;
-      const okProof = proof.json.data.status === 'PURCHASE_PROOF_UPLOADED' && proof.json.data.proofs?.length === 1;
+      const read = await request('GET', `/api/rejastiper/orders/${orderId}`, { token });
+      const privateData = [start, proof, read].some(r => r.status >= 400 || /"(payments|latestPayment|proofUrl)":/.test(JSON.stringify(r.json.data)));
+      const okProof = !privateData && proof.json.data.status === 'PURCHASE_PROOF_UPLOADED' && proof.json.data.proofs?.length === 1 && read.json.data.proofs?.[0]?.fileUrl;
       const proofUrl = proof.json.data.proofs?.[0]?.fileUrl;
       ctx.proofUrl = proofUrl;
       return { ok: okStart && stAgain.ok && okProof, detail: okStart && stAgain.ok && okProof ? '' : `start=${start.status}, proof=${proof.status}` };
@@ -1049,7 +1086,8 @@ export async function runApi(reporter, { keep = false } = {}) {
       const claim1 = await request('POST', `/api/rejastiper/pool/${ctx.order4.orderId}/claim`, { token: need(ctx.rejDemo?.token, 'rejDemo token') });
       const stC1 = expectStatus(claim1, 201);
       if (!stC1.ok) return stC1;
-      const okClaim = claim1.json.data.assignments?.some((a) => a.status === 'ACTIVE' && a.source === 'POOL_CLAIM');
+      const okClaim = !/"(payments|latestPayment|proofUrl)":/.test(JSON.stringify(claim1.json.data)) &&
+        claim1.json.data.assignments?.some((a) => a.status === 'ACTIVE' && a.source === 'POOL_CLAIM');
 
       const addUser = await request('POST', '/api/admin/rejastipers', {
         token: adminToken,
@@ -1150,6 +1188,22 @@ export async function runApi(reporter, { keep = false } = {}) {
       const otherCustomer = await request('GET', `/api/storefront/orders/${created.json.data.accessToken}`, { headers: SF('demo') });
       const stPublic = expectStatus(otherCustomer, 200);
       return { ok: guestNotLinked && linked && stPublic.ok, detail: guestNotLinked && linked ? '' : `before=${guestNotLinked}, linked=${linked}` };
+    });
+
+    test('customer: logout mencabut access dan refresh tanpa mencabut login baru', async () => {
+      const headers = SF('demo');
+      const path = '/api/storefront/auth/';
+      const signIn = () => request('POST', path + 'login', { headers, body: { identifier: '081200001111', password: 'secret123' } });
+      const old = (await signIn()).json.data;
+      const me = token => request('GET', path + 'me', { headers, token });
+      const logout = (token, host = headers) => request('POST', path + 'logout', { headers: host, token });
+      const refresh = refreshToken => request('POST', path + 'refresh', { headers, body: { refreshToken } });
+      const statuses = [];
+      statuses.push((await logout()).status, (await logout(old.refreshToken, SF('demo-2'))).status, (await me(old.accessToken)).status);
+      statuses.push((await logout(old.refreshToken)).status, (await me(ctx.customerToken)).status, (await me(old.accessToken)).status, (await refresh(old.refreshToken)).status);
+      const fresh = (await signIn()).json.data;
+      statuses.push((await logout(old.accessToken)).status, (await me(fresh.accessToken)).status, (await logout(fresh.accessToken)).status, (await refresh(fresh.refreshToken)).status);
+      return { ok: statuses.join() === '401,404,200,200,401,401,401,200,200,200,401', detail: statuses.join() };
     });
 
     test('super-admin: monitoring read-only, custom domain 501, tanpa bukti file', async () => {

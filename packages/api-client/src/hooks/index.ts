@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   adminApi,
+  checkSession,
   rejastiperApi,
   staffAuthApi,
   storefrontApi,
@@ -16,46 +17,43 @@ function useInvalidate(keys: string[][]) {
   };
 }
 
+function saveStaffSession(data: StaffLoginResult) {
+  if (data.requiresTenantSelection && data.selectionToken) {
+    tokenStore.setStaffSelection(data.selectionToken, data.memberships ?? []);
+  } else if (data.accessToken && data.refreshToken) {
+    tokenStore.setStaffTokens(data.accessToken, data.refreshToken, data.activeContext);
+  } else {
+    throw new Error('Respons login tidak lengkap');
+  }
+}
+
 export function useStaffLogin() {
-  const queryClient = useQueryClient();
   return useMutation({
+    networkMode: 'always',
+    onMutate: () => checkSession('staff'),
     mutationFn: ({ email, password }: { email: string; password: string }) => staffAuthApi.login(email, password),
-    onSuccess: (data: StaffLoginResult) => {
-      queryClient.clear();
-      tokenStore.clearStaffTokens();
-      if (data.accessToken && data.refreshToken) {
-        tokenStore.setStaffTokens(data.accessToken, data.refreshToken);
-        tokenStore.setActiveContext(data.activeContext ?? {});
-      }
+    onSuccess: (data, _, session) => {
+      checkSession('staff', session);
+      saveStaffSession(data);
     },
   });
 }
 
 export function useSelectTenant() {
-  const queryClient = useQueryClient();
   return useMutation({
+    networkMode: 'always',
+    onMutate: () => checkSession('staff'),
     mutationFn: ({ tenantId, token }: { tenantId: string; token: string }) =>
       staffAuthApi.selectTenant(tenantId, token),
-    onSuccess: (data: StaffLoginResult) => {
-      queryClient.clear();
-      tokenStore.clearStaffTokens();
-      if (data.accessToken && data.refreshToken) {
-        tokenStore.setStaffTokens(data.accessToken, data.refreshToken);
-        tokenStore.setActiveContext(data.activeContext ?? {});
-      }
+    onSuccess: (data, _, session) => {
+      checkSession('staff', session);
+      saveStaffSession(data);
     },
   });
 }
 
 export function useStaffLogout() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: () => staffAuthApi.logout(),
-    onSuccess: () => {
-      tokenStore.clearStaffTokens();
-      queryClient.clear();
-    },
-  });
+  return useMutation({ networkMode: 'always', mutationFn: () => staffAuthApi.logout() });
 }
 
 export function useStaffMe(enabled = true) {
@@ -120,35 +118,39 @@ export function useTrackingOrder(token: string | null) {
 }
 
 export function useCustomerLogin() {
-  const queryClient = useQueryClient();
   return useMutation({
+    networkMode: 'always',
+    onMutate: () => checkSession('customer'),
     mutationFn: (payload: { identifier: string; password: string }) => storefrontApi.customerLogin(payload),
-    onSuccess: (data) => {
-      queryClient.clear();
+    onSuccess: (data, _, session) => {
+      checkSession('customer', session);
       tokenStore.setCustomerTokens(data.accessToken, data.refreshToken);
     },
   });
 }
 
 export function useCustomerRegister() {
-  const queryClient = useQueryClient();
   return useMutation({
+    networkMode: 'always',
+    onMutate: () => checkSession('customer'),
     mutationFn: (payload: { name: string; phone: string; email?: string; password: string }) =>
       storefrontApi.customerRegister(payload),
-    onSuccess: (data) => {
-      queryClient.clear();
+    onSuccess: (data, _, session) => {
+      checkSession('customer', session);
       tokenStore.setCustomerTokens(data.accessToken, data.refreshToken);
     },
   });
 }
 
 export function useCustomerLogout() {
-  const queryClient = useQueryClient();
   return useMutation({
+    networkMode: 'always',
+    onMutate: () => checkSession('customer'),
     mutationFn: () => storefrontApi.customerLogout(),
-    onSuccess: () => {
+    onSuccess: (data, _, session) => {
+      checkSession('customer', session);
+      if (!data?.loggedOut) throw new Error('Server belum mengonfirmasi keluar.');
       tokenStore.clearCustomerTokens();
-      queryClient.clear();
     },
   });
 }
@@ -158,6 +160,7 @@ export function useCustomerMe(enabled = true) {
     queryKey: ['storefront', 'customer', 'me'],
     queryFn: () => storefrontApi.customerMe(),
     enabled: enabled && Boolean(tokenStore.getCustomerAccess()),
+    staleTime: 0,
     retry: false,
   });
 }
@@ -167,6 +170,7 @@ export function useCustomerOrders() {
     queryKey: ['storefront', 'customer', 'orders'],
     queryFn: () => storefrontApi.meOrders(),
     enabled: Boolean(tokenStore.getCustomerAccess()),
+    retry: false,
   });
 }
 

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { useStorefrontContext } from '@jastip/api-client';
+import { ApiError, tokenStore, useStorefrontContext } from '@jastip/api-client';
 import { resolveTenantBrand, type ThemeName } from '@jastip/ui/tokens';
 import {
   AlertTriangle,
@@ -86,6 +86,24 @@ export function Shell({ children, title }: { children: ReactNode; title?: string
           </nav>
         </header>
         {children}
+      </div>
+    </div>
+  );
+}
+
+export function hasInvalidSession(error: unknown) {
+  return error instanceof ApiError && (error.status === 401 || (error.status === 404 && Boolean(tokenStore.getCustomerAccess())));
+}
+
+export function CustomerSessionInvalid() {
+  return (
+    <div data-testid="customer-session-invalid" className="rounded-lg border bg-card p-4 text-sm">
+      <p role="alert">Sesi Anda sudah berakhir atau akun ini milik toko lain. Masuk lagi atau keluar di perangkat ini.</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Link href="/account/login" className="inline-flex min-h-[48px] items-center rounded-md bg-primary px-4 font-medium text-primary-foreground hover:bg-primary-hover">Masuk</Link>
+        <button type="button" onClick={() => tokenStore.clearCustomerTokens()} className="min-h-[48px] cursor-pointer rounded-md border px-4 hover:bg-secondary active:bg-muted">
+          Keluar di perangkat ini
+        </button>
       </div>
     </div>
   );

@@ -39,6 +39,57 @@ type RequestOptions = {
 
 const isBrowser = typeof window !== 'undefined';
 
+export type SessionKind = 'staff' | 'customer';
+
+const sessionKeys = {
+  staff: ['access_token', 'refresh_token', 'active_context', 'selection_token', 'pending_memberships', 'staff_session_revision'],
+  customer: ['customer_access_token', 'customer_refresh_token', 'customer_session_revision', 'dev_tenant_slug'],
+};
+
+function sessionSnapshot(kind: SessionKind) {
+  return JSON.stringify(sessionKeys[kind].map(key => localStorage.getItem(key)));
+}
+
+const observed: Partial<Record<SessionKind, string>> = {};
+
+export function watchSession(kind: SessionKind, onChange: () => void) {
+  const sync = () => {
+    const current = sessionSnapshot(kind);
+    if (observed[kind] === current) return;
+    observed[kind] = current;
+    onChange();
+  };
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === null || sessionKeys[kind].includes(event.key)) sync();
+  };
+  observed[kind] = sessionSnapshot(kind);
+  window.addEventListener('storage', onStorage);
+  window.addEventListener('pageshow', sync);
+  window.addEventListener('focus', sync);
+  window.addEventListener('jastip-session', sync);
+  return () => {
+    window.removeEventListener('storage', onStorage);
+    window.removeEventListener('pageshow', sync);
+    window.removeEventListener('focus', sync);
+    window.removeEventListener('jastip-session', sync);
+    delete observed[kind];
+  };
+}
+
+function publishSession(kind: SessionKind) {
+  localStorage.setItem(`${kind}_session_revision`, String(Number(localStorage.getItem(`${kind}_session_revision`) || 0) + 1));
+  window.dispatchEvent(new Event('jastip-session'));
+}
+
+export function checkSession(kind: SessionKind, before?: string) {
+  if (!isBrowser) return;
+  const current = sessionSnapshot(kind);
+  if ((before !== undefined && current !== before) || (observed[kind] !== undefined && observed[kind] !== current)) {
+    throw new ApiError(0, 'SESSION_CHANGED', 'Sesi berubah. Silakan coba lagi.');
+  }
+  return current;
+}
+
 export const tokenStore = {
   getStaffAccess(): string | null {
     return isBrowser ? localStorage.getItem('access_token') : null;
@@ -46,23 +97,31 @@ export const tokenStore = {
   getStaffRefresh(): string | null {
     return isBrowser ? localStorage.getItem('refresh_token') : null;
   },
-  setStaffTokens(accessToken: string, refreshToken: string): void {
+  setStaffTokens(accessToken: string, refreshToken: string, context?: unknown): void {
     if (!isBrowser) return;
+    localStorage.removeItem('selection_token');
+    localStorage.removeItem('pending_memberships');
+    localStorage.removeItem('staff_logout_warning');
     localStorage.setItem('access_token', accessToken);
     localStorage.setItem('refresh_token', refreshToken);
+    localStorage.setItem('active_context', JSON.stringify(context ?? {}));
     const opts = 'path=/; max-age=604800; SameSite=Lax';
     document.cookie = `access_token=${accessToken}; ${opts}`;
     document.cookie = `refresh_token=${refreshToken}; ${opts}`;
+    publishSession('staff');
   },
-  clearStaffTokens(): void {
+  clearStaffTokens(warn = false): void {
     if (!isBrowser) return;
-    localStorage.removeItem('access_token');
-    localStorage.removeItem('refresh_token');
-    localStorage.removeItem('active_context');
-    localStorage.removeItem('selection_token');
-    localStorage.removeItem('pending_memberships');
-    document.cookie = 'access_token=; path=/; max-age=0';
-    document.cookie = 'refresh_token=; path=/; max-age=0';
+    clearStaffStorage();
+    if (warn) localStorage.setItem('staff_logout_warning', '1');
+    publishSession('staff');
+  },
+  setStaffSelection(token: string, memberships: MembershipDto[]): void {
+    if (!isBrowser) return;
+    clearStaffStorage();
+    localStorage.setItem('selection_token', token);
+    localStorage.setItem('pending_memberships', JSON.stringify(memberships));
+    publishSession('staff');
   },
   getActiveContext<T = unknown>(): T | null {
     if (!isBrowser) return null;
@@ -76,6 +135,7 @@ export const tokenStore = {
   setActiveContext(value: unknown): void {
     if (!isBrowser) return;
     localStorage.setItem('active_context', JSON.stringify(value));
+    publishSession('staff');
   },
   getCustomerAccess(): string | null {
     return isBrowser ? localStorage.getItem('customer_access_token') : null;
@@ -87,13 +147,24 @@ export const tokenStore = {
     if (!isBrowser) return;
     localStorage.setItem('customer_access_token', accessToken);
     localStorage.setItem('customer_refresh_token', refreshToken);
+    publishSession('customer');
   },
   clearCustomerTokens(): void {
     if (!isBrowser) return;
     localStorage.removeItem('customer_access_token');
     localStorage.removeItem('customer_refresh_token');
+    publishSession('customer');
   },
 };
+
+function clearStaffStorage() {
+  for (const key of sessionKeys.staff) {
+    if (key !== 'staff_session_revision') localStorage.removeItem(key);
+  }
+  localStorage.removeItem('staff_logout_warning');
+  document.cookie = 'access_token=; path=/; max-age=0';
+  document.cookie = 'refresh_token=; path=/; max-age=0';
+}
 
 export function devTenantHost(): string {
   if (!isBrowser) return process.env.NEXT_PUBLIC_TENANT_HOST || 'demo.localhost';
@@ -107,8 +178,16 @@ export function devTenantHost(): string {
 }
 
 export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<ApiResult<T>> {
+  const kind = path.startsWith('/api/storefront/') ? 'customer' : 'staff';
+  const session = checkSession(kind);
   const headers: Record<string, string> = { ...(options.headers || {}) };
+  if (isBrowser && path === '/api/auth/select-tenant' && options.token !== tokenStore.getStaffAccess() && options.token !== localStorage.getItem('selection_token')) {
+    throw new ApiError(0, 'SESSION_CHANGED', 'Sesi berubah. Silakan coba lagi.');
+  }
   const isForm = Boolean(options.formData);
+  if (kind === 'customer' && options.method === 'POST' && options.token === null && tokenStore.getCustomerRefresh() && path.startsWith('/api/storefront/orders')) {
+    throw new ApiError(401, 'UNAUTHORIZED', 'Silakan masuk lagi.');
+  }
   let body: BodyInit | undefined;
   if (options.formData) {
     body = options.formData;
@@ -118,7 +197,7 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   }
 
   if (options.token !== null) {
-    const token = options.token ?? tokenStore.getStaffAccess();
+    const token = options.token ?? (kind === 'staff' ? tokenStore.getStaffAccess() : tokenStore.getCustomerAccess());
     if (token) headers.Authorization = `Bearer ${token}`;
   }
   if (options.tenantHost) {
@@ -131,8 +210,10 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
       method: options.method || 'GET',
       headers,
       body,
+      signal: path.endsWith('/auth/logout') ? AbortSignal.timeout(10_000) : undefined,
     });
   } catch {
+    checkSession(kind, session);
     throw new ApiError(0, 'NETWORK_ERROR', 'Tidak dapat terhubung ke server');
   }
 
@@ -144,7 +225,11 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
     payload = await response.text().catch(() => '');
   }
 
+  checkSession(kind, session);
   if (!response.ok) {
+    if (kind === 'staff' && response.status === 401 && headers.Authorization && path !== '/api/auth/logout') {
+      tokenStore.clearStaffTokens();
+    }
     const err = payload as { error?: { code?: string; message?: string; details?: unknown }; message?: string } | undefined;
     throw new ApiError(
       response.status,
@@ -242,7 +327,7 @@ export const storefrontApi = {
     }),
   customerLogout: () =>
     apiData<{ loggedOut: boolean }>(storefrontPath('/auth/logout'), {
-      ...storefrontOptions(),
+      ...storefrontOptions(tokenStore.getCustomerRefresh() || tokenStore.getCustomerAccess()),
       method: 'POST',
     }),
   customerMe: () =>
@@ -256,12 +341,20 @@ export const storefrontApi = {
 
 export async function downloadWithAuth(path: string, token?: string | null, tenantHost?: string): Promise<Blob> {
   const headers: Record<string, string> = {};
-  const auth = token === undefined ? tokenStore.getStaffAccess() || tokenStore.getCustomerAccess() : token;
+  const kind = path.startsWith('/api/storefront/') ? 'customer' : 'staff';
+  const session = checkSession(kind);
+  const auth = token === undefined ? (kind === 'staff' ? tokenStore.getStaffAccess() : tokenStore.getCustomerAccess()) : token;
   if (auth) headers.Authorization = `Bearer ${auth}`;
   if (tenantHost) headers['X-Tenant-Host'] = tenantHost;
   const res = await fetch(`${API_BASE_URL}${path}`, { headers });
-  if (!res.ok) throw new ApiError(res.status, 'DOWNLOAD_FAILED', 'Gagal mengunduh file');
-  return res.blob();
+  checkSession(kind, session);
+  if (!res.ok) {
+    if (kind === 'staff' && res.status === 401 && auth) tokenStore.clearStaffTokens();
+    throw new ApiError(res.status, 'DOWNLOAD_FAILED', 'Gagal mengunduh file');
+  }
+  const blob = await res.blob();
+  checkSession(kind, session);
+  return blob;
 }
 
 // ============================================
@@ -320,9 +413,19 @@ export const staffAuthApi = {
       body: { refreshToken },
       token: null,
     }),
-  logout: () => apiData<{ loggedOut: boolean }>('/api/auth/logout', {
-    method: 'POST', token: tokenStore.getStaffRefresh() || tokenStore.getStaffAccess(),
-  }),
+  logout: async () => {
+    checkSession('staff');
+    const token = tokenStore.getStaffRefresh() || tokenStore.getStaffAccess();
+    tokenStore.clearStaffTokens(true);
+    const session = checkSession('staff');
+    const result = await apiData<{ loggedOut: boolean }>('/api/auth/logout', { method: 'POST', token });
+    checkSession('staff', session);
+    if (isBrowser && result?.loggedOut === true) {
+      localStorage.removeItem('staff_logout_warning');
+      window.dispatchEvent(new Event('jastip-logout-confirmed'));
+    }
+    return result;
+  },
   me: () =>
     apiData<{
       user: StaffUserDto;
@@ -694,6 +797,8 @@ export const adminApi = {
 // RE-JASTIPER
 // ============================================
 
+export type RejastiperOrderDetailDto = Omit<OrderDetailDto, 'payments' | 'latestPayment'>;
+
 export interface PoolOrderDto {
   id: string;
   orderNumber: string;
@@ -714,15 +819,15 @@ export const rejastiperApi = {
       poolEnabled: boolean;
     }>('/api/rejastiper/dashboard/summary'),
   pool: () => apiData<PoolOrderDto[]>('/api/rejastiper/pool'),
-  claim: (orderId: string) => apiData<OrderDetailDto>(`/api/rejastiper/pool/${orderId}/claim`, { method: 'POST' }),
+  claim: (orderId: string) => apiData<RejastiperOrderDetailDto>(`/api/rejastiper/pool/${orderId}/claim`, { method: 'POST' }),
   listOrders: (status?: string) => apiData<AdminOrderSummaryDto[]>(`/api/rejastiper/orders${qs({ status })}`),
-  getOrder: (id: string) => apiData<OrderDetailDto>(`/api/rejastiper/orders/${id}`),
-  startOrder: (id: string) => apiData<OrderDetailDto>(`/api/rejastiper/orders/${id}/start`, { method: 'POST' }),
+  getOrder: (id: string) => apiData<RejastiperOrderDetailDto>(`/api/rejastiper/orders/${id}`),
+  startOrder: (id: string) => apiData<RejastiperOrderDetailDto>(`/api/rejastiper/orders/${id}/start`, { method: 'POST' }),
   uploadProof: (id: string, file: File, note: string) => {
     const form = new FormData();
     form.append('proof', file);
     if (note) form.append('note', note);
-    return apiData<OrderDetailDto>(`/api/rejastiper/orders/${id}/proof-of-purchase`, { method: 'POST', formData: form });
+    return apiData<RejastiperOrderDetailDto>(`/api/rejastiper/orders/${id}/proof-of-purchase`, { method: 'POST', formData: form });
   },
   receiptPath: (id: string) => `/api/rejastiper/orders/${id}/receipt`,
 };

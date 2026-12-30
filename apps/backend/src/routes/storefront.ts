@@ -11,6 +11,7 @@ import {
   createCustomerRefreshToken,
   createTrackingToken,
   verifyCustomerToken,
+  verifyAnyToken,
 } from '@jastip/auth';
 import { ORDER_STATUS_LABELS, type OrderStatus } from '@jastip/shared-types';
 import { lockOrder, prisma } from '../lib/prisma';
@@ -33,7 +34,7 @@ import {
   type StorefrontTenantContext,
 } from '../lib/context';
 import { assertAllowedImage, extractSingleFile, parseUpload, readPrivateFile, signPrivateKey, withPrivateFile } from '../lib/upload';
-import { MAX_ORDER_LINES } from '../lib/receipt';
+import { MAX_ORDER_LINES, MAX_SENDER_LENGTH, preflightReceipt } from '../lib/receipt';
 import { toJsonField } from '../lib/json';
 import { loadOrderDetail, serializeOrderDetail, sha256Hex } from '../lib/serialize';
 
@@ -371,6 +372,18 @@ storefrontRouter.post(
       orderNumber = makeOrderNumber();
     }
 
+    preflightReceipt({
+      tenantName: tenant.name,
+      tenantContact: tenant.contactWhatsapp,
+      orderNumber,
+      customerName: body.customer.name,
+      customerPhone: phone,
+      items: itemRows,
+      subtotal,
+      jastipTotal,
+      grandTotal,
+    });
+
     const order = await inTx(async (tx) => {
       const created = await tx.order.create({
         data: {
@@ -469,7 +482,7 @@ storefrontRouter.post(
     const parsed = await parseUpload(req as RequestContext);
     const senderName = (parsed.fields.senderName || '').trim();
     if (senderName.length < 2) throw badRequest('Nama pengirim wajib diisi');
-    if (senderName.length > 120) throw badRequest('Nama pengirim maksimal 120 karakter');
+    if (senderName.length > MAX_SENDER_LENGTH) throw badRequest(`Nama pengirim maksimal ${MAX_SENDER_LENGTH} karakter`);
     const customerNote = (parsed.fields.note || '').trim() || null;
     const upload = extractSingleFile(parsed, 'proof') || extractSingleFile(parsed, 'file');
     const { file, mimeType, ext } = assertAllowedImage(upload, { allowPdf: true, label: 'Bukti bayar' });
@@ -712,7 +725,7 @@ storefrontRouter.post(
       throw unauthorized('Refresh token tidak valid');
     }
     if (claims.tenantId !== tenant.id) throw notFound('Akun tidak ditemukan');
-    const customer = await prisma.customer.findFirst({ where: { id: claims.customerId, tenantId: tenant.id } });
+    const customer = await prisma.customer.findFirst({ where: { id: claims.customerId, tenantId: tenant.id, sessionVersion: claims.sessionVersion } });
     if (!customer || customer.status !== 'ACTIVE') throw unauthorized('Akun tidak aktif');
     const accessToken = await createCustomerAccessToken(customer);
     const refreshToken = await createCustomerRefreshToken(customer);
@@ -722,7 +735,17 @@ storefrontRouter.post(
 
 storefrontRouter.post(
   '/auth/logout',
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
+    const tenant = tenantOf(req);
+    const token = req.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];
+    if (!token) throw unauthorized();
+    const claims = await verifyAnyToken(token).catch(() => { throw unauthorized('Token customer tidak valid'); });
+    if (claims.kind !== 'customer' || !['access', 'refresh'].includes(claims.type)) throw unauthorized();
+    if (claims.tenantId !== tenant.id) throw notFound('Akun tidak ditemukan');
+    await prisma.customer.updateMany({
+      where: { id: claims.customerId, tenantId: tenant.id, sessionVersion: claims.sessionVersion },
+      data: { sessionVersion: { increment: 1 } },
+    });
     ok(res, { loggedOut: true });
   })
 );

@@ -147,6 +147,7 @@ async function start() {
     `;
     if (!check.ready || !indexes.ready) throw new Error('Skema platform belum siap');
     await prisma.user.findFirst({ select: { sessionVersion: true } });
+    await prisma.customer.findFirst({ select: { sessionVersion: true } });
   }
   app.listen(PORT, process.env.LISTEN_HOST || '0.0.0.0', () => {
     console.log(`Jastip API berjalan di port ${PORT}`);

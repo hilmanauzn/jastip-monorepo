@@ -1,18 +1,14 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { staffAuthApi, tokenStore } from '@jastip/api-client';
-import { btnPrimary, ErrorText, inputClass, labelClass, saveLoginContext, ThemeToggle } from '@/components/Bits';
+import { useStaffLogin } from '@jastip/api-client';
+import { btnPrimary, ErrorText, inputClass, labelClass, ThemeToggle } from '@/components/Bits';
 
 export default function LoginPage() {
-  const router = useRouter();
-  const queryClient = useQueryClient();
+  const login = useStaffLogin();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -22,30 +18,10 @@ export default function LoginPage() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
-    setLoading(true);
     try {
-      const result = await staffAuthApi.login(email.trim(), password);
-      queryClient.clear();
-      tokenStore.clearStaffTokens();
-      if (result.requiresTenantSelection && result.selectionToken) {
-        localStorage.setItem('selection_token', result.selectionToken);
-        localStorage.setItem('pending_memberships', JSON.stringify(result.memberships || []));
-        router.push('/select-tenant');
-        return;
-      }
-      const ctx = saveLoginContext(result);
-      if (!ctx) {
-        setError('Respons login tidak lengkap');
-        return;
-      }
-      if (ctx.platformRole === 'SUPER_ADMIN') router.push('/super-admin/dashboard');
-      else if (ctx.membershipRole === 'ADMIN_JASTIPER') router.push('/admin/dashboard');
-      else if (ctx.membershipRole === 'RE_JASTIPER') router.push('/rejastiper/dashboard');
-      else router.push('/select-tenant');
+      await login.mutateAsync({ email: email.trim(), password });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login gagal');
-    } finally {
-      setLoading(false);
     }
   }
 
@@ -60,7 +36,7 @@ export default function LoginPage() {
       <h1 className="mb-1 text-2xl font-bold">Masuk Backoffice Jastip</h1>
       <p className="mb-4 text-sm text-muted-foreground">Super Admin, Admin Jastiper, atau Re-Jastiper.</p>
       <form onSubmit={submit}>
-        <fieldset disabled={!mounted || loading} className="min-w-0 space-y-3 rounded-lg border bg-card p-4">
+        <fieldset disabled={!mounted || login.isPending} className="min-w-0 space-y-3 rounded-lg border bg-card p-4">
           <div>
             <label htmlFor="email" className={labelClass}>Email</label>
             <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} required />
@@ -71,7 +47,7 @@ export default function LoginPage() {
           </div>
           {error ? <ErrorText message={error} /> : null}
           <button type="submit" className={`${btnPrimary} w-full`}>
-            {loading ? 'Memproses…' : 'Masuk'}
+            {login.isPending ? 'Memproses…' : 'Masuk'}
           </button>
         </fieldset>
       </form>

@@ -4,7 +4,7 @@ import { lockAssignee, lockOrder, prisma } from '../lib/prisma';
 import { AppError, asyncHandler, conflict, forbidden, notFound, ok } from '../lib/http';
 import { requireMembership, type RequestContext, type StaffContext } from '../lib/context';
 import { assertAllowedImage, extractSingleFile, parseUpload, readPrivateFile, withPrivateFile } from '../lib/upload';
-import { loadOrderDetail, mapOrderSummary, orderDetailInclude, orderListInclude, serializeOrderDetail } from '../lib/serialize';
+import { mapOrderSummary, orderListInclude, rejastiperOrderDetailInclude, serializeRejastiperOrderDetail } from '../lib/serialize';
 
 export const rejastiperRouter: RouterType = Router();
 rejastiperRouter.use(requireMembership('RE_JASTIPER'));
@@ -152,12 +152,12 @@ rejastiperRouter.post(
       });
       const updated = await tx.order.findFirst({
         where: { id: order.id, tenantId: staff.tenantId },
-        include: orderDetailInclude,
+        include: rejastiperOrderDetailInclude,
       });
       if (!updated) throw notFound();
       return updated;
     });
-    ok(res, await serializeOrderDetail(detail, { receiptUrl: `/api/rejastiper/orders/${orderId}/receipt` }), 201);
+    ok(res, await serializeRejastiperOrderDetail(detail, { receiptUrl: `/api/rejastiper/orders/${orderId}/receipt` }), 201);
   })
 );
 
@@ -191,7 +191,7 @@ rejastiperRouter.get(
   asyncHandler(async (req, res) => {
     const staff = staffOf(req as RequestContext);
     const { id } = (req as RequestContext).params;
-    const visible = await prisma.order.findFirst({
+    const detail = await prisma.order.findFirst({
       where: {
         id,
         tenantId: staff.tenantId,
@@ -199,12 +199,10 @@ rejastiperRouter.get(
           some: { assigneeUserId: staff.user.id, status: { in: ['ACTIVE', 'COMPLETED'] } },
         },
       },
-      select: { id: true },
+      include: rejastiperOrderDetailInclude,
     });
-    if (!visible) throw notFound('Order tidak ditemukan');
-    const detail = await loadOrderDetail(staff.tenantId, id);
     if (!detail) throw notFound('Order tidak ditemukan');
-    ok(res, await serializeOrderDetail(detail, { receiptUrl: `/api/rejastiper/orders/${id}/receipt` }));
+    ok(res, await serializeRejastiperOrderDetail(detail, { receiptUrl: `/api/rejastiper/orders/${id}/receipt` }));
   })
 );
 
@@ -243,12 +241,12 @@ rejastiperRouter.post(
       });
       const updated = await tx.order.findFirst({
         where: { id: order.id, tenantId: staff.tenantId },
-        include: orderDetailInclude,
+        include: rejastiperOrderDetailInclude,
       });
       if (!updated) throw notFound();
       return updated;
     });
-    ok(res, await serializeOrderDetail(detail, { receiptUrl: `/api/rejastiper/orders/${id}/receipt` }));
+    ok(res, await serializeRejastiperOrderDetail(detail, { receiptUrl: `/api/rejastiper/orders/${id}/receipt` }));
   })
 );
 
@@ -307,12 +305,12 @@ rejastiperRouter.post(
       }
       const updated = await tx.order.findFirst({
         where: { id: order.id, tenantId: staff.tenantId },
-        include: orderDetailInclude,
+        include: rejastiperOrderDetailInclude,
       });
       if (!updated) throw notFound();
       return updated;
     });
-    ok(res, await serializeOrderDetail(detail, { receiptUrl: `/api/rejastiper/orders/${id}/receipt` }), 201);
+    ok(res, await serializeRejastiperOrderDetail(detail, { receiptUrl: `/api/rejastiper/orders/${id}/receipt` }), 201);
   })
 );
 

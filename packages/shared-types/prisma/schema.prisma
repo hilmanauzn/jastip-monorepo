@@ -202,6 +202,7 @@ model TenantMenu {
 // ============================================
 
 model Customer {
+  sessionVersion Int     @default(0) @map("session_version")
   id           String    @id @default(cuid())
   tenantId     String    @map("tenant_id")
   name         String

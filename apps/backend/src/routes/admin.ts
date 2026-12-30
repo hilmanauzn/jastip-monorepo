@@ -28,7 +28,7 @@ import {
 } from '../lib/upload';
 import { toJsonField } from '../lib/json';
 import { orderDateRange, todayWibRange } from '../lib/order-date';
-import { formatWib, renderReceiptPng, type ReceiptData } from '../lib/receipt';
+import { MAX_RECEIPT_ITEMS, formatWib, renderReceiptPng, type ReceiptData } from '../lib/receipt';
 import {
   loadOrderDetail,
   mapOrderSummary,
@@ -755,13 +755,16 @@ adminRouter.post(
       await lockOrder(tx, staff.tenantId, id);
       const order = await tx.order.findFirst({
         where: { id, tenantId: staff.tenantId },
-        include: { items: true, payments: { where: { tenantId: staff.tenantId } } },
+        include: {
+          items: { where: { tenantId: staff.tenantId }, take: MAX_RECEIPT_ITEMS + 1 },
+          payments: { where: { tenantId: staff.tenantId, id: paymentId } },
+        },
       });
       if (!order) throw notFound('Order tidak ditemukan');
       if (order.status !== 'WAITING_PAYMENT') {
         throw conflict('Status order tidak mengizinkan verifikasi pembayaran', 'ORDER_INVALID_STATUS');
       }
-      const payment = order.payments.find((p) => p.id === paymentId);
+      const payment = order.payments[0];
       if (!payment) throw notFound('Pembayaran tidak ditemukan');
       if (payment.status !== 'SUBMITTED') {
         throw conflict('Pembayaran tidak berstatus SUBMITTED', 'PAYMENT_INVALID_STATUS');
@@ -814,7 +817,7 @@ adminRouter.post(
         data: { status: 'VERIFIED', verifiedByUserId: staff.user.id, verifiedAt: generatedAt },
       });
       await tx.order.update({
-        where: { id: order.id },
+        where: { id: order.id, tenantId: staff.tenantId },
         data: { status: 'PAYMENT_VERIFIED', paidVerifiedAt: generatedAt },
       });
       await tx.receipt.create({

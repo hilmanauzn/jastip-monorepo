@@ -3,14 +3,15 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ApiError, devTenantHost, storefrontApi, tokenStore } from '@jastip/api-client';
-import { ErrorBox, Loading, Money, Shell, StatusBadge } from '@/components/Bits';
+import { ApiError, devTenantHost, storefrontApi, tokenStore, useCustomerMe } from '@jastip/api-client';
+import { CustomerSessionInvalid, ErrorBox, hasInvalidSession, Loading, Money, Shell, StatusBadge } from '@/components/Bits';
 import { apiUrl, downloadBlob } from '@/lib/download';
 
 export default function CustomerOrderDetailPage({ params }: { params: { id: string } }) {
   const { id } = params;
   const [downloadError, setDownloadError] = useState('');
   const signedIn = Boolean(tokenStore.getCustomerAccess());
+  const me = useCustomerMe();
   const order = useQuery({
     queryKey: ['storefront', 'me-order', id],
     queryFn: () => storefrontApi.meOrder(id),
@@ -32,8 +33,12 @@ export default function CustomerOrderDetailPage({ params }: { params: { id: stri
     }
   }
 
-  if (order.isLoading) return <Shell><Loading /></Shell>;
-  if (!signedIn || (order.error instanceof ApiError && order.error.status === 401)) {
+  if (hasInvalidSession(me.error) || (order.error instanceof ApiError && order.error.status === 401) || (!signedIn && tokenStore.getCustomerRefresh())) {
+    return <Shell><CustomerSessionInvalid /></Shell>;
+  }
+  if (me.isError) return <Shell><ErrorBox message="Gagal memuat akun." onRetry={() => me.refetch()} /></Shell>;
+  if (signedIn && (!me.data || (!order.data && !order.isError))) return <Shell><Loading /></Shell>;
+  if (!signedIn) {
     return (
       <Shell>
         <div className="rounded-lg border bg-card p-6 text-center">

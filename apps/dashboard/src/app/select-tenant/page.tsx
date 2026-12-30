@@ -2,13 +2,12 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { staffAuthApi, tokenStore, type MembershipDto } from '@jastip/api-client';
-import { btnPrimary, ErrorText, saveLoginContext, ThemeToggle } from '@/components/Bits';
+import { staffAuthApi, tokenStore, useSelectTenant, type MembershipDto } from '@jastip/api-client';
+import { btnPrimary, ErrorText, ThemeToggle } from '@/components/Bits';
 
 export default function SelectTenantPage() {
   const router = useRouter();
-  const queryClient = useQueryClient();
+  const selectTenant = useSelectTenant();
   const [memberships, setMemberships] = useState<MembershipDto[]>([]);
   const [token, setToken] = useState<string>('');
   const [error, setError] = useState('');
@@ -32,7 +31,7 @@ export default function SelectTenantPage() {
       }
       const access = tokenStore.getStaffAccess();
       if (!access) {
-        router.replace('/login');
+        if (!localStorage.getItem('selection_token')) router.replace('/login');
         return;
       }
       try {
@@ -52,17 +51,7 @@ export default function SelectTenantPage() {
     setSelecting(tenantId);
     setError('');
     try {
-      const result = await staffAuthApi.selectTenant(tenantId, token);
-      queryClient.clear();
-      const ctx = saveLoginContext(result);
-      localStorage.removeItem('selection_token');
-      localStorage.removeItem('pending_memberships');
-      if (!ctx) {
-        setError('Respons pilih tenant tidak lengkap');
-        return;
-      }
-      if (ctx.membershipRole === 'ADMIN_JASTIPER') router.push('/admin/dashboard');
-      else router.push('/rejastiper/dashboard');
+      await selectTenant.mutateAsync({ tenantId, token });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memilih tenant');
     } finally {

@@ -2,7 +2,12 @@ import { deflateSync } from 'node:zlib';
 import { badRequest } from './http';
 
 export const MAX_ORDER_LINES = 100;
+export const MAX_RECEIPT_ITEMS = 200;
+export const MAX_SENDER_LENGTH = 120;
 const MAX_RECEIPT_HEIGHT = 12000;
+const MAX_FIELD_LENGTH = 1024;
+const width = 720;
+const padding = 32;
 
 /**
  * Receipt generator: server-side HTML template + pure Node PNG rasterizer.
@@ -127,6 +132,11 @@ const GLYPHS: Record<string, string[]> = {
   '(': ['010', '100', '100', '100', '010'],
   ')': ['010', '001', '001', '001', '010'],
   '+': ['000', '010', '111', '010', '000'],
+  '=': ['000', '111', '000', '111', '000'],
+  '_': ['000', '000', '000', '000', '111'],
+  '&': ['010', '101', '010', '101', '011'],
+  "'": ['010', '010', '000', '000', '000'],
+  '?': ['110', '001', '010', '000', '010'],
   '%': ['101', '001', '010', '100', '101'],
   ',': ['000', '000', '000', '010', '100'],
   ' ': ['000', '000', '000', '000', '000'],
@@ -161,11 +171,10 @@ class Canvas {
     }
   }
 
-  drawText(text: string, x: number, y: number, color: RGB, scale = 2): number {
-    const upper = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  drawText(text: string, x: number, y: number, color: RGB, scale: number): void {
     let cursor = x;
-    for (const ch of upper) {
-      const glyph = GLYPHS[ch] || GLYPHS[' '];
+    for (const ch of text) {
+      const glyph = GLYPHS[ch] || GLYPHS['?'];
       for (let row = 0; row < 5; row++) {
         for (let col = 0; col < 3; col++) {
           if (glyph[row][col] === '1') {
@@ -175,7 +184,6 @@ class Canvas {
       }
       cursor += 4 * scale;
     }
-    return cursor;
   }
 }
 
@@ -224,79 +232,114 @@ function encodePng(width: number, height: number, rgb: Buffer): Buffer {
   ]);
 }
 
-function wrapText(text: string, maxChars: number): string[] {
-  const words = text.split(/\s+/);
-  const lines: string[] = [];
+function* wrapText(text: string, scale: number): Generator<string> {
+  const maxChars = Math.floor((width - padding * 2) / (4 * scale));
+  const upper = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  if (upper.length <= maxChars) {
+    yield upper;
+    return;
+  }
   let current = '';
-  for (const word of words) {
-    if (!current) current = word;
-    else if (`${current} ${word}`.length <= maxChars) current = `${current} ${word}`;
-    else {
-      lines.push(current);
-      current = word;
+  for (const word of upper.trim().split(/\s+/)) {
+    if (current && current.length + 1 + word.length <= maxChars) {
+      current += ` ${word}`;
+      continue;
+    }
+    if (current) yield current;
+    const chars = Array.from(word);
+    let offset = 0;
+    while (chars.length - offset > maxChars) {
+      yield chars.slice(offset, offset + maxChars).join('');
+      offset += maxChars;
+    }
+    current = chars.slice(offset).join('');
+  }
+  if (current) yield current;
+}
+
+const ink: RGB = [15, 23, 42];
+const muted: RGB = [100, 116, 139];
+const accent: RGB = [15, 118, 110];
+const rule: RGB = [226, 232, 240];
+const white: RGB = [255, 255, 255];
+
+function receiptTooLong() {
+  return badRequest('Receipt terlalu panjang', 'RECEIPT_TOO_LONG');
+}
+
+function layoutReceipt(data: ReceiptData, mode: 'regular' | 'tight' | 'small') {
+  if (data.items.length > MAX_RECEIPT_ITEMS) throw receiptTooLong();
+  const fields = [
+    data.tenantName, data.tenantContact, data.receiptNumber, data.orderNumber, data.resiNumber,
+    data.generatedAt, data.customerName, data.customerPhone, data.senderName, data.paymentMethod,
+  ];
+  if (fields.some(field => field && field.length > MAX_FIELD_LENGTH)) throw receiptTooLong();
+  const lines: Array<{ text: string; color: RGB; scale: number; y: number }> = [];
+  let height = padding * 2;
+  function add(text: string, color: RGB = ink, scale = 2, gap = 8) {
+    for (const row of wrapText(text, scale)) {
+      lines.push({ text: row, color, scale, y: height - padding });
+      height += 5 * scale + gap;
     }
   }
-  if (current) lines.push(current);
-  return lines;
+  const divider = () => add('----------------------------------------', rule);
+  add(data.tenantName, accent, 3, 12);
+  if (data.tenantContact) add(data.tenantContact, muted);
+  add('RECEIPT PEMBAYARAN');
+  divider();
+  add(`No Receipt: ${data.receiptNumber}`);
+  add(`No Order: ${data.orderNumber}`);
+  add(`No Resi: ${data.resiNumber}`);
+  add(`Tanggal: ${data.generatedAt}`);
+  add(`Customer: ${data.customerName} (${data.customerPhone})`);
+  if (data.senderName) add(`Pengirim: ${data.senderName}`);
+  divider();
+  for (const item of data.items) {
+    if (item.menuName.length > MAX_FIELD_LENGTH || (item.storeName?.length ?? 0) > MAX_FIELD_LENGTH) {
+      throw receiptTooLong();
+    }
+    const gap = mode === 'regular' ? 8 : 4;
+    add(`${item.menuName}${item.storeName ? ` - ${item.storeName}` : ''}`, ink, mode === 'small' ? 1 : 2, gap);
+    add(
+      `${item.quantity} x ${formatRupiah(item.menuPrice)} + fee ${formatRupiah(item.jastipFeePerItem)} = ${formatRupiah(item.lineTotal)}`,
+      muted, 2, gap
+    );
+    if (height > MAX_RECEIPT_HEIGHT) return null;
+  }
+  divider();
+  add(`Subtotal Menu     : ${formatRupiah(data.subtotal)}`);
+  add(`Total Fee Jastip  : ${formatRupiah(data.jastipTotal)}`);
+  add(`Grand Total       : ${formatRupiah(data.grandTotal)}`, accent, 3);
+  divider();
+  add('PEMBAYARAN DIVERIFIKASI', accent);
+  add(`Metode: ${data.paymentMethod}`, muted);
+  add('Terima kasih telah berjastip.', muted);
+  return height <= MAX_RECEIPT_HEIGHT ? { lines, height } : null;
+}
+
+export function preflightReceipt(
+  data: Omit<ReceiptData, 'receiptNumber' | 'resiNumber' | 'generatedAt' | 'senderName' | 'paymentMethod'>
+): void {
+  const layout = layoutReceipt({
+    ...data,
+    receiptNumber: `RCP${data.orderNumber.slice(3)}`,
+    resiNumber: `JST${data.orderNumber.slice(3)}`,
+    generatedAt: formatWib(new Date()),
+    senderName: 'A'.repeat(MAX_SENDER_LENGTH),
+    paymentMethod: 'QRIS_STATIC',
+  }, 'regular');
+  if (!layout) throw badRequest('Receipt terlalu panjang. Kurangi jumlah baris pesanan.', 'RECEIPT_TOO_LONG');
 }
 
 export function renderReceiptPng(data: ReceiptData): Buffer {
-  const width = 720;
-  const padding = 32;
-  const scale = 2;
-  if (data.items.length > MAX_ORDER_LINES) throw badRequest('Jumlah item melebihi batas receipt');
-  const maxChars = Math.floor((width - padding * 2) / (4 * scale));
-  const ink: RGB = [15, 23, 42];
-  const muted: RGB = [100, 116, 139];
-  const accent: RGB = [15, 118, 110];
-  const rule: RGB = [226, 232, 240];
-  const white: RGB = [255, 255, 255];
-
-  // Compute lines upfront so canvas height fits.
-  type Line = { text: string; color: RGB; scale?: number; gapAfter?: number };
-  const lines: Line[] = [];
-  lines.push({ text: data.tenantName, color: accent, scale: 3, gapAfter: 4 });
-  if (data.tenantContact) lines.push({ text: data.tenantContact, color: muted });
-  lines.push({ text: 'RECEIPT PEMBAYARAN', color: ink, scale: 2 });
-  lines.push({ text: '----------------------------------------', color: rule });
-  for (const l of wrapText(`No Receipt: ${data.receiptNumber}`, maxChars)) lines.push({ text: l, color: ink });
-  for (const l of wrapText(`No Order: ${data.orderNumber}`, maxChars)) lines.push({ text: l, color: ink });
-  for (const l of wrapText(`No Resi: ${data.resiNumber}`, maxChars)) lines.push({ text: l, color: ink });
-  for (const l of wrapText(`Tanggal: ${data.generatedAt}`, maxChars)) lines.push({ text: l, color: ink });
-  for (const l of wrapText(`Customer: ${data.customerName} (${data.customerPhone})`, maxChars)) lines.push({ text: l, color: ink });
-  if (data.senderName) for (const l of wrapText(`Pengirim: ${data.senderName}`, maxChars)) lines.push({ text: l, color: ink });
-  lines.push({ text: '----------------------------------------', color: rule });
-  for (const item of data.items) {
-    for (const l of wrapText(`${item.menuName}${item.storeName ? ` - ${item.storeName}` : ''}`, maxChars)) {
-      lines.push({ text: l, color: ink });
-    }
-    lines.push({
-      text: `  ${item.quantity} x ${formatRupiah(item.menuPrice)} + fee ${formatRupiah(item.jastipFeePerItem)} = ${formatRupiah(item.lineTotal)}`,
-      color: muted,
-    });
-  }
-  lines.push({ text: '----------------------------------------', color: rule });
-  lines.push({ text: `Subtotal Menu     : ${formatRupiah(data.subtotal)}`, color: ink });
-  lines.push({ text: `Total Fee Jastip  : ${formatRupiah(data.jastipTotal)}`, color: ink });
-  lines.push({ text: `Grand Total       : ${formatRupiah(data.grandTotal)}`, color: accent, scale: 3 });
-  lines.push({ text: '----------------------------------------', color: rule });
-  lines.push({ text: 'PEMBAYARAN DIVERIFIKASI', color: accent });
-  lines.push({ text: `Metode: ${data.paymentMethod}`, color: muted });
-  lines.push({ text: 'Terima kasih telah berjastip.', color: muted });
-
-  let height = padding * 2;
-  for (const line of lines) {
-    const s = line.scale ?? scale;
-    height += 5 * s + 8 + (line.gapAfter ?? 0);
-    if (height > MAX_RECEIPT_HEIGHT) throw badRequest('Receipt terlalu panjang');
-  }
-
+  const layout = (data.items.length <= MAX_ORDER_LINES && layoutReceipt(data, 'regular'))
+    || layoutReceipt(data, 'tight')
+    || layoutReceipt(data, 'small');
+  if (!layout) throw receiptTooLong();
+  const { height, lines } = layout;
   const canvas = new Canvas(width, height, white);
-  let y = padding;
   for (const line of lines) {
-    const s = line.scale ?? scale;
-    canvas.drawText(line.text, padding, y, line.color, s);
-    y += 5 * s + 8 + (line.gapAfter ?? 0);
+    canvas.drawText(line.text, padding, line.y, line.color, line.scale);
   }
   // Border frame
   canvas.fillRect(0, 0, width, 4, accent);

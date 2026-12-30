@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { tokenStore, useStaffLogout, type StaffLoginResult } from '@jastip/api-client';
+import { tokenStore, useStaffLogout } from '@jastip/api-client';
 import {
   Activity,
   AlertTriangle,
@@ -246,7 +246,6 @@ export function Shell({
   children: ReactNode;
   actions?: ReactNode;
 }) {
-  const router = useRouter();
   const pathname = usePathname() || '';
   const [tenantLabel, setTenantLabel] = useState('');
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -270,12 +269,6 @@ export function Shell({
   }, [sheetOpen]);
 
   const signOut = useStaffLogout();
-  function logout() {
-    signOut.mutate(undefined, {
-      onSuccess: () => router.replace('/login'),
-      onError: () => window.alert('Sesi belum dicabut. Coba lagi.'),
-    });
-  }
 
   const groups = NAV_GROUPS[role];
   const allItems = groups.flatMap((group) => group.items);
@@ -345,7 +338,7 @@ export function Shell({
               <ThemeToggle />
               <button
                 type="button"
-                onClick={logout}
+                onClick={() => signOut.mutate()}
                 disabled={signOut.isPending}
                 aria-label="Keluar"
                 title="Keluar"
@@ -507,24 +500,4 @@ export function LoadingText({ label = 'Memuat…' }: { label?: string }) {
 
 export function ErrorText({ message }: { message: string }) {
   return <Notice tone="error">{message}</Notice>;
-}
-
-export function saveLoginContext(result: StaffLoginResult): ActiveContext | null {
-  if (result.accessToken && result.refreshToken) {
-    tokenStore.setStaffTokens(result.accessToken, result.refreshToken);
-    const ctx: ActiveContext = {
-      platformRole:
-        result.activeContext?.platformRole ||
-        (result.user.platformRole === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : undefined),
-      activeTenantId: result.activeContext?.tenantId || result.activeContext?.activeTenantId || null,
-      membershipRole:
-        (result.activeContext?.role as ActiveContext['membershipRole'] | undefined) ||
-        result.activeContext?.membershipRole ||
-        null,
-      tenantSlug: result.activeContext?.tenantSlug || null,
-    };
-    tokenStore.setActiveContext(ctx);
-    return ctx;
-  }
-  return null;
 }

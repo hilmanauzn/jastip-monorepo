@@ -60,8 +60,9 @@ async dan proses bisa mati.
 - Access token staff berisi `userId`, `platformRole`, `activeTenantId`, dan
   `membershipRole`.
 - Token staff access, refresh dan pilih tenant wajib membawa `sessionVersion` yang cocok dengan akun. Suspend global dan perubahan role membatalkan sesi lama. Aktivasi ulang tidak memulihkan sesi. Token tanpa versi ditolak `401`.
-- Customer memakai token terpisah dengan `customerId` dan `tenantId`. Token customer
-  tidak boleh memanggil API staff.
+- Token customer membawa `customerId`, `tenantId` dan `sessionVersion`. Token tanpa versi atau versi lama ditolak `401`. Token customer tidak boleh memanggil API staff.
+- Jika sesi kedaluwarsa atau milik tenant lain, pilih login ulang atau keluar di perangkat ini. Checkout dan unggah bukti tidak beralih otomatis ke mode tamu.
+- Jika server tidak mengonfirmasi logout, browser menghapus sesi lokal dan memperingatkan pengguna. Sesi di perangkat lain bisa tetap aktif.
 - Tracking memakai token tracking jangka pendek (30 menit) terikat `orderId` dan
   `tenantId`.
 - `password_hash` tidak pernah muncul di response.
@@ -215,7 +216,7 @@ Server wajib:
 
 - Normalisasi nomor HP ke `+62...`.
 - Validasi semua item milik tenant dan tersedia.
-- Batasi order hingga 100 baris dan total Rp1 sampai Rp2.147.483.647. Receipt maksimal 12.000 piksel tinggi.
+- Batasi order hingga 100 baris dan total Rp1 sampai Rp2.147.483.647. Sebelum checkout, hitung tinggi receipt dengan ruang untuk nama pengirim 120 karakter. Jika melebihi 12.000 piksel, kembalikan `400 RECEIPT_TOO_LONG` tanpa membuat order.
 - Checkout dan pembayaran hanya menerima tamu tanpa header Authorization. Token customer tidak valid menghasilkan `401`. Token tenant lain menghasilkan `404`.
 - Menghitung ulang harga dan fee dari database. Harga dari client diabaikan.
 - Menolak checkout bila tenant belum punya QRIS aktif.
@@ -229,7 +230,7 @@ Server wajib:
 
 Detail unggah bukti bayar:
 
-- Multipart: `proof` (file gambar), `senderName` (2–120 karakter), `note`.
+- Multipart: `proof` (PNG, JPEG, WebP atau PDF), `senderName` (2–120 karakter), `note`. MIME harus sesuai isi file. Tolak bukti palsu atau terpotong sebelum menyimpan file.
 - Hanya boleh saat order `WAITING_PAYMENT`.
 - Ditolak `409` bila masih ada payment `SUBMITTED`.
 - Boleh setelah payment sebelumnya `REJECTED`.
@@ -266,7 +267,7 @@ Aturan:
 |---|---|---|---|
 | `POST` | `/api/storefront/auth/register` | Publik | Body `{ name, phone, email?, password }`. Buat akun customer di tenant |
 | `POST` | `/api/storefront/auth/login` | Publik | Body `{ identifier, password }`. `identifier` nomor HP atau email |
-| `POST` | `/api/storefront/auth/logout` | Customer | Hapus sesi |
+| `POST` | `/api/storefront/auth/logout` | Customer Bearer access atau refresh | Cabut sesi akun di semua perangkat pada tenant ini. Token lama tidak mencabut sesi baru. |
 | `GET` | `/api/storefront/auth/me` | Customer | Profil customer |
 | `GET` | `/api/storefront/me/orders` | Customer | Riwayat order milik customer di tenant |
 | `GET` | `/api/storefront/me/orders/:id` | Customer | Detail order milik customer |
@@ -379,6 +380,7 @@ Aturan aksi:
   dan `resi_tracking` unik.
   - Tulis `order_status_history`.
   - Semua dalam satu transaksi. Jika receipt gagal dibuat, batalkan semua.
+  - Untuk order lama, gunakan tata letak rapat jika perlu. Batasnya 200 baris, 1.024 karakter per kolom dan 12.000 piksel. Jika tidak muat, jangan ubah pembayaran. Hubungi operator untuk menangani order tersebut.
   - Bila sudah pernah diverifikasi, balas `409`.
 - Reject payment:
   - Payment menjadi `REJECTED`, isi `rejection_reason`, `rejected_by`, `rejected_at`.
@@ -503,6 +505,7 @@ mengembalikan `404`.
 
 Aturan:
 
+- Respons klaim, detail, mulai dan unggah bukti pembelian tidak memuat pembayaran atau tautan bukti bayar. Bukti pembelian tetap tersedia.
 - Pool hanya menampilkan ringkasan item, nomor order, dan catatan order. Nama dan
   nomor HP customer disembunyikan sebelum klaim.
 - Claim:
