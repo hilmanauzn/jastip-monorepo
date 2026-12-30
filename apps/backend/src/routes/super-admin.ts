@@ -16,6 +16,7 @@ import {
   qStr,
 } from '../lib/http';
 import { requireSuperAdmin, type RequestContext } from '../lib/context';
+import { orderDateRange } from '../lib/order-date';
 import { serializeMembership, serializeStaffUser } from '../lib/serialize';
 
 export const superAdminRouter: RouterType = Router();
@@ -742,17 +743,7 @@ superAdminRouter.get(
     if (status && !(ORDER_STATUSES as readonly string[]).includes(status)) {
       throw badRequest('Status order tidak valid');
     }
-    const createdAt: { gte?: Date; lte?: Date } = {};
-    if (from) {
-      const d = new Date(from);
-      if (Number.isNaN(d.getTime())) throw badRequest('Tanggal from tidak valid');
-      createdAt.gte = d;
-    }
-    if (to) {
-      const d = new Date(to);
-      if (Number.isNaN(d.getTime())) throw badRequest('Tanggal to tidak valid');
-      createdAt.lte = d;
-    }
+    const createdAt = orderDateRange(from, to);
     const where: Prisma.OrderWhereInput = {
       ...(tenantId ? { tenantId } : {}),
       ...(status ? { status } : {}),

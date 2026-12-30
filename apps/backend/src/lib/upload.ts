@@ -1,11 +1,13 @@
 import { createHmac, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Request } from 'express';
-import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { AppError, badRequest, tooLarge } from './http';
+import type { Prisma } from '@prisma/client';
 import { MAX_UPLOAD_BYTES } from '@jastip/shared-types';
+import { AppError, badRequest, tooLarge } from './http';
+import { prisma } from './prisma';
 
 export type StorageDriver = 'local' | 's3';
 
@@ -284,10 +286,7 @@ export async function savePublicFile(data: Buffer, prefix: string, ext: string):
   return { key, url: `/files/public/${key}` };
 }
 
-export async function savePrivateFile(data: Buffer, prefix: string, ext: string): Promise<{ key: string; stored: string }> {
-  const name = `${randomBytes(16).toString('hex')}${ext}`;
-  const key = `${prefix}/${name}`;
-  const stored = `private/${key}`;
+async function putPrivateFile(stored: string, data: Buffer, ext: string): Promise<void> {
   if (storageDriver() === 's3') {
     const config = s3Config();
     try {
@@ -303,14 +302,57 @@ export async function savePrivateFile(data: Buffer, prefix: string, ext: string)
       console.error('S3 putPrivateFile error');
       throw new AppError(500, 'STORAGE_ERROR', 'Gagal menyimpan file ke object storage');
     }
-    return { key, stored };
+    return;
   }
 
-  ensureDirs();
-  const dir = path.join(privateDir(), prefix);
-  if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-  writeFileSync(path.join(dir, name), data);
-  return { key, stored };
+  const filePath = resolvePrivateFile(stored.slice('private/'.length));
+  mkdirSync(path.dirname(filePath), { recursive: true });
+  writeFileSync(filePath, data);
+}
+
+async function deleteUnreferencedFile(tenantId: string, orderId: string, stored: string): Promise<void> {
+  const reference = await prisma.order.findFirst({
+    where: {
+      id: orderId,
+      tenantId,
+      OR: [
+        { payments: { some: { tenantId, proofUrl: stored } } },
+        { receipt: { is: { tenantId, fileUrl: stored } } },
+        { proofs: { some: { tenantId, fileUrl: stored } } },
+      ],
+    },
+    select: { id: true },
+  });
+  if (reference) return;
+  if (storageDriver() === 's3') {
+    const config = s3Config();
+    await getS3Client(config).send(new DeleteObjectCommand({ Bucket: config.bucket, Key: stored }));
+  } else {
+    unlinkSync(resolvePrivateFile(stored.slice('private/'.length)));
+  }
+}
+
+export async function withPrivateFile<T>(
+  tenantId: string,
+  orderId: string,
+  prefix: 'payments' | 'receipts' | 'proofs',
+  write: (tx: Prisma.TransactionClient, save: (data: Buffer, ext: string) => Promise<string>) => Promise<T>
+): Promise<T> {
+  let stored: string | undefined;
+  try {
+    return await prisma.$transaction(async (tx) => write(tx, async (data, ext) => {
+      stored = `private/${prefix}/${randomBytes(16).toString('hex')}${ext}`;
+      await putPrivateFile(stored, data, ext);
+      return stored;
+    }), { timeout: 15000 });
+  } catch (error) {
+    if (stored) {
+      await deleteUnreferencedFile(tenantId, orderId, stored).catch(() => {
+        console.error('Private file cleanup failed');
+      });
+    }
+    throw error;
+  }
 }
 
 /** Read a stored private object (`private/...`) from local disk or S3-compatible storage. */

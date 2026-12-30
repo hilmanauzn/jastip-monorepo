@@ -3,7 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { lockAssignee, lockOrder, prisma } from '../lib/prisma';
 import { AppError, asyncHandler, conflict, forbidden, notFound, ok } from '../lib/http';
 import { requireMembership, type RequestContext, type StaffContext } from '../lib/context';
-import { assertAllowedImage, extractSingleFile, parseUpload, readPrivateFile, savePrivateFile } from '../lib/upload';
+import { assertAllowedImage, extractSingleFile, parseUpload, readPrivateFile, withPrivateFile } from '../lib/upload';
 import { loadOrderDetail, mapOrderSummary, orderDetailInclude, orderListInclude, serializeOrderDetail } from '../lib/serialize';
 
 export const rejastiperRouter: RouterType = Router();
@@ -261,9 +261,8 @@ rejastiperRouter.post(
     const upload = extractSingleFile(parsed, 'proof') || extractSingleFile(parsed, 'file');
     const { file, mimeType, ext } = assertAllowedImage(upload, { allowPdf: true, label: 'Bukti pembelian' });
     const note = (parsed.fields.note || '').trim() || null;
-    const saved = await savePrivateFile(file.data, 'proofs', ext);
 
-    const detail = await inTx(async (tx) => {
+    const detail = await withPrivateFile(staff.tenantId, id, 'proofs', async (tx, save) => {
       await lockAssignee(tx, staff.tenantId, staff.user.id, 'RE_JASTIPER');
       await lockOrder(tx, staff.tenantId, id);
       const order = await tx.order.findFirst({
@@ -279,12 +278,13 @@ rejastiperRouter.post(
         throw conflict('Status order tidak mengizinkan unggah bukti pembelian', 'ORDER_INVALID_STATUS');
       }
       const now = new Date();
+      const fileUrl = await save(file.data, ext);
       await tx.proofOfPurchase.create({
         data: {
           tenantId: staff.tenantId,
           orderId: order.id,
           uploadedByUserId: staff.user.id,
-          fileUrl: saved.stored,
+          fileUrl,
           fileName: file.fileName || `proof${ext}`,
           mimeType,
           sizeBytes: file.data.length,

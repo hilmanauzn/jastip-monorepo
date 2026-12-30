@@ -23,10 +23,11 @@ import {
   extractSingleFile,
   parseUpload,
   readPrivateFile,
-  savePrivateFile,
   savePublicFile,
+  withPrivateFile,
 } from '../lib/upload';
 import { toJsonField } from '../lib/json';
+import { orderDateRange, todayWibRange } from '../lib/order-date';
 import { formatWib, renderReceiptPng, type ReceiptData } from '../lib/receipt';
 import {
   loadOrderDetail,
@@ -184,9 +185,19 @@ adminRouter.get(
   '/members',
   asyncHandler(async (req, res) => {
     const staff = staffOf(req as RequestContext);
-    const roleFilter = qStr((req as RequestContext).query.role);
+    const query = (req as RequestContext).query;
+    const roleFilter = qStr(query.role);
+    const assignable = query.assignable === 'true';
     const memberships = await prisma.tenantMembership.findMany({
-      where: { tenantId: staff.tenantId, ...(roleFilter ? { role: roleFilter } : {}) },
+      where: {
+        tenantId: staff.tenantId,
+        role: roleFilter,
+        ...(assignable ? {
+          AND: { role: 'RE_JASTIPER' },
+          status: 'ACTIVE',
+          user: { status: 'ACTIVE', platformRole: 'MEMBER' },
+        } : {}),
+      },
       include: {
         user: { select: { id: true, name: true, email: true, phone: true } },
       },
@@ -293,8 +304,7 @@ adminRouter.get(
   '/dashboard/summary',
   asyncHandler(async (req, res) => {
     const staff = staffOf(req as RequestContext);
-    const todayStart = new Date();
-    todayStart.setHours(0, 0, 0, 0);
+    const today = todayWibRange();
 
     const [statusGroups, activeQris, menuCount, submittedPayments, todayCompleted, ordersToday] =
       await Promise.all([
@@ -309,9 +319,9 @@ adminRouter.get(
           where: { tenantId: staff.tenantId, status: 'SUBMITTED', order: { status: 'WAITING_PAYMENT' } },
         }),
         prisma.order.count({
-          where: { tenantId: staff.tenantId, status: 'COMPLETED', completedAt: { gte: todayStart } },
+          where: { tenantId: staff.tenantId, status: 'COMPLETED', completedAt: today },
         }),
-        prisma.order.count({ where: { tenantId: staff.tenantId, createdAt: { gte: todayStart } } }),
+        prisma.order.count({ where: { tenantId: staff.tenantId, createdAt: today } }),
       ]);
 
     const byStatus: Record<string, number> = {};
@@ -690,21 +700,11 @@ adminRouter.get(
     if (status && !(ORDER_STATUSES as readonly string[]).includes(status)) {
       throw badRequest('Status order tidak valid');
     }
-    const createdAt: { gte?: Date; lte?: Date } = {};
-    if (from) {
-      const d = new Date(from);
-      if (Number.isNaN(d.getTime())) throw badRequest('Tanggal from tidak valid');
-      createdAt.gte = d;
-    }
-    if (to) {
-      const d = new Date(to);
-      if (Number.isNaN(d.getTime())) throw badRequest('Tanggal to tidak valid');
-      createdAt.lte = d;
-    }
+    const createdAt = orderDateRange(from, to);
     const where: Prisma.OrderWhereInput = {
       tenantId: staff.tenantId,
       ...(status ? { status } : {}),
-      ...(Object.keys(createdAt).length ? { createdAt } : {}),
+      ...(from || to ? { createdAt } : {}),
       ...(search
         ? {
             OR: [
@@ -751,7 +751,7 @@ adminRouter.post(
     const staff = staffOf(req as RequestContext);
     const { id, paymentId } = (req as RequestContext).params;
 
-    const result = await inTx(async (tx) => {
+    const result = await withPrivateFile(staff.tenantId, id, 'receipts', async (tx, save) => {
       await lockOrder(tx, staff.tenantId, id);
       const order = await tx.order.findFirst({
         where: { id, tenantId: staff.tenantId },
@@ -807,7 +807,7 @@ adminRouter.post(
 
       // Render PNG before DB mutations; failure aborts the transaction.
       const png = renderReceiptPng(receiptData);
-      const saved = await savePrivateFile(png, 'receipts', '.png');
+      const fileUrl = await save(png, '.png');
 
       await tx.payment.update({
         where: { id: payment.id, tenantId: staff.tenantId, status: 'SUBMITTED' },
@@ -824,7 +824,7 @@ adminRouter.post(
           paymentId: payment.id,
           receiptNumber,
           generatedAt,
-          fileUrl: saved.stored,
+          fileUrl,
           fileName: `${receiptNumber}.png`,
           mimeType: 'image/png',
           payload: toJsonField(receiptData),
@@ -1084,9 +1084,8 @@ adminRouter.post(
     const upload = extractSingleFile(parsed, 'proof') || extractSingleFile(parsed, 'file');
     const { file, mimeType, ext } = assertAllowedImage(upload, { allowPdf: true, label: 'Bukti pembelian' });
     const note = (parsed.fields.note || '').trim() || null;
-    const saved = await savePrivateFile(file.data, 'proofs', ext);
 
-    const detail = await inTx(async (tx) => {
+    const detail = await withPrivateFile(staff.tenantId, id, 'proofs', async (tx, save) => {
       await lockAssignee(tx, staff.tenantId, staff.user.id, 'ADMIN_JASTIPER');
       await lockOrder(tx, staff.tenantId, id);
       const order = await tx.order.findFirst({
@@ -1102,12 +1101,13 @@ adminRouter.post(
         throw conflict('Status order tidak mengizinkan unggah bukti pembelian', 'ORDER_INVALID_STATUS');
       }
       const now = new Date();
+      const fileUrl = await save(file.data, ext);
       await tx.proofOfPurchase.create({
         data: {
           tenantId: staff.tenantId,
           orderId: order.id,
           uploadedByUserId: staff.user.id,
-          fileUrl: saved.stored,
+          fileUrl,
           fileName: file.fileName || `proof${ext}`,
           mimeType,
           sizeBytes: file.data.length,

@@ -26,14 +26,14 @@ import {
   unauthorized,
 } from '../lib/http';
 import {
-  optionalCustomer,
   requireCustomer,
   requireTracking,
   resolveStorefrontTenant,
   type RequestContext,
   type StorefrontTenantContext,
 } from '../lib/context';
-import { assertAllowedImage, extractSingleFile, parseUpload, readPrivateFile, savePrivateFile, signPrivateKey } from '../lib/upload';
+import { assertAllowedImage, extractSingleFile, parseUpload, readPrivateFile, signPrivateKey, withPrivateFile } from '../lib/upload';
+import { MAX_ORDER_LINES } from '../lib/receipt';
 import { toJsonField } from '../lib/json';
 import { loadOrderDetail, serializeOrderDetail, sha256Hex } from '../lib/serialize';
 
@@ -46,6 +46,13 @@ function tenantOf(req: Request): StorefrontTenantContext {
   return tenant;
 }
 
+function checkoutCustomer(req: Request) {
+  const authorization = req.headers.authorization;
+  if (authorization === undefined) return undefined;
+  if (!/^Bearer \S+$/i.test(authorization)) throw unauthorized('Token customer tidak valid');
+  return requireCustomer(req);
+}
+
 // In-memory rate limit for tracking verify (MVP single instance).
 const trackingAttempts = new Map<string, number[]>();
 const TRACKING_WINDOW_MS = 5 * 60 * 1000;
@@ -55,16 +62,13 @@ function consumeTrackingAttempt(key: string): void {
   const now = Date.now();
   const recent = (trackingAttempts.get(key) || []).filter((ts) => now - ts < TRACKING_WINDOW_MS);
   if (recent.length >= TRACKING_MAX_ATTEMPTS) {
-    trackingAttempts.set(key, recent);
     throw rateLimited('Terlalu banyak percobaan verifikasi tracking. Coba lagi beberapa saat.');
   }
   recent.push(now);
   trackingAttempts.set(key, recent);
-  if (recent.length === 1) {
-    setTimeout(() => {
-      if (trackingAttempts.get(key)?.[0] === now) trackingAttempts.delete(key);
-    }, TRACKING_WINDOW_MS).unref();
-  }
+  setTimeout(() => {
+    if (trackingAttempts.get(key) === recent) trackingAttempts.delete(key);
+  }, TRACKING_WINDOW_MS).unref();
 }
 
 async function inTx<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
@@ -275,7 +279,8 @@ const createOrderSchema = z.object({
         notes: z.string().trim().max(300).nullable().optional(),
       })
     )
-    .min(1),
+    .min(1)
+    .max(MAX_ORDER_LINES),
   customer: z.object({
     name: z.string().trim().min(2).max(120),
     phone: z.string().trim().min(6).max(30),
@@ -290,7 +295,7 @@ storefrontRouter.post(
     const body = parse(createOrderSchema, req.body);
     const phone = normalizePhone(body.customer.phone);
     if (!phone) throw badRequest('Nomor HP tidak valid');
-    const customerCtx = await optionalCustomer(req);
+    const customerCtx = await checkoutCustomer(req);
 
     const menuIds = [...new Set(body.items.map((item) => item.menuId))];
     const tenantMenus = await prisma.tenantMenu.findMany({
@@ -344,13 +349,16 @@ storefrontRouter.post(
       });
     }
 
+    const grandTotal = subtotal + jastipTotal;
+    if (grandTotal < 1 || grandTotal > 2_147_483_647) {
+      throw badRequest('Total order harus antara Rp 1 dan Rp 2.147.483.647');
+    }
     const qris = await prisma.qrisAccount.findFirst({
       where: { tenantId: tenant.id, isActive: true },
       orderBy: { createdAt: 'desc' },
     });
     if (!qris) throw conflict('Tenant belum memiliki QRIS aktif', 'QRIS_NOT_READY');
 
-    const grandTotal = subtotal + jastipTotal;
     const rawAccessToken = randomBytes(32).toString('hex');
     const accessTokenHash = sha256Hex(rawAccessToken);
 
@@ -445,6 +453,7 @@ storefrontRouter.post(
   asyncHandler(async (req, res) => {
     const tenant = tenantOf(req);
     const { accessToken } = (req as RequestContext).params;
+    const customerCtx = await checkoutCustomer(req);
     const orderRef = await prisma.order.findFirst({
       where: { tenantId: tenant.id, accessTokenHash: sha256Hex(accessToken) },
       include: { payments: true },
@@ -460,18 +469,18 @@ storefrontRouter.post(
     const parsed = await parseUpload(req as RequestContext);
     const senderName = (parsed.fields.senderName || '').trim();
     if (senderName.length < 2) throw badRequest('Nama pengirim wajib diisi');
+    if (senderName.length > 120) throw badRequest('Nama pengirim maksimal 120 karakter');
     const customerNote = (parsed.fields.note || '').trim() || null;
     const upload = extractSingleFile(parsed, 'proof') || extractSingleFile(parsed, 'file');
     const { file, mimeType, ext } = assertAllowedImage(upload, { allowPdf: true, label: 'Bukti bayar' });
-    const customerCtx = await optionalCustomer(req);
-    const payment = await inTx(async (tx) => {
+    const payment = await withPrivateFile(tenant.id, orderRef.id, 'payments', async (tx, save) => {
       await lockOrder(tx, tenant.id, orderRef.id);
       const waiting = await tx.order.findFirst({
         where: { id: orderRef.id, tenantId: tenant.id, status: 'WAITING_PAYMENT', payments: { none: { status: { in: ['SUBMITTED', 'VERIFIED'] } } } },
         select: { id: true },
       });
       if (!waiting) throw conflict('Status order atau pembayaran berubah', 'PAYMENT_PENDING');
-      const saved = await savePrivateFile(file.data, 'payments', ext);
+      const proofUrl = await save(file.data, ext);
       const created = await tx.payment.create({
         data: {
           tenantId: tenant.id,
@@ -479,7 +488,7 @@ storefrontRouter.post(
           amount: orderRef.grandTotal,
           method: 'QRIS_STATIC',
           status: 'SUBMITTED',
-          proofUrl: saved.stored,
+          proofUrl,
           senderName,
           customerNote,
         },

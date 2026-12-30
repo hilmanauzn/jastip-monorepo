@@ -1,4 +1,8 @@
 import { deflateSync } from 'node:zlib';
+import { badRequest } from './http';
+
+export const MAX_ORDER_LINES = 100;
+const MAX_RECEIPT_HEIGHT = 12000;
 
 /**
  * Receipt generator: server-side HTML template + pure Node PNG rasterizer.
@@ -240,7 +244,7 @@ export function renderReceiptPng(data: ReceiptData): Buffer {
   const width = 720;
   const padding = 32;
   const scale = 2;
-  const lineHeight = 5 * scale + 8;
+  if (data.items.length > MAX_ORDER_LINES) throw badRequest('Jumlah item melebihi batas receipt');
   const maxChars = Math.floor((width - padding * 2) / (4 * scale));
   const ink: RGB = [15, 23, 42];
   const muted: RGB = [100, 116, 139];
@@ -284,6 +288,7 @@ export function renderReceiptPng(data: ReceiptData): Buffer {
   for (const line of lines) {
     const s = line.scale ?? scale;
     height += 5 * s + 8 + (line.gapAfter ?? 0);
+    if (height > MAX_RECEIPT_HEIGHT) throw badRequest('Receipt terlalu panjang');
   }
 
   const canvas = new Canvas(width, height, white);

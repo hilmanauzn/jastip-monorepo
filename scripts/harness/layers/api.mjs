@@ -135,7 +135,7 @@ export async function runApi(reporter, { keep = false } = {}) {
   const sharedDist = path.join(SHARED_DIR, 'dist', 'index.js');
   const authDist = path.join(ROOT, 'packages', 'auth', 'dist', 'index.js');
   if (!existsSync(sharedDist) || !existsSync(authDist)) {
-    reporter.skip('api layer', 'shared packages not built — run the build layer first');
+    reporter.fail('api layer', 'shared packages not built — run the build layer first');
     return;
   }
 
@@ -150,11 +150,12 @@ export async function runApi(reporter, { keep = false } = {}) {
 
   const cleanup = async () => {
     if (tempClientTouched || existsSync(TEMP_SCHEMA)) {
-      await run(prismaBin, ['generate', '--schema', REAL_SCHEMA], {
+      const restored = await run(prismaBin, ['generate', '--schema', REAL_SCHEMA], {
         cwd: SHARED_DIR,
         timeout: 90_000,
         env: { DATABASE_URL: process.env.DATABASE_URL || 'postgresql://harness:harness@localhost:5432/harness' },
       });
+      if (restored.code !== 0) reporter.fail('api: restore PostgreSQL Prisma client', firstError(restored));
       tempClientTouched = false;
     }
     rmSync(TEMP_SCHEMA, { force: true });
@@ -644,6 +645,17 @@ export async function runApi(reporter, { keep = false } = {}) {
       return expectStatus(badPhone, 400);
     });
 
+    test('checkout: batas baris dan token salah ditolak sebelum membuat order', async () => {
+      const line = { menuId: ctx.demoMenuId, quantity: 1 };
+      const post = (count, authorization) => request('POST', '/api/storefront/orders', {
+        headers: { ...SF('demo'), ...(authorization === undefined ? {} : { Authorization: authorization }) },
+        body: { items: Array(count).fill(line), customer: { name: 'Batas', phone: '081234567890' } },
+      });
+      const results = await Promise.all([post(101), post(1, 'Bearer expired'), post(1, 'Basic invalid'), post(1, '')]);
+      const statuses = results.map(r => r.status).join();
+      return { ok: statuses === '400,401,401,401', detail: statuses };
+    });
+
     test('storefront: get order by access token (HP dinormalisasi +62, QRIS snapshot)', async () => {
       const res = await request('GET', `/api/storefront/orders/${need(ctx.order1?.accessToken, 'accessToken order1')}`, {
         headers: SF('demo'),
@@ -669,9 +681,19 @@ export async function runApi(reporter, { keep = false } = {}) {
       const stBad = expectStatus(bad, 400);
       if (!stBad.ok) return stBad;
 
+      const long = new FormData();
+      long.append('proof', pngBlob(), 'bukti.png');
+      long.append('senderName', 'A'.repeat(121));
+      const paymentPath = `/api/storefront/orders/${token}/payments`;
+      if ((await request('POST', paymentPath, { headers: SF('demo'), form: long })).status !== 400) {
+        return { ok: false, detail: 'Nama pengirim terlalu panjang diterima' };
+      }
       const form = new FormData();
       form.append('proof', pngBlob(), 'bukti.png');
       form.append('senderName', 'Budi Santoso');
+      if ((await request('POST', paymentPath, { headers: SF('demo'), token: 'expired', form })).status !== 401) {
+        return { ok: false, detail: 'Token customer tidak valid diterima' };
+      }
       form.append('note', 'transfer QRIS');
       const okRes = await request('POST', `/api/storefront/orders/${token}/payments`, { headers: SF('demo'), form });
       const stOk = expectStatus(okRes, 201);
@@ -880,19 +902,25 @@ export async function runApi(reporter, { keep = false } = {}) {
         headers: { ...SF(slug), 'X-Forwarded-For': `192.0.2.${i}, 198.51.100.42` },
         body: { resiNumber: ctx.resiNumber1, phone: '080000000000' },
       });
+      const advance = ms => new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('Jam uji tidak merespons')), 2000);
+        backend.child.once('message', () => { clearTimeout(timer); resolve(); });
+        backend.child.send(ms);
+      });
       for (let i = 1; i <= 11; i++) {
+        if (i === 2) await advance(240000);
         const result = await attempt(i);
         const status = expectStatus(result, i === 11 ? 429 : 404, `percobaan ${i}`);
         if (!status.ok) return status;
       }
       const other = await attempt(12, 'demo-2');
       if (other.status !== 404) return { ok: false, detail: 'tenant lain ikut dibatasi' };
-      await new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error('Jam uji tidak merespons')), 2000);
-        backend.child.once('message', () => { clearTimeout(timer); resolve(); });
-        backend.child.send(300000);
-      });
-      return expectStatus(await attempt(13), 404);
+      await advance(300000);
+      if ((await attempt(13)).status !== 404 || (await attempt(14)).status !== 429) {
+        return { ok: false, detail: 'Hanya percobaan pertama boleh kedaluwarsa' };
+      }
+      await advance(540000);
+      return expectStatus(await attempt(15), 404);
     });
 
     test('flow: reject payment (alasan wajib) lalu customer unggah ulang & verifikasi', async () => {
@@ -1488,6 +1516,27 @@ export async function runApi(reporter, { keep = false } = {}) {
       const ok = [a.status, b.status].sort().join() === '200,409' && loser.json?.error?.code === 'LAST_SUPER_ADMIN' &&
         remaining.res.status === 200 && remaining.data.user?.platformRole === 'SUPER_ADMIN';
       return { ok, detail: `suspend=${a.status}, demote=${b.status}, login=${remaining.res.status}` };
+    });
+
+    test('checkout: total nol dan di atas Int ditolak, batas sah diterima', async () => {
+      const token = ctx.demoAdmin.token;
+      const setFee = jastipFeePerItem => request('PATCH', '/api/admin/tenant', { token, body: { jastipFeePerItem } });
+      const create = async price => (await request('POST', '/api/admin/custom-menus', {
+        token, body: { name: `Batas ${price}`, price },
+      })).json.data.id;
+      const post = items => request('POST', '/api/storefront/orders', {
+        headers: SF('demo'), body: { items, customer: { name: 'Batas', phone: '081234567890' } },
+      });
+      const line = (menuId, quantity = 1) => ({ menuId, quantity });
+      if ((await setFee(0)).status !== 200) return { ok: false, detail: 'Fee nol gagal' };
+      const zero = await create(0);
+      const one = await create(1);
+      const high = await create(100000000);
+      const rest = await create(47483647);
+      const max = [line(high, 21), line(rest)];
+      const results = [await post([line(zero)]), await post([line(one)]), await post(max), await post([...max, line(one)]), await post(Array(100).fill(line(one)))];
+      const statuses = results.map(r => r.status).join();
+      return { ok: statuses === '400,201,201,400,201' && results[2].json.data.grandTotal === 2147483647, detail: statuses };
     });
 
     test('storefront: access token tidak valid → 404', async () => {
