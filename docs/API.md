@@ -1,6 +1,6 @@
 # Rancangan API — Platform Jastip Multi-Tenant White-Label
 
-**Status**: Final v2.0 — semua pertanyaan PRD terjawab  
+**Status**: Final v2.1 — disetujui Bos; laporan MVP dan dark mode  
 **Tanggal**: 2026-12-30  
 **Pemilik**: pm / QA  
 **Induk**: `PRD.md`
@@ -77,6 +77,7 @@ Route mutasi memeriksa permission spesifik. Contoh nama permission:
 - `menu:read`, `menu:manage_tenant`, `menu:manage_custom`, `menu:manage_global`
 - `tenant:manage`, `domain:manage`, `store:manage`, `user:manage`,
   `membership:manage`
+- `report:read` (laporan Admin Jastiper, hanya tenant aktif)
 - `monitoring:read`
 
 Permission baca tidak pernah mengizinkan create, update, atau delete.
@@ -400,6 +401,83 @@ Aturan aksi:
   - Dari semua status non-terminal.
   - Alasan wajib. Assignment aktif menjadi `RELEASED`. Menulis history.
 
+### 5.5 Laporan Admin (`/admin/reports`)
+
+Sesuai D-01 (route MVP) dan D-09 (scope MVP hanya ringkasan order per status dan
+per Re-Jastiper). Semua angka dihitung server dari data tenant aktif.
+
+| Method | Path | Keterangan |
+|---|---|---|
+| `GET` | `/api/admin/reports/summary?from=YYYY-MM-DD&to=YYYY-MM-DD` | Ringkasan order per status dan performa Re-Jastiper pada rentang tanggal |
+
+Aturan:
+
+- Wajib permission `report:read`; hanya membership `ADMIN_JASTIPER` aktif di tenant
+  dari token. `tenantId` di query/body diabaikan. Re-Jastiper dan Super Admin
+  mendapat `403`.
+- `from` dan `to` opsional, format `YYYY-MM-DD`. Default 30 hari terakhir termasuk
+  hari ini. Tanggal dihitung zona `Asia/Jakarta`; batas `from` inklusif dan `to`
+  inklusif. `from > to` atau format salah dibalas `400`.
+- Semua angka memakai order yang `created_at`-nya masuk rentang.
+- `orders.byStatus` memuat ketujuh kode status, termasuk yang bernilai `0`.
+- `orders.completedGrandTotal` dan `orders.completedJastipTotal` adalah jumlah
+  snapshot `grand_total` dan `jastip_total` untuk order berstatus `COMPLETED` di
+  rentang itu.
+- `rejastipers` berisi membership `RE_JASTIPER` yang `ACTIVE` di tenant, diisi nol
+  bila tidak punya order di rentang. Urutan: `completedOrders` menurun lalu nama
+  menaik. Untuk setiap Re-Jastiper:
+  - `completedOrders`: jumlah order unik di rentang yang saat ini `COMPLETED`
+    dengan assignment ke user itu;
+  - `activeOrders`: jumlah order unik di rentang yang saat ini non-terminal
+    dengan assignment `ACTIVE` ke user itu;
+  - `lastActiveAt`: waktu aktivitas assignment terakhir user itu pada order di
+    rentang, atau `null`.
+- `self` berisi ringkasan yang sama untuk assignment `SELF` milik Admin Jastiper
+  yang sedang login; bukan Re-Jastiper.
+- Tidak mengembalikan data pribadi customer, daftar item, rekap per menu/Toko,
+  atau file ekspor. Tidak ada endpoint laporan per menu/Toko/tren/ekspor di MVP.
+- Laporan read-only; tidak ada mutasi. Gunakan query agregat yang kompatibel
+  dengan SQLite harness; hindari raw SQL Postgres-only di jalur ini.
+
+Contoh respons ringkas:
+
+```json
+{
+  "success": true,
+  "data": {
+    "range": { "from": "2026-12-01", "to": "2026-12-30", "timezone": "Asia/Jakarta" },
+    "orders": {
+      "total": 20,
+      "byStatus": {
+        "WAITING_PAYMENT": 1,
+        "PAYMENT_VERIFIED": 0,
+        "READY_TO_PROCESS": 0,
+        "IN_PROCESS": 0,
+        "PURCHASE_PROOF_UPLOADED": 0,
+        "COMPLETED": 18,
+        "FAILED_EXPIRED": 1
+      },
+      "completedGrandTotal": 1240000,
+      "completedJastipTotal": 210000
+    },
+    "rejastipers": [
+      {
+        "userId": "usr_rejastiper_1",
+        "name": "Dimas Anggara",
+        "completedOrders": 11,
+        "activeOrders": 2,
+        "lastActiveAt": "2026-12-30T08:02:00.000Z"
+      }
+    ],
+    "self": {
+      "completedOrders": 2,
+      "activeOrders": 1,
+      "lastActiveAt": "2026-12-30T07:40:00.000Z"
+    }
+  }
+}
+```
+
 ---
 
 ## 6. Re-Jastiper
@@ -554,3 +632,5 @@ Aturan upload:
 - Timeout/pembatalan otomatis order.
 - Super Admin mengubah status order atau memverifikasi pembayaran tenant.
 - Akses Re-Jastiper ke data tenant non-aktif atau tenant lain.
+- Laporan Admin per menu/Toko, tren, atau ekspor CSV/Excel di MVP (D-09).
+- Re-Jastiper atau Super Admin membuka `/api/admin/reports/summary`.

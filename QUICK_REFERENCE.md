@@ -1,7 +1,7 @@
 # Quick Reference — Platform Jastip Multi-Tenant White-Label
 
 **Tanggal**: 2026-12-30  
-**Status**: Konsep baru, PRD final menunggu review final Bos
+**Status**: PRD v2.1 disetujui Bos; laporan MVP dan dark mode masuk scope
 
 ## Tautan Dokumen
 
@@ -26,6 +26,24 @@
 - Admin Jastiper dapat mengundang/mendaftarkan Re-Jastiper ke tenantnya.
 - Super Admin mengelola tenant, domain, katalog Toko dan menu global, user, dan
   monitoring read-only.
+- Admin Jastiper punya laporan `/admin/reports`: ringkasan order per status dan
+  performa Re-Jastiper (tanpa data pribadi customer). Scope MVP sesuai D-09.
+- Desain NOTA dan dark mode wajib di MVP (storefront dan backoffice). Receipt PNG
+  tetap template terang kanvas 720px.
+
+## Keputusan Desain Terkunci
+
+- D-01: `/admin/reports` masuk MVP; AJ-17 Wajib MVP.
+- D-02: storefront header ringkas + sticky cart bar, tanpa bottom tab bar.
+- D-03: dark mode wajib dengan token gelap terpisah, toggle tersimpan, tanpa flash,
+  dan kontras AA; receipt PNG tetap terang.
+- D-04: `resolveTenantBrand()` menjaga kontras AA di light dan dark.
+- D-05: font Plus Jakarta Sans + JetBrains Mono via `next/font/google`.
+- D-06: receipt PNG kanvas 720px, tata letak struk.
+- D-07: custom domain read-only, label "Belum tersedia di MVP".
+- D-08: pool Re-Jastiper hanya ringkasan item/catatan/waktu, tanpa nama/HP/alamat
+  customer.
+- D-09: laporan MVP hanya ringkasan order per status dan per Re-Jastiper.
 
 ## Istilah
 

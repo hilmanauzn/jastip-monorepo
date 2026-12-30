@@ -1,6 +1,6 @@
 # PRD — Platform Jastip Multi-Tenant White-Label
 
-**Status**: Final v2.0 — semua pertanyaan PRD terjawab, menunggu review final Bos  
+**Status**: Final v2.1 — disetujui Bos; termasuk desain NOTA, laporan MVP, dan dark mode  
 **Tanggal**: 2026-12-30  
 **Pemilik**: pm / QA  
 **Menggantikan**: dokumen konsep lama POS resto multi-tenant (sudah dihapus dari branch ini)  
@@ -16,10 +16,10 @@
 
 | Dokumen | Isi | Status |
 |---|---|---|
-| `PRD.md` (dokumen ini) | Kebutuhan produk, peran, alur, status, izin, MVP, risiko, teknologi | Aktif (Final v2.0) |
-| `docs/DATA_MODEL.md` | Struktur data lengkap, relasi, unique constraint, isolasi tenant | Aktif (Final v2.0) |
-| `docs/API.md` | Rancangan endpoint, tenant resolution, kontrak error | Aktif (Final v2.0) |
-| `docs/PAGES.md` | Rancangan halaman/dashboard per role (mobile-first) | Aktif (Final v2.0) |
+| `PRD.md` (dokumen ini) | Kebutuhan produk, peran, alur, status, izin, MVP, risiko, teknologi | Aktif (Final v2.1) |
+| `docs/DATA_MODEL.md` | Struktur data lengkap, relasi, unique constraint, isolasi tenant | Aktif (Final v2.1) |
+| `docs/API.md` | Rancangan endpoint, tenant resolution, kontrak error | Aktif (Final v2.1) |
+| `docs/PAGES.md` | Rancangan halaman/dashboard per role (mobile-first) | Aktif (Final v2.1) |
 | `STATUS.md` | Status faktual proyek saat ini | Aktif |
 | `README.md` | Pintu masuk repo dan peta dokumen | Aktif |
 | `QUICK_REFERENCE.md` | Ringkasan istilah, status, dan tautan dokumen | Aktif |
@@ -154,9 +154,10 @@ yang bisa diamati.
 | AJ-14 | Sebagai Admin Jastiper, saya menandai order Gagal/Kadaluarsa secara manual dengan alasan. | Wajib MVP |
 | AJ-15 | Sebagai Admin Jastiper, saya melihat, menambah/mengundang, dan menonaktifkan Re-Jastiper di tenant saya. | Wajib MVP |
 | AJ-16 | Sebagai Admin Jastiper, saya mengatur apakah tenant mengizinkan assign manual dan pool klaim. | Wajib MVP |
-| AJ-17 | Sebagai Admin Jastiper, saya mengatur pembatasan akses per Re-Jastiper atau melihat laporan performa Re-Jastiper. | Lanjutan |
+| AJ-17 | Sebagai Admin Jastiper, saya melihat laporan ringkas order per status dan performa Re-Jastiper di tenant saya. | Wajib MVP |
 | AJ-18 | Sebagai Admin Jastiper, saya mendaftarkan akun Re-Jastiper baru atau menambahkan akun Re-Jastiper yang sudah ada ke tenant saya. | Wajib MVP |
 | AJ-19 | Sebagai Admin Jastiper, saya memiliki lebih dari satu admin di tenant yang sama. | Lanjutan |
+| AJ-20 | Sebagai Admin Jastiper, saya mengatur pembatasan akses per Re-Jastiper. | Lanjutan |
 
 ### 3.3 Re-Jastiper
 
@@ -277,8 +278,9 @@ yang bisa diamati.
 1. Admin Jastiper menandai order **Siap Diproses** tanpa meng-assign siapa pun.
    Tenant harus mengaktifkan `allow_pool_claim`.
 2. Order muncul di pool Re-Jastiper tenant tersebut.
-3. Re-Jastiper membuka pool, melihat ringkasan order tanpa data pribadi customer,
-   lalu menekan **Klaim Order**.
+3. Re-Jastiper membuka pool, melihat ringkasan order tanpa nama, nomor HP, atau
+   alamat customer (hanya item, jumlah, catatan, dan waktu masuk pool), lalu
+   menekan **Klaim Order**.
 4. Backend menjalankan klaim atomik: status order harus **Siap Diproses**, belum ada
    assignment aktif, pool diaktifkan, dan Re-Jastiper member aktif tenant.
 5. Bila berhasil, sistem membuat assignment aktif dengan `source = POOL_CLAIM`.
@@ -388,7 +390,9 @@ Aturan tambahan:
   di level tenant, pengelolaan etalase (`tenant_menus`), menu custom, QRIS statis
   aktif dengan riwayat, verifikasi/tolak pembayaran, receipt gambar dan resi
   otomatis, status order, assign manual/self, kelola bukti pembelian, tandai selesai
-  atau gagal manual, mengundang/mendaftarkan Re-Jastiper ke tenant sendiri.
+  atau gagal manual, mengundang/mendaftarkan Re-Jastiper ke tenant sendiri, dan
+  melihat laporan ringkas order per status serta performa Re-Jastiper di
+  `/admin/reports`.
 - Re-Jastiper: akun multi-tenant, pilih/pindah tenant aktif, pool klaim jika aktif,
   order assign manual, mulai proses, unggah bukti pembelian.
 - Storefront customer mobile-first: katalog, keranjang, guest checkout, akun
@@ -401,6 +405,22 @@ Aturan tambahan:
   di-snapshot ke `order_items`.
 - Transaksi atomik untuk verifikasi pembayaran, receipt gambar, resi, klaim pool,
   dan assignment aktif.
+- Laporan Admin Jastiper di `/admin/reports`: ringkasan order per status dan per
+  Re-Jastiper untuk rentang tanggal, tanpa data pribadi customer. Scope mengikuti
+  D-09; bukan laporan per menu atau ekspor.
+- Sistem desain NOTA (disetujui Bos): storefront memakai `data-surface="storefront"`,
+  backoffice memakai `data-surface="backoffice"`, warna brand tenant diolah
+  `resolveTenantBrand()` agar kontras AA, font Plus Jakarta Sans dan JetBrains
+  Mono dimuat lewat `next/font/google`, dan receipt PNG memakai kanvas acuan 720px
+  dengan template terang.
+- Tema terang dan gelap (dark mode) wajib di storefront dan backoffice. Token
+  permukaan gelap terpisah, mengikuti `prefers-color-scheme`, dapat diubah manual,
+  tersimpan, tanpa flash saat load, dan semua pasangan teks/kontrol memenuhi WCAG
+  AA. Detail ada di §8.5.
+- Asumsi desain D-02 dan D-04 sampai D-09 disetujui Bos: storefront header ringkas
+  dan sticky cart bar tanpa bottom tab, custom domain di Super Admin read-only
+  dengan label "Belum tersedia di MVP", pool Re-Jastiper hanya ringkasan item dan
+  catatan tanpa data pribadi customer, dan laporan mengikuti D-09.
 - Keputusan 13: Gagal/Kadaluarsa hanya manual oleh Admin Jastiper.
 - Skema siap untuk multi-QRIS, custom domain, multi-admin, `settlement_accounts`.
 - Keamanan dasar: password bcrypt, JWT access 15 menit dan refresh 7 hari, isolasi
@@ -417,7 +437,7 @@ Aturan tambahan:
 | Rekonsiliasi pembayaran otomatis | Cocokkan mutasi/callback dengan order |
 | Notifikasi WhatsApp atau email | Status order, link tracking, OTP WA |
 | Rating dan review Re-Jastiper | Butuh data order selesai per pelaksana |
-| Laporan performa | Per tenant, per Re-Jastiper, per menu |
+| Laporan lanjutan | Tren, breakdown per menu/Toko, ekspor; MVP hanya ringkasan order per status dan per Re-Jastiper (D-09) |
 | Multi-admin per tenant | Tinggal melonggarkan constraint unik admin aktif |
 | Dispute dan refund | Alur sengketa, refund, status refund |
 | Custom domain penuh | Verifikasi DNS, SSL, self-service domain tenant |
@@ -478,14 +498,19 @@ Detail route, elemen, aksi, dan state ada di `docs/PAGES.md`. Ringkasan:
 - Fokus mobile: kartu menu, sticky cart, tombol besar minimal 48px, status order
   jelas, QRIS mudah diunduh/dipindai, unggah bukti bayar dari kamera/galeri.
 - Tanpa daftar jastiper, tanpa pemilihan jastiper, tanpa tautan lintas tenant.
+- Navigasi storefront mengikuti D-02: header ringkas berisi tautan Lacak dan Akun,
+  plus bar keranjang sticky saat ada item. Tidak ada bottom tab bar di storefront.
+- Tema terang dan gelap berlaku di semua halaman storefront (§8.5).
 
 ### 8.2 Dashboard Admin Jastiper
 
 - Host backoffice: `admin.<PLATFORM_BASE_DOMAIN>` (path `/admin/*`).
 - Halaman: `/admin/dashboard`, `/admin/orders`, `/admin/orders/[id]`,
-  `/admin/menus`, `/admin/rejastipers`, `/admin/qris`, `/admin/settings`.
+  `/admin/menus`, `/admin/rejastipers`, `/admin/qris`, `/admin/reports`,
+  `/admin/settings`.
 - Aksi utama: verifikasi/tolak pembayaran, tandai siap, assign/self assign, tandai
-  selesai, tandai gagal, kelola etalase dan fee, kelola QRIS.
+  selesai, tandai gagal, kelola etalase dan fee, kelola QRIS, lihat laporan order
+  per status dan performa Re-Jastiper.
 - Nomor resi dan receipt tampil di detail order setelah verifikasi.
 
 ### 8.3 Dashboard Re-Jastiper
@@ -493,8 +518,9 @@ Detail route, elemen, aksi, dan state ada di `docs/PAGES.md`. Ringkasan:
 - Path `/rejastiper/*` di backoffice yang sama.
 - Halaman: `/rejastiper/dashboard`, `/rejastiper/pool`, `/rejastiper/orders`,
   `/rejastiper/orders/[id]`, dan `/select-tenant` untuk pilih/pindah tenant.
-- Pool menyembunyikan data pribadi customer sebelum klaim. Setelah klaim, data
-  customer tampil.
+- Pool hanya menampilkan ringkasan item, jumlah, catatan order, dan waktu masuk
+  pool. Nama, nomor HP, dan alamat customer disembunyikan sebelum klaim (D-08).
+  Setelah klaim, data customer tampil.
 
 ### 8.4 Dashboard Super Admin
 
@@ -503,6 +529,69 @@ Detail route, elemen, aksi, dan state ada di `docs/PAGES.md`. Ringkasan:
   `/super-admin/tenants/[id]`, `/super-admin/domains`, `/super-admin/stores`,
   `/super-admin/catalog`, `/super-admin/users`, `/super-admin/monitoring`.
 - Monitoring bersifat read-only. Tidak ada aksi verifikasi bayar atau status order.
+
+### 8.5 Sistem Desain NOTA, Tema, dan Keputusan Desain
+
+Sistem desain yang disetujui Bos adalah **NOTA** (motif struk belanja: garis
+putus-putus, kode monospaced, pemisahan tegas harga menu dan fee jastip). Mockup
+dan token dikelola designer; PRD ini menetapkan requirement produknya.
+
+Permukaan:
+
+- Storefront customer: `data-surface="storefront"`, latar hangat, aksen warna
+  brand tenant.
+- Backoffice Admin Jastiper, Re-Jastiper, dan Super Admin:
+  `data-surface="backoffice"`, latar sejuk, aksen utama hijau Daun. Warna brand
+  tenant tidak dipakai untuk permukaan operasional.
+- Storefront tidak pernah menampilkan tautan lintas tenant atau daftar jastiper.
+- Label status order selalu teks + ikon; warna hanya penegas.
+
+Keputusan desain yang disetujui:
+
+- **D-02**: storefront memakai header ringkas + sticky cart bar tanpa bottom tab
+  bar. Backoffice memakai sidebar desktop, bottom nav 4 destinasi + sheet
+  "Lainnya" di mobile.
+- **D-04**: `primary_color` tenant tetap disimpan mentah; tampilan memakai hasil
+  `resolveTenantBrand()` yang menggelapkan warna sampai teks putih mencapai
+  kontras minimal 4.5:1. Token brand yang diturunkan: `--tenant-brand-solid`,
+  `--tenant-brand-hover`, `--tenant-brand-soft`, `--tenant-brand-ink`.
+- **D-05**: font Plus Jakarta Sans (sans) dan JetBrains Mono (kode/nomor) dimuat
+  lewat `next/font/google`; fallback system-ui dan monospace.
+- **D-06**: receipt PNG memakai kanvas acuan 720px, tata letak struk, harga menu
+  dan fee jastip terpisah. Template receipt tetap terang di kedua tema.
+- **D-07**: custom domain di halaman Super Admin bersifat read-only dan diberi
+  label "Belum tersedia di MVP".
+- **D-08**: pool Re-Jastiper hanya menampilkan ringkasan item, jumlah, catatan,
+  dan waktu masuk pool; tanpa nama, nomor HP, atau alamat customer sebelum klaim.
+- **D-09**: laporan performa Admin Jastiper di MVP hanya ringkasan order per
+  status dan per Re-Jastiper. Breakdown per menu/Toko, tren, dan ekspor masuk
+  lanjutan.
+
+Tema terang dan gelap (D-03 wajib MVP):
+
+1. Semua halaman storefront dan backoffice wajib mendukung tema terang dan
+   gelap. Receipt PNG dan preview receipt tetap satu template terang.
+2. Tema awal mengikuti `prefers-color-scheme` bila pengguna belum memilih. Toggle
+   tema tersedia di header/akun storefront dan topbar backoffice. Pilihan manual
+   disimpan di browser (`localStorage`) dan diterapkan sebelum paint agar tidak
+   ada flash tema.
+3. Atribut `<html data-theme="light|dark">` dan `color-scheme` wajib disetel.
+   Token dark adalah lapisan terpisah; jangan membalik warna light atau
+   mengandalkan `filter: invert`.
+4. Nama token semantik wajib sama di light dan dark: `--surface-bg`,
+   `--surface-card`, `--surface-subtle`, `--surface-border`,
+   `--surface-border-control`, `--text-primary`, `--text-secondary`,
+   `--text-muted`, `--text-placeholder`, `--accent`, `--accent-hover`,
+   `--accent-contrast`, `--accent-soft`, `--accent-ink`, `--focus-ring`,
+   `--nav-bg`, `--nav-border`, status order `--status-*`, dan token sidebar bila
+   ada. Nilai dark ditetapkan designer di `tokens.css`/`tokens.ts`.
+5. Kontras wajib: teks minimal 4.5:1 (teks besar minimal 3:1), border kontrol
+   minimal 3:1, focus ring terlihat minimal 3:1 terhadap latar di kedua tema.
+   Warna status tidak boleh menjadi satu-satunya penanda.
+6. Warna brand tenant di tema gelap wajib punya turunan brand yang lolos AA
+   terhadap permukaan gelap; kontras teks brand dihitung, bukan diasumsikan.
+7. Gambar menu, QRIS, dan bukti pembayaran tidak dikenai filter warna tema.
+   Pilihan tema tidak mengubah data order atau receipt.
 
 ---
 
@@ -527,7 +616,7 @@ Detail endpoint ada di `docs/API.md`. Prinsip utama:
     tracking verify, tracking detail, receipt.
   - Admin Jastiper: tenant/setting, QRIS, katalog etalase, menu custom, order list,
     detail, verifikasi/tolak bayar, siap, assign, mulai, unggah bukti pembelian,
-    selesai, gagal.
+    selesai, gagal, laporan ringkas order per status dan per Re-Jastiper.
   - Re-Jastiper: ringkasan, pool, klaim, order saya, detail, mulai, unggah bukti.
   - Super Admin: tenant, domain, Toko, menu global, user, membership, monitoring.
 - Error contract: `400` validasi, `401` belum login, `403` tidak punya izin,
@@ -568,6 +657,7 @@ Untuk Re-Jastiper, semua baris hanya berlaku di tenant aktif.
 | Kelola akun staff platform dan membership Admin Jastiper | — | — | — | — | ✓ |
 | Kelola membership Re-Jastiper di tenant | — | — | — | ✓ (tenant sendiri) | ✓ |
 | Lihat daftar Re-Jastiper tenant | — | — | — | ✓ | ✓ |
+| Lihat laporan order per status dan performa Re-Jastiper | — | — | — | ✓ (tenant sendiri) | — |
 | Monitoring lintas tenant | — | — | — | — | ✓ (read-only) |
 | Ubah status order tenant lain | — | — | — | — | — |
 
@@ -593,7 +683,7 @@ perlu mitigasi teknis atau operasional.
 | A-01 | DIPUTUSKAN BOS | Fee jastip flat Rupiah per unit quantity, satu nilai per tenant (`tenants.jastip_fee_per_item`). Tidak ada override per menu di MVP. | Tampilan wajib memisahkan harga asli menu dan fee jastip. Fee dihitung server-side dan di-snapshot ke `order_items`. Contoh: menu 20.000 x2, fee 5.000 per unit menghasilkan subtotal menu 40.000, fee jastip 10.000, total 50.000. Angka harga dan fee ditampilkan sebagai dua baris terpisah. |
 | A-02 | DIPUTUSKAN BOS | Verifikasi nomor HP/WhatsApp untuk tracking. | Customer membuka link unik atau memasukkan nomor resi, lalu memasukkan nomor HP/WA. Sistem mencocokkan nomor yang dinormalisasi ke format `+62` dengan `orders.customer_phone` tanpa OTP. Wajib rate limit percobaan. OTP WhatsApp masuk fitur lanjutan. |
 | A-03 | ASUMSI | Bukti bayar customer sebelum verifikasi manual. | Rekomendasi MVP: customer wajib mengunggah bukti bayar (gambar) dan nama pengirim. Admin hanya bisa verifikasi payment berstatus `SUBMITTED`. Admin tetap mencocokkan dengan mutasi QRIS. |
-| A-04 | DIPUTUSKAN BOS | Output receipt berupa gambar (PNG), bukan PDF. Render server-side HTML ke PNG dari komponen/template receipt yang sudah ada di repo. | Komponen yang ada: `packages/ui/src/components/PrintReceipt.tsx` dan `apps/pos/src/components/ReceiptPreview.tsx`. Util/server-side render HTML ke PNG ditambahkan saat implementasi; detail package render dipilih saat implementasi. Verifikasi pembayaran harus atomik dengan pembuatan receipt gambar dan resi. Sediakan regenerasi idempoten bila file gagal dibuat. |
+| A-04 | DIPUTUSKAN BOS | Output receipt berupa gambar (PNG), bukan PDF. Render server-side HTML ke PNG dari komponen/template receipt yang sudah ada di repo. | Komponen yang ada: `packages/ui/src/components/PrintReceipt.tsx` dan `apps/pos/src/components/ReceiptPreview.tsx`. Kanvas acuan 720px (D-06), tata letak struk, template terang; util/server-side render HTML ke PNG ditambahkan saat implementasi; detail package render dipilih saat implementasi. Verifikasi pembayaran harus atomik dengan pembuatan receipt gambar dan resi. Sediakan regenerasi idempoten bila file gagal dibuat. |
 | A-05 | ASUMSI | Akun customer per tenant, bukan global. | Rekomendasi: akun customer disimpan per tenant agar selaras dengan white-label dan isolasi data. Customer tenant lain harus mendaftar ulang di storefront tenant baru. |
 | A-06 | DIPUTUSKAN BOS | Siapa yang mengelola akun dan membership Re-Jastiper. | Admin Jastiper boleh mengundang/mendaftarkan Re-Jastiper ke tenantnya. Admin dapat membuat akun Re-Jastiper baru (nama, email, nomor HP, password awal) atau menambahkan akun Re-Jastiper yang sudah ada lewat email ke tenant sendiri. Super Admin tetap bisa mengelola seluruh akun dan membership. Admin Jastiper tidak boleh menambah/mengubah membership Admin Jastiper atau tenant lain. Penghapusan/suspend membership ditolak bila Re-Jastiper masih punya assignment aktif. Tidak ada notifikasi email/WA di MVP; kredensial awal diserahkan Admin secara langsung. |
 | A-07 | DIPUTUSKAN BOS | Apakah customer melihat gambar bukti pembelian di tracking. | Tampilkan gambar bukti pembelian di tracking customer setelah verifikasi nomor HP, dengan peringatan privasi. Pelaksana wajib mengunggah bukti per order dan tidak boleh menampilkan data customer lain. Customer hanya melihat bukti milik ordernya. |
@@ -616,6 +706,7 @@ perlu mitigasi teknis atau operasional.
 | R-08 | RISIKO | Re-Jastiper menyalahgunakan akses ke data customer. | Pool menyembunyikan kontak sebelum klaim. Re-Jastiper hanya melihat order yang di-assign/diklaim di tenant aktif. Lanjutan: rating, audit, dan pembatasan. |
 | R-09 | RISIKO | White-label bocor ke marketplace. | Tidak ada endpoint daftar tenant publik, tidak ada link lintas tenant, dan tidak ada fitur pilih jastiper. Test route dan UI wajib menjaga aturan ini. |
 | R-10 | RISIKO | File upload berbahaya atau terlalu besar. | Validasi tipe MIME dan ekstensi, batas ukuran, nama file acak, simpan di luar web root atau object storage privat. |
+| R-11 | RISIKO | Dark mode melanggar kontras atau menyebabkan flash tema saat load. | Token dark terpisah untuk setiap surface; cek kontras AA semua pasangan di `design/check.mjs`; terapkan tema sebelum paint; uji 390px dan 1280px di kedua tema. |
 
 ### 11.1 Pertanyaan Terbuka untuk Bos
 
@@ -633,8 +724,23 @@ Semua pertanyaan PRD sudah dijawab Bos (2026-12-30):
 - **A-07 Bukti pembelian**: tampilkan gambar bukti pembelian di tracking customer
   dengan peringatan privasi.
 
-Tidak ada pertanyaan terbuka. Asumsi bertanda [ASUMSI] berlaku sebagai default MVP.
-PRD siap untuk review final dan langkah desain.
+Tidak ada pertanyaan terbuka produk. Keputusan desain i13-i15 (D-01 masuk MVP,
+D-03 dark mode wajib, D-02 dan D-04 sampai D-09 disetujui) dicatat di §11.2.
+Asumsi bertanda [ASUMSI] berlaku sebagai default MVP. PRD siap untuk implementasi.
+
+### 11.2 Keputusan Desain dan Asumsi yang Disetujui (i13-i15)
+
+| ID | Keputusan | Dampak MVP |
+|---|---|---|
+| D-01 | `/admin/reports` masuk MVP; AJ-17 pindah dari Lanjutan ke Wajib MVP. | Route `/admin/reports`, endpoint laporan Admin, permission `report:read`, navigasi sidebar dan mobile sheet, plus test case laporan. |
+| D-02 | Storefront memakai header ringkas + sticky cart bar tanpa bottom tab bar. | Tidak ada bottom tab bar di storefront; backoffice tetap bottom nav + sheet di mobile. |
+| D-03 | Dark mode wajib di MVP, menggantikan usulan awal terang saja. | Token gelap terpisah untuk storefront dan backoffice, toggle tema, persistensi, tanpa flash, kontras AA di kedua tema; receipt PNG tetap template terang. |
+| D-04 | `resolveTenantBrand()` menjaga kontras AA. | Warna mentah tenant disimpan; token brand turunan dipakai di UI, termasuk varian tema gelap. |
+| D-05 | Font Plus Jakarta Sans dan JetBrains Mono via `next/font/google`. | Dimuat di aplikasi; fallback system-ui/monospace. |
+| D-06 | Receipt PNG kanvas acuan 720px, tata letak struk. | Selaraskan dengan komponen receipt saat implementasi render PNG. |
+| D-07 | Custom domain di Super Admin read-only, label "Belum tersedia di MVP". | Tidak ada form/aksi tambah custom domain di MVP; route domain tetap ada. |
+| D-08 | Pool Re-Jastiper hanya ringkasan item, catatan, waktu; tanpa nama/HP/alamat customer. | API pool dan UI pool tidak mengirim data pribadi customer sebelum klaim. |
+| D-09 | Laporan performa MVP hanya ringkasan order per status dan per Re-Jastiper. | Tidak ada laporan per menu/Toko, tren, atau ekspor di MVP. |
 
 ---
 
@@ -649,14 +755,16 @@ Validasi terhadap stack repo saat ini.
 | Autentikasi | `packages/auth` dengan jose + bcryptjs, access 15 menit, refresh 7 hari | **Tetap**, reset role dan klaim `activeTenantId`; pisahkan token customer; `JWT_SECRET` wajib di produksi tanpa fallback |
 | Satu Prisma client | Export dari modul bersama, bukan `new PrismaClient()` per route | **Tetap**, perbaiki saat reset |
 | API client | `packages/api-client` dengan React Query | **Tetap**, hook baru untuk admin, re-jastiper, storefront |
-| UI | `packages/ui` komponen dan Storybook | **Tetap**, token/desain dan mockup perlu reset oleh designer |
+| UI | `packages/ui` komponen dan Storybook | **Tetap**, reset ke sistem desain NOTA dan token light + dark. Wajib AA di kedua tema |
 | Backoffice | `apps/dashboard` Next.js 14 App Router | **Tetap**, diubah menjadi dashboard multi-role: Super Admin, Admin Jastiper, Re-Jastiper |
 | Storefront customer | `apps/pos` diganti menjadi `apps/storefront` (Next.js 14 App Router) | **Ganti**. Halaman POS resto dihapus. Storefront mobile-first, resolusi host/domain, publik |
 | Katalog & model lama | `Restaurant`, `JastipRuleGlobal`, `JastipRuleTenant`, `JastipRuleTier`, `Settings`, pos order fields | **Hapus/diganti** oleh model baru |
 | Role lama | `SUPER_ADMIN`, `ADMIN_TENANT`, `STAFF` | **Diganti** menjadi platform `SUPER_ADMIN`, membership `ADMIN_JASTIPER` dan `RE_JASTIPER`, serta customer per tenant |
 | Fee engine lama | Aturan `PER_UNIT`, `PER_MULTIPLE`, `PER_ORDER`, `TIERED` | **Diganti** fee jastip flat Rupiah per unit di level tenant |
 | File storage | Object storage S3-compatible untuk produksi, disk lokal untuk dev | **Baru**, perlu keputusan dependency/penyedia |
-| Receipt generator | Output gambar (PNG), render server-side HTML ke PNG dari komponen/template receipt repo; detail package saat implementasi | **Tetap/reuse + util render baru**, lihat A-04. Bukan PDF |
+| Receipt generator | Output gambar (PNG), render server-side HTML ke PNG dari komponen/template receipt repo; kanvas 720px; detail package saat implementasi | **Tetap/reuse + util render baru**, lihat A-04. Bukan PDF |
+| Tema dan aksesibilitas | Token NOTA light + dark (`--surface-*`, `--text-*`, `--status-*`, brand turunan), `data-theme` + `prefers-color-scheme`, toggle tersimpan, WCAG AA | **Baru/wajib**, lihat D-03 dan §8.5 |
+| Laporan Admin | Query agregat dari `orders` dan `assignments`; tanpa tabel baru | **Baru** untuk `/admin/reports`, scope D-09 |
 | Hosting | Backend Render, database Neon, frontend Vercel dengan wildcard subdomain `*.<PLATFORM_BASE_DOMAIN>` | **Tetap**, sesuaikan domain |
 | Harness | `scripts/harness/**` | **Perlu ditulis ulang** untuk kontrak konsep baru; jangan andalkan harness lama |
 | Antrian/worker | Tidak diperlukan di MVP | Hindari dulu; receipt dibuat sinkron dalam request verifikasi |
@@ -694,3 +802,12 @@ setelah PRD disetujui.
 - Tidak ada halaman atau endpoint marketplace daftar jastiper.
 - Tidak ada perubahan status Gagal/Kadaluarsa otomatis.
 - Semua halaman utama berfungsi di mobile dan tidak ada tautan mati.
+- Admin Jastiper membuka `/admin/reports` dan melihat ringkasan order per status
+  serta performa Re-Jastiper untuk rentang tanggal tenantnya. Re-Jastiper dan
+  Super Admin tidak bisa mengakses laporan Admin tenant.
+- Storefront dan backoffice mendukung tema terang dan gelap: mengikuti preferensi
+  sistem, bisa diubah manual, pilihan bertahan setelah reload, tidak ada flash
+  tema, dan semua teks/kontrol memenuhi kontras AA di kedua tema.
+- Sistem desain NOTA dipakai: harga menu dan fee jastip terpisah, receipt PNG
+  kanvas 720px template terang, dan warna brand tenant lolos
+  `resolveTenantBrand()`.

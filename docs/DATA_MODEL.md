@@ -1,6 +1,6 @@
 # Rancangan Struktur Data — Platform Jastip Multi-Tenant White-Label
 
-**Status**: Final v2.0 — semua pertanyaan PRD terjawab  
+**Status**: Final v2.1 — disetujui Bos; laporan MVP dan dark mode  
 **Tanggal**: 2026-12-30  
 **Pemilik**: pm / QA  
 **Induk**: `PRD.md`
@@ -629,6 +629,41 @@ Constraint:
 - `INDEX (tenant_id)`.
 - Tidak ada endpoint atau UI MVP yang mengaktifkan generate QRIS. Tabel hanya
   disiapkan agar skema tidak berubah saat integrasi PJSP dimulai.
+
+### 3.19 Query Agregat Laporan Admin (Tanpa Tabel Baru)
+
+Laporan `/admin/reports` (D-01, D-09) dihitung dari tabel yang sudah ada. Tidak
+ada tabel laporan baru di MVP.
+
+Sumber data:
+
+- `orders`: filter `tenant_id`, rentang `created_at` (WIB), grouping `status`,
+  dan jumlah `subtotal`, `jastip_total`, `grand_total` untuk status `COMPLETED`.
+- `assignments`: join ke `orders.tenant_id` dan `orders.id`, grouping
+  `assignee_user_id` dan `source = SELF` untuk ringkasan Admin sendiri.
+- `tenant_memberships`: daftar membership `RE_JASTIPER` aktif tenant untuk baris
+  laporan dan nama user.
+- `users`: nama Re-Jastiper; jangan pernah ambil `password_hash` di query laporan.
+
+Definisi hitungan (sama dengan `docs/API.md` §5.5):
+
+- Hanya order dengan `orders.tenant_id = tenant aktif` dan `orders.created_at`
+  dalam rentang `from` sampai `to` (inklusif, batas hari WIB).
+- `completedOrders` per Re-Jastiper = jumlah `orders.id` unik di rentang yang
+  berstatus `COMPLETED` dan punya assignment ke user tersebut.
+- `activeOrders` per Re-Jastiper = jumlah `orders.id` unik di rentang yang
+  berstatus non-terminal dan punya assignment `ACTIVE` ke user tersebut.
+- `lastActiveAt` = nilai maksimum waktu aktivitas assignment user tersebut pada
+  order di rentang, atau `null`.
+- `self` memakai definisi yang sama untuk assignment `source = SELF` milik Admin
+  Jastiper yang login.
+- Laporan tidak memuat `customer_name`, `customer_phone`, `customer_id`, item
+  menu, atau detail Toko.
+
+Index pendukung yang sudah ada: `orders (tenant_id, status)`,
+`orders (tenant_id, created_at)`, dan `assignments (tenant_id, assignee_user_id)`.
+Query laporan wajib memakai `tenant_id` dan hindari N+1 per Re-Jastiper. Tidak
+ada tabel, kolom, atau migrasi baru yang diperlukan.
 
 ---
 

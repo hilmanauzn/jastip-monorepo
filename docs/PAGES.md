@@ -1,17 +1,22 @@
 # Rancangan Halaman dan Dashboard — Platform Jastip Multi-Tenant White-Label
 
-**Status**: Final v2.0 — semua pertanyaan PRD terjawab  
+**Status**: Final v2.1 — disetujui Bos; desain NOTA, laporan MVP, dan dark mode  
 **Tanggal**: 2026-12-30  
 **Pemilik**: pm / QA  
 **Induk**: `PRD.md`
 
-Dokumen ini menjelaskan halaman utama per role. Mockup visual dan design system
-baru belum dibuat. Dokumen dan artefak desain konsep lama POS resto sudah dihapus
-dari branch ini. Designer perlu menyusun desain baru setelah PRD disetujui.
+Dokumen ini menjelaskan halaman utama per role. Sistem desain **NOTA**, token,
+dan mockup disusun designer; dokumen ini menetapkan struktur halaman, route, dan
+requirement tema yang wajib dipenuhi. Konsep lama POS resto sudah dihapus.
+Mockup dan implementasi wajib mengikuti keputusan desain D-01..D-09 di `PRD.md`
+§11.2, termasuk `/admin/reports` di MVP dan dark mode wajib.
 
 Prinsip umum:
 
-- Mobile-first. Target sentuh minimal 48px. Teks dan kontras memenuhi WCAG AA.
+- Mobile-first. Target sentuh minimal 48px. Teks dan kontras memenuhi WCAG AA di
+  tema terang maupun gelap.
+- Sistem desain NOTA: motif struk, pemisahan tegas harga menu dan fee jastip,
+  kode monospaced untuk nomor order/resi/receipt. Lihat §1.1 untuk tema dan token.
 - Tidak ada tautan mati. Tidak ada tombol dekoratif tanpa aksi.
 - Status order memakai warna dan label konsisten di semua role.
 - Tampilkan loading state, empty state, dan error state yang jujur.
@@ -36,12 +41,44 @@ Rencana aplikasi di repo:
 - `apps/pos` diganti menjadi `apps/storefront` untuk customer.
 - Halaman POS resto lama dihapus.
 
+### 1.1 Tema Terang/Gelap dan Token Wajib
+
+D-03: dark mode **wajib di MVP** untuk storefront dan backoffice. Receipt PNG dan
+pratinjau receipt tetap memakai satu template terang.
+
+Aturan tema:
+
+- Setiap halaman storefront (`data-surface="storefront"`) dan backoffice
+  (`data-surface="backoffice"`) wajib punya token terang dan gelap yang terpisah.
+  Dark mode bukan hasil `filter: invert` dan bukan membalik token light.
+- Atribut `<html data-theme="light|dark">` dan `color-scheme` wajib disetel.
+- Tanpa pilihan tersimpan, tema mengikuti `prefers-color-scheme`. Toggle tema ada
+  di header/akun storefront dan topbar backoffice; pilihan manual disimpan di
+  `localStorage` dan diterapkan sebelum paint agar tidak ada flash.
+- Nama token semantik wajib sama di kedua tema: `--surface-bg`, `--surface-card`,
+  `--surface-subtle`, `--surface-border`, `--surface-border-control`,
+  `--text-primary`, `--text-secondary`, `--text-muted`, `--text-placeholder`,
+  `--accent`, `--accent-hover`, `--accent-contrast`, `--accent-soft`,
+  `--accent-ink`, `--focus-ring`, `--nav-bg`, `--nav-border`, token status
+  `--status-*`, dan token sidebar backoffice. Nilai dark ditetapkan designer di
+  `tokens.css`/`tokens.ts`.
+- Kontras wajib AA: teks minimal 4.5:1 (teks besar minimal 3:1), border kontrol
+  minimal 3:1, focus ring terlihat minimal 3:1 pada latar tema aktif. Status order
+  tetap memakai teks + ikon, bukan warna saja.
+- Warna brand tenant mentah disimpan; tampilan memakai turunan
+  `resolveTenantBrand()` (D-04). Di tema gelap, token brand punya varian yang
+  kontrasnya dihitung terhadap permukaan gelap, bukan terhadap putih.
+- Gambar menu, QRIS, bukti bayar, dan bukti pembelian tidak difilter warna tema.
+- Toggle tema tidak mengubah data order, receipt, atau pilihan tenant.
+
 ---
 
 ## 2. Storefront Customer
 
-Mobile-first. Navigasi utama ada di bawah atau header ringkas. Keranjang selalu
-terlihat sebagai bar sticky saat berisi item.
+Mobile-first. Navigasi mengikuti D-02: header ringkas berisi brand, tautan Lacak,
+dan Akun; saat keranjang berisi, bar keranjang sticky muncul di bawah layar.
+Tidak ada bottom tab bar di storefront. Toggle tema terang/gelap tersedia di
+header atau halaman akun.
 
 ### 2.1 `/` — Katalog Tenant
 
@@ -202,8 +239,11 @@ Host backoffice: `admin.<PLATFORM_BASE_DOMAIN>`.
 
 ## 4. Dashboard Admin Jastiper (`/admin/*`)
 
-Mobile-first: navigasi bawah atau drawer untuk layar kecil. Tabel berubah menjadi
-kartu bertumpuk.
+Desktop memakai sidebar dengan grup Operasional (Dasbor, Order), Katalog & Tim
+(Menu, Re-Jastiper), Pembayaran (QRIS), dan Sistem (Laporan, Pengaturan). Mobile
+memakai bottom nav 4 destinasi utama (Dasbor, Order, Menu, Lainnya) dengan sheet
+"Lainnya" berisi Re-Jastiper, QRIS, Laporan, dan Pengaturan. Toggle tema
+terang/gelap ada di topbar. Tabel berubah menjadi kartu bertumpuk di bawah 768px.
 
 ### 4.1 `/admin/dashboard`
 
@@ -336,6 +376,40 @@ Tiga bagian atau tab:
 - Simpan per bagian dengan validasi.
 - Peringatan perubahan belum tersimpan.
 
+### 4.8 `/admin/reports`
+
+Laporan performa Admin Jastiper sesuai D-01 dan D-09. Route ini MVP.
+
+Filter:
+
+- Rentang tanggal `Dari` dan `Sampai` (default 30 hari terakhir), tombol
+  **Terapkan**. Tanggal mengikuti zona `Asia/Jakarta`.
+
+Isi:
+
+- Ringkasan order per status untuk rentang terpilih: jumlah order untuk 7 status
+  (`WAITING_PAYMENT` sampai `FAILED_EXPIRED`). Total order, nilai order selesai
+  (`grand_total`), dan total fee jastip order selesai ditampilkan jelas.
+- Tabel **Performa Re-Jastiper**: nama Re-Jastiper, jumlah order selesai, jumlah
+  order aktif, dan waktu terakhir aktif. Baris untuk Admin Jastiper sendiri
+  (`SELF`) boleh ditampilkan sebagai informasi, bukan Re-Jastiper.
+- Tautan **Daftar order** ke `/admin/orders`.
+
+Batasan MVP (D-09):
+
+- Tidak ada breakdown per menu atau Toko, tren, atau ekspor CSV/Excel.
+- Tidak ada data pribadi customer di laporan.
+- Filter Toko/menu terlaris di mockup bukan scope MVP; jangan menambah endpoint
+  atau data baru untuk itu tanpa keputusan produk.
+- Re-Jastiper dan Super Admin tidak dapat membuka laporan Admin;
+  `/admin/*` tetap khusus Admin Jastiper.
+
+State:
+
+- Rentang kosong: pesan jelas dan angka nol, bukan data palsu.
+- Rentang tidak valid (`from > to`): pesan validasi.
+- Gagal memuat: pesan error dengan tombol coba lagi.
+
 ---
 
 ## 5. Dashboard Re-Jastiper (`/rejastiper/*`)
@@ -353,7 +427,8 @@ Mobile-first. Fokus pada order yang bisa diklaim dan order yang sedang dikerjaka
 
 - Daftar order `READY_TO_PROCESS` tanpa assignment di tenant aktif.
 - Kartu pool: nomor order, ringkasan item dan jumlah, catatan order, waktu masuk
-  pool. Nama dan nomor HP customer tidak ditampilkan sebelum klaim.
+  pool. Nama, nomor HP, dan alamat customer tidak ditampilkan atau dikirim API
+  sebelum klaim (D-08).
 - Tombol **Klaim Order**.
 - Bila klaim berhasil, arahkan ke detail order.
 - Bila `409` karena sudah diklaim, tampil pesan dan muat ulang daftar.
@@ -405,8 +480,9 @@ Mobile-first. Fokus pada order yang bisa diklaim dan order yang sedang dikerjaka
 Tab atau bagian:
 
 - Profil tenant: nama, slug, status, deskripsi, branding yang dipakai.
-- Domain: daftar domain, domain utama, status. Custom domain ditandai belum aktif
-  di MVP.
+- Domain: daftar domain, domain utama, status. Custom domain bersifat read-only
+  dan ditandai "Belum tersedia di MVP" (D-07); tidak ada form tambah custom
+  domain di MVP.
 - Admin Jastiper dan anggota: daftar membership, tambah membership Re-Jastiper atau
   Admin Jastiper.
 - QRIS: status QRIS aktif (metadata saja, bukan pengelolaan).
@@ -423,7 +499,8 @@ Aksi:
 
 - Daftar semua domain platform tenant.
 - Kolom: hostname, tenant, tipe, domain utama, status.
-- Petunjuk bahwa custom domain penuh belum tersedia di MVP.
+- Petunjuk bahwa custom domain penuh belum tersedia di MVP. Halaman ini read-only
+  untuk custom domain (D-07); tidak ada aksi tambah/verifikasi domain custom.
 - Validasi hostname unik saat menambah domain nanti.
 
 ### 6.5 `/super-admin/stores`
@@ -487,6 +564,7 @@ Backoffice:
 - `/admin/menus`
 - `/admin/rejastipers`
 - `/admin/qris`
+- `/admin/reports`
 - `/admin/settings`
 - `/rejastiper/dashboard`
 - `/rejastiper/pool`

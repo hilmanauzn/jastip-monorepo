@@ -1,7 +1,7 @@
 # STATUS — Jastip Monorepo
 
 **Tanggal**: 2026-12-30  
-**Fase**: Finalisasi PRD konsep baru, menunggu review final Bos  
+**Fase**: PRD v2.1 disetujui Bos; desain NOTA, laporan MVP, dan dark mode masuk scope  
 **Branch kerja**: `feature/pm` (commit lokal, belum di-push)
 
 ## Ringkasan Fase
@@ -13,14 +13,18 @@ Pembayaran memakai QRIS statis tenant dengan verifikasi manual. Sistem membuat
 receipt dan nomor resi setelah verifikasi. Pelaksana order adalah Admin Jastiper
 sendiri atau Re-Jastiper.
 
+PRD v2.1 sudah disetujui Bos. Desain NOTA dan asumsi D-02..D-09 disetujui;
+D-01 `/admin/reports` masuk MVP dan D-03 dark mode wajib di MVP. PM sedang
+menyusun `TEST_CASES.md` konsep baru dari PRD v2.1 dan dokumen turunan.
+
 ## Dokumen Baru (Aktif)
 
 | Dokumen | Status |
 |---|---|
-| `PRD.md` | Final v2.0, menunggu review final Bos |
-| `docs/DATA_MODEL.md` | Final v2.0, menunggu review final Bos |
-| `docs/API.md` | Final v2.0, menunggu review final Bos |
-| `docs/PAGES.md` | Final v2.0, menunggu review final Bos |
+| `PRD.md` | Final v2.1, disetujui Bos |
+| `docs/DATA_MODEL.md` | Final v2.1, disetujui Bos |
+| `docs/API.md` | Final v2.1, dimasukkan laporan Admin (`/admin/reports`) |
+| `docs/PAGES.md` | Final v2.1, dimasukkan route `/admin/reports` dan requirement dark mode |
 | `STATUS.md` | Diperbarui untuk konsep baru |
 | `QUICK_REFERENCE.md` | Diperbarui untuk konsep baru |
 | `README.md` | Diperbarui untuk konsep baru |
@@ -45,7 +49,10 @@ pada reset PRD ini.
 - Seed masih data resto lama (`admin@demo.com`, 19 restoran, 279 menu).
 - `scripts/harness/**` masih memeriksa kontrak lama.
 
-Reset kode, schema, seed, dan harness dilakukan setelah PRD disetujui.
+Designer dan fullstack sudah aktif paralel dari baseline `feature/pm` `e3673a5`.
+Branch `feature/pm` tetap hanya dokumen produk dan QA; kode aplikasi belum
+berubah di branch ini. Reset kode, schema, seed, dan harness dilakukan oleh
+fullstack/backend/frontend dan diverifikasi lewat harness baru.
 
 ## Verifikasi
 
@@ -53,7 +60,8 @@ Reset kode, schema, seed, dan harness dilakukan setelah PRD disetujui.
 - Tidak ada build, test aplikasi, atau `pnpm harness` yang dijalankan karena kode
   belum direset dan harness masih memeriksa konsep lama.
 - Pemeriksaan yang dilakukan: tautan dokumen internal, konsistensi istilah,
-  kelengkapan 13 keputusan Bos, dan larangan istilah lama.
+  kelengkapan 13 keputusan Bos, keputusan desain D-01..D-09, rute `/admin/reports`
+  di PAGES/API, requirement dark mode, dan larangan istilah lama.
 
 ## Keputusan yang Sudah Dijawab Bos
 
@@ -69,19 +77,28 @@ Reset kode, schema, seed, dan harness dilakukan setelah PRD disetujui.
   seluruh akun dan membership.
 - **Bukti pembelian (2026-12-30)**: gambar bukti pembelian tampil di tracking
   customer dengan peringatan privasi.
+- **Desain NOTA (2026-12-30, i13)**: desain NOTA, token/mockup, dan asumsi D-02
+  serta D-04 sampai D-09 disetujui sebagai dasar implementasi.
+- **Laporan `/admin/reports` (2026-12-30, i14)**: D-01 masuk MVP; AJ-17 pindah ke
+  Wajib MVP. Scope MVP mengikuti D-09: ringkasan order per status dan per
+  Re-Jastiper, tanpa per menu/Toko/tren/ekspor.
+- **Dark mode (2026-12-30, i15)**: D-03 wajib di MVP untuk storefront dan
+  backoffice dengan token gelap terpisah, toggle, persistensi, tanpa flash, dan
+  kontras AA. Receipt PNG tetap template terang 720px.
 
 ## Keputusan yang Dibutuhkan dari Bos
 
-Tidak ada. Semua pertanyaan PRD sudah dijawab (2026-12-30).
+Tidak ada. Semua pertanyaan produk sudah dijawab (2026-12-30).
 
 ## Langkah Berikutnya
 
-1. Bos review final PRD dan dokumen turunan.
-2. Designer mereset design system dan mockup untuk konsep baru.
-3. Programmer dan fullstack mereset schema Prisma, backend, backoffice, dan
-   storefront sesuai PRD.
+1. Designer memperbarui token/mockup NOTA untuk dark mode dan `/admin/reports`
+   (branch designer).
+2. Fullstack/backend/frontend mereset schema Prisma, backend, backoffice, dan
+   storefront sesuai PRD v2.1.
+3. PM/QA menyusun `TEST_CASES.md` konsep baru dari PRD v2.1 dan dokumen turunan.
 4. Harness-verifier menulis ulang cek untuk kontrak baru.
-5. PM/QA menyusun test case final setelah PRD dan desain disetujui.
+5. Implementasi diverifikasi dengan harness baru setelah slice tersedia.
 
 ## Riwayat
 
