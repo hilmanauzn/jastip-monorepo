@@ -1,7 +1,7 @@
 # STATUS — Jastip Monorepo
 
 **Tanggal**: 2026-12-30  
-**Fase**: Reset konsep produk dan review PRD  
+**Fase**: Finalisasi PRD konsep baru, menunggu review final Bos  
 **Branch kerja**: `feature/pm` (commit lokal, belum di-push)
 
 ## Ringkasan Fase
@@ -17,10 +17,10 @@ sendiri atau Re-Jastiper.
 
 | Dokumen | Status |
 |---|---|
-| `PRD.md` | Draft v2.0, menunggu review Bos |
-| `docs/DATA_MODEL.md` | Draft v2.0, menunggu review Bos |
-| `docs/API.md` | Draft v2.0, menunggu review Bos |
-| `docs/PAGES.md` | Draft v2.0, menunggu review Bos |
+| `PRD.md` | Final v2.0, menunggu review final Bos |
+| `docs/DATA_MODEL.md` | Final v2.0, menunggu review final Bos |
+| `docs/API.md` | Final v2.0, menunggu review final Bos |
+| `docs/PAGES.md` | Final v2.0, menunggu review final Bos |
 | `STATUS.md` | Diperbarui untuk konsep baru |
 | `QUICK_REFERENCE.md` | Diperbarui untuk konsep baru |
 | `README.md` | Diperbarui untuk konsep baru |
@@ -74,19 +74,19 @@ Reset kode, schema, seed, dan harness dilakukan setelah PRD disetujui.
 - **Receipt (2026-12-30)**: output gambar (PNG), bukan PDF. Render server-side
   HTML ke PNG dari komponen/template receipt repo; detail package render dipilih
   saat implementasi.
+- **Membership Re-Jastiper (2026-12-30)**: Admin Jastiper boleh
+  mengundang/mendaftarkan Re-Jastiper ke tenantnya. Super Admin tetap mengelola
+  seluruh akun dan membership.
+- **Bukti pembelian (2026-12-30)**: gambar bukti pembelian tampil di tracking
+  customer dengan peringatan privasi.
 
 ## Keputusan yang Dibutuhkan dari Bos
 
-Rincian ada di `PRD.md` §11.1:
-
-1. Pengelolaan membership Re-Jastiper: Super Admin saja (rekomendasi), atau Admin
-   Jastiper boleh mengundang.
-2. Tampilan bukti pembelian ke customer: gambar di tracking (rekomendasi dengan
-   peringatan privasi), atau status saja.
+Tidak ada. Semua pertanyaan PRD sudah dijawab (2026-12-30).
 
 ## Langkah Berikutnya
 
-1. Bos review dan menjawab keputusan di `PRD.md` §11.1.
+1. Bos review final PRD dan dokumen turunan.
 2. Designer mereset design system dan mockup untuk konsep baru.
 3. Programmer dan fullstack mereset schema Prisma, backend, backoffice, dan
    storefront sesuai PRD.

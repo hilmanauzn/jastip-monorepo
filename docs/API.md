@@ -1,6 +1,6 @@
 # Rancangan API — Platform Jastip Multi-Tenant White-Label
 
-**Status**: Draft v2.0 untuk review Bos  
+**Status**: Final v2.0 — semua pertanyaan PRD terjawab  
 **Tanggal**: 2026-12-30  
 **Pemilik**: pm / QA  
 **Induk**: `PRD.md`
@@ -161,8 +161,9 @@ Aturan login:
 - Akun `SUSPENDED` ditolak `403`.
 - Re-Jastiper bisa memanggil `/api/auth/select-tenant` lagi untuk berpindah tenant
   aktif. Token lama kedaluwarsa dalam maksimal 15 menit.
-- Tidak ada registrasi publik untuk Admin Jastiper atau Re-Jastiper. Super Admin
-  membuat akun.
+- Tidak ada registrasi publik. Super Admin membuat akun staff. Admin Jastiper
+  dapat mendaftarkan akun Re-Jastiper baru atau menambahkan akun Re-Jastiper yang
+  sudah ada ke tenantnya lewat `/api/admin/rejastipers`.
 
 ---
 
@@ -245,6 +246,8 @@ Aturan:
   lanjutan. Rate limit wajib.
 - Respons sukses berisi `trackingAccessToken` berlaku 30 menit, terikat order dan
   tenant. Token ini tidak memberi akses ke order lain.
+- Data tracking menyertakan gambar bukti pembelian order tersebut dengan
+  peringatan privasi (keputusan A-07). Hanya bukti milik order itu yang tampil.
 - Rate limit percobaan verify untuk mencegah tebak nomor HP.
 - Link unik customer berbentuk
   `https://<slug>.<PLATFORM_BASE_DOMAIN>/track/<rawTrackingToken>`. Halaman tetap
@@ -284,6 +287,8 @@ dari token. Tenant lain di body atau query diabaikan.
 | `GET` | `/api/admin/tenant` | Profil tenant, branding, fee jastip flat per unit, flag assign/pool |
 | `PATCH` | `/api/admin/tenant` | Ubah nama, deskripsi, logo, warna, kontak, `jastipFeePerItem`, `allow_manual_assign`, `allow_pool_claim` |
 | `GET` | `/api/admin/members?role=RE_JASTIPER` | Daftar Re-Jastiper aktif di tenant |
+| `POST` | `/api/admin/rejastipers` | Body `{ email, name?, phone?, password? }`. Daftarkan akun Re-Jastiper baru atau tambahkan akun Re-Jastiper yang sudah ada ke tenant aktif |
+| `PATCH` | `/api/admin/members/:membershipId` | Body `{ status }` untuk membership `RE_JASTIPER` di tenant aktif (`ACTIVE`, `SUSPENDED`, `REMOVED`) |
 | `GET` | `/api/admin/dashboard/summary` | Jumlah order per status dan ringkasan hari ini |
 
 Aturan:
@@ -292,6 +297,21 @@ Aturan:
   Super Admin.
 - `jastipFeePerItem` minimal 0 dan berlaku untuk semua menu tenant di MVP.
   Perubahan fee tidak mengubah order lama.
+- `POST /api/admin/rejastipers`:
+  - Jika email belum terdaftar, `name` dan `password` awal wajib. Sistem membuat
+    akun `users` (`platform_role = MEMBER`) dan membership `RE_JASTIPER` aktif di
+    tenant aktif dalam satu transaksi.
+  - Jika email sudah terdaftar, sistem hanya menambahkan membership
+    `RE_JASTIPER` aktif di tenant aktif. Email milik `SUPER_ADMIN` ditolak `409`.
+  - Bila user sudah menjadi member tenant yang sama, balas `409`.
+  - Admin Jastiper tidak bisa membuat atau mengubah membership `ADMIN_JASTIPER`
+    dan tidak bisa menyentuh tenant lain.
+- `PATCH /api/admin/members/:membershipId`:
+  - Hanya untuk membership `RE_JASTIPER` di tenant aktif.
+  - Suspend/remove ditolak `409` bila user masih punya assignment `ACTIVE`.
+  - Response tidak pernah memuat `password_hash`.
+- `GET /api/admin/members?role=RE_JASTIPER` mengembalikan nama, email, nomor HP,
+  status membership, dan jumlah assignment aktif.
 
 ### 5.2 QRIS Tenant
 
@@ -483,6 +503,9 @@ Aturan:
 - Mencabut membership yang masih punya assignment aktif ditolak `409` atau
   memerlukan pelepasan assignment dulu.
 - Super Admin tidak bisa melihat password hash.
+- Admin Jastiper juga bisa menambah/menghapus membership `RE_JASTIPER` di
+  tenantnya sendiri lewat endpoint di §5.1. Batasnya tetap membership
+  `RE_JASTIPER` di tenant aktif.
 
 ### 7.4 Monitoring Read-Only
 

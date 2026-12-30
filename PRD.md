@@ -1,6 +1,6 @@
 # PRD — Platform Jastip Multi-Tenant White-Label
 
-**Status**: Draft v2.0 untuk review Bos (reset konsep produk)  
+**Status**: Final v2.0 — semua pertanyaan PRD terjawab, menunggu review final Bos  
 **Tanggal**: 2026-12-30  
 **Pemilik**: pm / QA  
 **Menggantikan**: PRD-01..08 (USANG, konsep POS resto multi-tenant)  
@@ -105,6 +105,10 @@ Aturan model akun:
 - Akun customer bersifat per tenant. Customer tenant A tidak bisa login ke storefront tenant B. Guest checkout tidak membuat akun customer.
 - Super Admin tidak punya membership tenant dan tidak bisa menjalankan aksi operasional
   tenant (verifikasi pembayaran, ubah status order, kelola QRIS).
+- Super Admin mengelola seluruh akun staff dan membership. Admin Jastiper boleh
+  mengundang/mendaftarkan Re-Jastiper ke tenantnya sendiri (membuat akun Re-Jastiper
+  baru atau menambahkan akun yang sudah ada), tetapi tidak boleh mengelola membership
+  Admin Jastiper atau tenant lain.
 
 ---
 
@@ -150,10 +154,10 @@ yang bisa diamati.
 | AJ-12 | Sebagai Admin Jastiper yang memproses sendiri, saya menandai order Diproses dan mengunggah bukti pembelian. | Wajib MVP |
 | AJ-13 | Sebagai Admin Jastiper, saya menandai order Selesai setelah bukti pembelian diunggah. | Wajib MVP |
 | AJ-14 | Sebagai Admin Jastiper, saya menandai order Gagal/Kadaluarsa secara manual dengan alasan. | Wajib MVP |
-| AJ-15 | Sebagai Admin Jastiper, saya melihat daftar Re-Jastiper aktif di tenant saya. | Wajib MVP |
+| AJ-15 | Sebagai Admin Jastiper, saya melihat, menambah/mengundang, dan menonaktifkan Re-Jastiper di tenant saya. | Wajib MVP |
 | AJ-16 | Sebagai Admin Jastiper, saya mengatur apakah tenant mengizinkan assign manual dan pool klaim. | Wajib MVP |
 | AJ-17 | Sebagai Admin Jastiper, saya mengatur pembatasan akses per Re-Jastiper atau melihat laporan performa Re-Jastiper. | Lanjutan |
-| AJ-18 | Sebagai Admin Jastiper, saya menambah atau mengundang Re-Jastiper baru langsung dari dashboard tenant. | Lanjutan (lihat A-06) |
+| AJ-18 | Sebagai Admin Jastiper, saya mendaftarkan akun Re-Jastiper baru atau menambahkan akun Re-Jastiper yang sudah ada ke tenant saya. | Wajib MVP |
 | AJ-19 | Sebagai Admin Jastiper, saya memiliki lebih dari satu admin di tenant yang sama. | Lanjutan |
 
 ### 3.3 Re-Jastiper
@@ -257,8 +261,8 @@ yang bisa diamati.
 
 ### 4.4 Flow Re-Jastiper dengan Assign Manual
 
-1. Super Admin membuat akun Re-Jastiper dan menambahkan membership `RE_JASTIPER`
-   ke tenant. `allow_manual_assign` tenant harus aktif.
+1. Super Admin atau Admin Jastiper membuat/menambahkan akun Re-Jastiper dan
+   membership `RE_JASTIPER` ke tenant. `allow_manual_assign` tenant harus aktif.
 2. Admin Jastiper membuka order berstatus **Siap Diproses** dan memilih
    **Assign ke Re-Jastiper**.
 3. Sistem memvalidasi Re-Jastiper adalah member aktif tenant, melepas assignment
@@ -381,12 +385,12 @@ Aturan tambahan:
 - Tenant dan subdomain platform: `<slug>.<PLATFORM_BASE_DOMAIN>`, satu domain utama
   per tenant. Tabel `domains` siap untuk custom domain.
 - Super Admin: CRUD tenant, aktivasi/suspend, CRUD Toko global, CRUD menu global,
-  manajemen akun staff, membership tenant, monitoring read-only.
+  manajemen akun staff, seluruh membership tenant, monitoring read-only.
 - Admin Jastiper: login, pengaturan brand/storefront, fee jastip flat Rupiah per unit
   di level tenant, pengelolaan etalase (`tenant_menus`), menu custom, QRIS statis
   aktif dengan riwayat, verifikasi/tolak pembayaran, receipt gambar dan resi
   otomatis, status order, assign manual/self, kelola bukti pembelian, tandai selesai
-  atau gagal manual.
+  atau gagal manual, mengundang/mendaftarkan Re-Jastiper ke tenant sendiri.
 - Re-Jastiper: akun multi-tenant, pilih/pindah tenant aktif, pool klaim jika aktif,
   order assign manual, mulai proses, unggah bukti pembelian.
 - Storefront customer mobile-first: katalog, keranjang, guest checkout, akun
@@ -563,7 +567,8 @@ Untuk Re-Jastiper, semua baris hanya berlaku di tenant aktif.
 | Kelola menu custom tenant | — | — | — | ✓ | — |
 | Kelola katalog Toko dan menu global | — | — | — | — | ✓ |
 | CRUD tenant dan domain | — | — | — | — | ✓ |
-| Kelola akun staff dan membership | — | — | — | — | ✓ (MVP, lihat A-06) |
+| Kelola akun staff platform dan membership Admin Jastiper | — | — | — | — | ✓ |
+| Kelola membership Re-Jastiper di tenant | — | — | — | ✓ (tenant sendiri) | ✓ |
 | Lihat daftar Re-Jastiper tenant | — | — | — | ✓ | ✓ |
 | Monitoring lintas tenant | — | — | — | — | ✓ (read-only) |
 | Ubah status order tenant lain | — | — | — | — | — |
@@ -581,8 +586,9 @@ Aturan tambahan:
 
 ## 11. Risiko dan Asumsi
 
-Tanda **[ASUMSI]** berarti butuh konfirmasi Bos sebelum implementasi. Tanda **[RISIKO]**
-berarti perlu mitigasi teknis atau operasional.
+Tanda **[DIPUTUSKAN BOS]** berarti keputusan final dari Bos. Tanda **[ASUMSI]**
+berarti default MVP yang dipakai sampai ada koreksi. Tanda **[RISIKO]** berarti
+perlu mitigasi teknis atau operasional.
 
 | ID | Jenis | Isi | Rekomendasi / Mitigasi |
 |---|---|---|---|
@@ -591,8 +597,8 @@ berarti perlu mitigasi teknis atau operasional.
 | A-03 | ASUMSI | Bukti bayar customer sebelum verifikasi manual. | Rekomendasi MVP: customer wajib mengunggah bukti bayar (gambar) dan nama pengirim. Admin hanya bisa verifikasi payment berstatus `SUBMITTED`. Admin tetap mencocokkan dengan mutasi QRIS. |
 | A-04 | DIPUTUSKAN BOS | Output receipt berupa gambar (PNG), bukan PDF. Render server-side HTML ke PNG dari komponen/template receipt yang sudah ada di repo. | Komponen yang ada: `packages/ui/src/components/PrintReceipt.tsx` dan `apps/pos/src/components/ReceiptPreview.tsx`. Util/server-side render HTML ke PNG ditambahkan saat implementasi; detail package render dipilih saat implementasi. Verifikasi pembayaran harus atomik dengan pembuatan receipt gambar dan resi. Sediakan regenerasi idempoten bila file gagal dibuat. |
 | A-05 | ASUMSI | Akun customer per tenant, bukan global. | Rekomendasi: akun customer disimpan per tenant agar selaras dengan white-label dan isolasi data. Customer tenant lain harus mendaftar ulang di storefront tenant baru. |
-| A-06 | ASUMSI | Siapa yang mengelola akun dan membership Re-Jastiper. | Rekomendasi MVP: Super Admin membuat akun staff dan menambah/menghapus membership tenant. Admin Jastiper hanya melihat daftar Re-Jastiper tenant dan memakai mereka untuk assign. Undangan langsung oleh Admin Jastiper masuk lanjutan. |
-| A-07 | ASUMSI | Apakah customer melihat gambar bukti pembelian di tracking. | Rekomendasi MVP: tampilkan bukti pembelian terbaru di tracking setelah verifikasi nomor HP, dengan peringatan bahwa pelaksana harus mengunggah bukti per order dan tidak membuka data customer lain. Bila privasi dianggap terlalu berisiko, ubah menjadi status saja tanpa gambar. |
+| A-06 | DIPUTUSKAN BOS | Siapa yang mengelola akun dan membership Re-Jastiper. | Admin Jastiper boleh mengundang/mendaftarkan Re-Jastiper ke tenantnya. Admin dapat membuat akun Re-Jastiper baru (nama, email, nomor HP, password awal) atau menambahkan akun Re-Jastiper yang sudah ada lewat email ke tenant sendiri. Super Admin tetap bisa mengelola seluruh akun dan membership. Admin Jastiper tidak boleh menambah/mengubah membership Admin Jastiper atau tenant lain. Penghapusan/suspend membership ditolak bila Re-Jastiper masih punya assignment aktif. Tidak ada notifikasi email/WA di MVP; kredensial awal diserahkan Admin secara langsung. |
+| A-07 | DIPUTUSKAN BOS | Apakah customer melihat gambar bukti pembelian di tracking. | Tampilkan gambar bukti pembelian di tracking customer setelah verifikasi nomor HP, dengan peringatan privasi. Pelaksana wajib mengunggah bukti per order dan tidak boleh menampilkan data customer lain. Customer hanya melihat bukti milik ordernya. |
 | A-08 | ASUMSI | Urutan status dan status Gagal/Kadaluarsa. | Rekomendasi: ikuti matriks §5. Admin Jastiper boleh menandai Gagal/Kadaluarsa dari semua status non-terminal dengan alasan wajib. Tidak ada refund otomatis di MVP; refund di luar sistem. |
 | A-09 | ASUMSI | Ongkir, pajak, dan metode pengiriman. | Konsep baru hanya menyebut harga menu plus fee jastip. Rekomendasi MVP: tidak ada ongkir, pajak, atau modul pengiriman. Koordinasi serah terima dilakukan di luar sistem lewat catatan/kontak. |
 | A-10 | ASUMSI | QRIS aktif wajib sebelum order. | Rekomendasi: checkout ditolak bila tenant belum punya QRIS aktif. Order menyimpan snapshot `qris_account_id`. Mengganti QRIS tidak mengubah QRIS pada order lama. |
@@ -606,7 +612,7 @@ berarti perlu mitigasi teknis atau operasional.
 | R-02 | RISIKO | Tidak ada batas waktu otomatis membuat order menunggu pembayaran menumpuk. | Admin bisa menandai Gagal/Kadaluarsa manual. Dashboard menampilkan umur order Menunggu Pembayaran. Lanjutan: pengingat atau expiry otomatis. |
 | R-03 | RISIKO | Klaim pool bersamaan oleh dua Re-Jastiper. | Wajib transaksi atomik dengan partial unique index assignment aktif per order. Kalah klaim mengembalikan `409`. |
 | R-04 | RISIKO | Kebocoran data antar tenant. | Semua query tenant memakai `tenant_id` dari token/domain. Cross-tenant `404`. Test harness wajib mencakup akses lintas tenant dan Re-Jastiper multi-tenant. |
-| R-05 | RISIKO | Bukti pembelian memuat data customer lain. | Pelaksana wajib mengunggah bukti per order yang relevan. Jika gambar tampil ke customer, sediakan peringatan dan opsi menyembunyikan gambar (A-07). |
+| R-05 | RISIKO | Bukti pembelian memuat data customer lain. | Sesuai A-07, gambar bukti pembelian tampil di tracking customer dengan peringatan privasi. Pelaksana wajib mengunggah bukti per order yang relevan dan hanya berisi data order tersebut. Sediakan mekanisme laporan/penyembunyian bila ditemukan data customer lain. |
 | R-06 | RISIKO | Receipt atau resi gagal dibuat setelah pembayaran diverifikasi. | Buat receipt, resi, dan perubahan status dalam satu transaksi. Bila generator file gagal, rollback atau retry idempoten sebelum status berubah. |
 | R-07 | RISIKO | Perubahan katalog global memengaruhi order lama. | Snapshot harga, fee, nama menu, dan Toko ke `order_items`. Order tidak membaca harga terkini. |
 | R-08 | RISIKO | Re-Jastiper menyalahgunakan akses ke data customer. | Pool menyembunyikan kontak sebelum klaim. Re-Jastiper hanya melihat order yang di-assign/diklaim di tenant aktif. Lanjutan: rating, audit, dan pembatasan. |
@@ -615,7 +621,7 @@ berarti perlu mitigasi teknis atau operasional.
 
 ### 11.1 Pertanyaan Terbuka untuk Bos
 
-Sudah dijawab Bos (2026-12-30):
+Semua pertanyaan PRD sudah dijawab Bos (2026-12-30):
 
 - **A-01 Fee**: flat Rupiah per unit quantity, satu nilai per tenant. Harga menu
   asli dan fee jastip ditampilkan terpisah.
@@ -624,16 +630,13 @@ Sudah dijawab Bos (2026-12-30):
 - **A-04 Receipt**: gambar (PNG), bukan PDF, dirender server-side dari
   komponen/template receipt yang ada di repo. Detail package render dipilih saat
   implementasi.
+- **A-06 Membership**: Admin Jastiper boleh mengundang/mendaftarkan Re-Jastiper
+  ke tenantnya. Super Admin tetap mengelola seluruh akun dan membership.
+- **A-07 Bukti pembelian**: tampilkan gambar bukti pembelian di tracking customer
+  dengan peringatan privasi.
 
-Masih menunggu jawaban Bos:
-
-1. **A-06 Membership**: setuju Super Admin yang mengelola membership Re-Jastiper,
-   atau Admin Jastiper boleh mengundang Re-Jastiper sendiri?
-2. **A-07 Bukti pembelian**: tampilkan gambar ke customer di tracking, atau status
-   saja?
-
-Rekomendasi PM/QA: pilih rekomendasi di kolom tengah untuk A-06 dan A-07 agar
-desain dan skema bisa dilanjutkan.
+Tidak ada pertanyaan terbuka. Asumsi bertanda [ASUMSI] berlaku sebagai default MVP.
+PRD siap untuk review final dan langkah desain.
 
 ---
 

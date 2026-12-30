@@ -1,6 +1,6 @@
 # Rancangan Halaman dan Dashboard — Platform Jastip Multi-Tenant White-Label
 
-**Status**: Draft v2.0 untuk review Bos  
+**Status**: Final v2.0 — semua pertanyaan PRD terjawab  
 **Tanggal**: 2026-12-30  
 **Pemilik**: pm / QA  
 **Induk**: `PRD.md`
@@ -140,7 +140,8 @@ Setelah verifikasi cocok, tampil:
 - Nomor order, nomor resi, status saat ini.
 - Timeline status: waktu, status, catatan yang relevan untuk customer.
 - Receipt gambar (PNG, unduh).
-- Bukti pembelian terbaru (sesuai keputusan A-07).
+- Gambar bukti pembelian order ini beserta peringatan privasi. Hanya bukti milik
+  order ini yang tampil (keputusan A-07).
 - Alasan bila `FAILED_EXPIRED`.
 - Tanpa data order lain.
 - Verifikasi MVP hanya mencocokkan nomor HP yang diisi dengan nomor HP order
@@ -240,7 +241,8 @@ Bagian:
 - Payment: riwayat percobaan, bukti bayar, nama pengirim, status, verifikasi/tolak.
 - Receipt dan resi: nomor, waktu, pratinjau dan tombol unduh receipt gambar (PNG).
 - Assignment: pelaksana aktif, sumber, riwayat assignment.
-- Bukti pembelian: daftar file, pengunggah, waktu.
+- Bukti pembelian: daftar file, pengunggah, waktu, dan penanda bahwa bukti tampil
+  ke customer di tracking (dengan peringatan privasi).
 - Timeline status.
 
 Aksi sesuai status:
@@ -297,10 +299,22 @@ Tiga bagian atau tab:
 
 ### 4.5 `/admin/rejastipers`
 
-- Daftar Re-Jastiper aktif di tenant: nama, email, nomor HP, jumlah order aktif.
-- Read-only di MVP. Penambahan atau pencabutan membership dikelola Super Admin
-  (lihat A-06).
-- Info cara menghubungi Super Admin untuk menambah Re-Jastiper.
+- Daftar Re-Jastiper di tenant: nama, email, nomor HP, status membership, jumlah
+  assignment aktif.
+- Tombol **Tambah/Undang Re-Jastiper**.
+- Form menambah Re-Jastiper:
+  - email wajib;
+  - bila email sudah terdaftar sebagai akun `MEMBER`, sistem menambahkan membership
+    `RE_JASTIPER` ke tenant ini (tidak membuat akun baru);
+  - bila email belum terdaftar, isi nama, nomor HP, dan password awal untuk
+    mendaftarkan akun Re-Jastiper baru;
+  - info bahwa kredensial diserahkan Admin ke Re-Jastiper secara langsung (tidak
+    ada notifikasi email/WA di MVP).
+- Aksi per Re-Jastiper: suspend atau hapus membership dari tenant.
+- Suspend/hapus ditolak bila Re-Jastiper masih punya assignment aktif; tampilkan
+  pesan yang jelas.
+- Admin hanya bisa mengelola membership `RE_JASTIPER` di tenantnya sendiri. Tidak
+  ada pengelolaan Admin Jastiper atau tenant lain.
 
 ### 4.6 `/admin/qris`
 
@@ -364,6 +378,8 @@ Mobile-first. Fokus pada order yang bisa diklaim dan order yang sedang dikerjaka
   - `IN_PROCESS`: form unggah bukti pembelian.
   - `PURCHASE_PROOF_UPLOADED`: lihat bukti, boleh unggah bukti tambahan.
   - Status terminal: hanya lihat.
+  - Peringatan saat unggah: unggah bukti untuk order ini saja; jangan sertakan
+    data customer lain karena bukti tampil di tracking customer.
 - Tidak ada tombol verifikasi pembayaran, selesai, atau gagal.
 
 ---

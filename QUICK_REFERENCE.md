@@ -1,7 +1,7 @@
 # Quick Reference — Platform Jastip Multi-Tenant White-Label
 
 **Tanggal**: 2026-12-30  
-**Status**: Konsep baru, draft PRD menunggu review Bos
+**Status**: Konsep baru, PRD final menunggu review final Bos
 
 ## Tautan Dokumen
 
@@ -21,7 +21,9 @@
 - Verifikasi pembayaran memicu receipt dan satu nomor resi per order.
 - Pelaksana = Admin Jastiper sendiri atau Re-Jastiper (assign manual atau pool klaim).
 - Pelaksana mengunggah bukti pembelian. Customer tracking lewat link unik atau resi
-  plus verifikasi nomor HP tanpa OTP.
+  plus verifikasi nomor HP tanpa OTP. Bukti pembelian tampil di tracking dengan
+  peringatan privasi.
+- Admin Jastiper dapat mengundang/mendaftarkan Re-Jastiper ke tenantnya.
 - Super Admin mengelola tenant, domain, katalog Toko dan menu global, user, dan
   monitoring read-only.
 

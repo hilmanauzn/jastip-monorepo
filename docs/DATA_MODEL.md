@@ -1,6 +1,6 @@
 # Rancangan Struktur Data — Platform Jastip Multi-Tenant White-Label
 
-**Status**: Draft v2.0 untuk review Bos  
+**Status**: Final v2.0 — semua pertanyaan PRD terjawab  
 **Tanggal**: 2026-12-30  
 **Pemilik**: pm / QA  
 **Induk**: `PRD.md`
@@ -159,6 +159,9 @@ Constraint:
 - `password_hash` tidak pernah diserialisasi ke response.
 - User `SUPER_ADMIN` tidak wajib punya membership. User `MEMBER` butuh membership
   aktif untuk mengakses data tenant.
+- Super Admin dapat membuat akun staff apa pun. Admin Jastiper dapat mendaftarkan
+  akun Re-Jastiper baru atau menambahkan akun Re-Jastiper yang sudah ada ke
+  tenantnya.
 - User tidak di-hard-delete bila sudah dirujuk data transaksi. Gunakan
   `status = 'SUSPENDED'`.
 
@@ -174,7 +177,7 @@ Re-Jastiper, sekaligus fondasi Re-Jastiper multi-tenant.
 | `user_id` | text FK `users.id` | Wajib |
 | `role` | text | `ADMIN_JASTIPER`, `RE_JASTIPER` |
 | `status` | text | `ACTIVE`, `SUSPENDED`, `REMOVED`; default `ACTIVE` |
-| `created_by_user_id` | text FK `users.id` | Nullable, Super Admin yang menambah |
+| `created_by_user_id` | text FK `users.id` | Nullable, Super Admin atau Admin Jastiper yang menambah |
 | `created_at` | timestamptz | Default now |
 | `updated_at` | timestamptz | Wajib |
 | `removed_at` | timestamptz | Nullable |
@@ -189,6 +192,12 @@ Constraint:
   multi-admin tanpa mengubah kolom.
 - Satu user `RE_JASTIPER` boleh punya banyak baris `ACTIVE` di tenant berbeda.
 - User tidak boleh punya dua role di tenant yang sama.
+- Admin Jastiper boleh menambah atau mengubah status membership `RE_JASTIPER` di
+  tenant sendiri. Admin Jastiper tidak boleh mengelola membership `ADMIN_JASTIPER`
+  atau tenant lain.
+- Menambah membership untuk email baru membuat akun `users` (`platform_role =
+  MEMBER`) dan membership `RE_JASTIPER` dalam satu transaksi.
+- Suspend/remove membership ditolak bila user masih punya assignment `ACTIVE`.
 
 ### 3.5 `stores`
 
@@ -566,6 +575,9 @@ Constraint:
   assignee aktif.
 - Hanya assignee aktif yang boleh upload. Admin Jastiper harus membuat assignment
   `SELF` dulu bila ingin memproses sendiri.
+- Gambar bukti pembelian ditampilkan ke customer di tracking order miliknya
+  setelah verifikasi nomor HP, dengan peringatan privasi (keputusan A-07).
+  Customer tidak boleh melihat bukti pembelian order lain.
 
 ### 3.17 `qris_accounts`
 
