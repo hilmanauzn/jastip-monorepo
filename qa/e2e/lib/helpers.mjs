@@ -21,6 +21,12 @@ export async function attachScreenshot(page, testInfo, name) {
   await testInfo.attach(name, { body, contentType: 'image/png' });
 }
 
+export async function gotoReady(page, target) {
+  const response = await page.goto(target, { waitUntil: 'domcontentloaded' });
+  await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
+  return response;
+}
+
 export async function assertNoHorizontalOverflow(page, label) {
   const result = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
@@ -62,12 +68,14 @@ export async function fillField(page, labelRegex, value) {
 
 export async function loginStaff(page, email, password) {
   await page.goto(url(env.backofficeUrl, '/login'), { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('button', { name: /masuk|login/i })).toBeEnabled();
   await fillField(page, /email/i, email);
   await fillField(page, /password|kata sandi/i, password);
-  await Promise.all([
-    page.waitForLoadState('domcontentloaded').catch(() => {}),
+  const [response] = await Promise.all([
+    page.waitForResponse(r => new URL(r.url()).pathname === '/api/auth/login' && r.request().method() === 'POST'),
     page.getByRole('button', { name: /masuk|login/i }).click(),
   ]);
+  expect(response.status(), 'POST login staff').toBe(200);
   await expect(page).not.toHaveURL(/\/login(?:\?|$)/, { timeout: 20_000 });
 }
 
@@ -78,12 +86,11 @@ export async function selectTenantIfNeeded(page, tenant) {
   if (!onSelect && !hasSelector) return;
 
   const regex = new RegExp(tenant.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-  const target = page
-    .getByRole('button', { name: regex })
-    .or(page.getByRole('link', { name: regex }))
-    .or(page.getByText(regex))
-    .first();
-  await target.click();
+  const card = page.locator('article').filter({ hasText: regex }).first();
+  await expect(card, `Kartu tenant ${tenant} tidak ditemukan`).toBeVisible({
+    timeout: 20_000,
+  });
+  await card.getByRole('button', { name: /pilih tenant/i }).click();
   await expect(page).not.toHaveURL(/\/select-tenant/, { timeout: 20_000 });
 }
 

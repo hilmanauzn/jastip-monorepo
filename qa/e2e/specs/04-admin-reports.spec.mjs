@@ -61,7 +61,7 @@ test.describe('Admin Jastiper: laporan, route utama, QRIS', () => {
     const apply = page.getByRole('button', { name: /terapkan|filter|tampilkan/i }).first();
     await apply.click();
     await expect(
-      page.getByText(/tidak valid|from.*to|tanggal.*tidak|rentang/i).first(),
+      page.getByRole('alert').filter({ hasText: /tidak boleh setelah/i }),
       'Rentang tanggal terbalik tidak menampilkan validasi',
     ).toBeVisible();
 
@@ -76,6 +76,7 @@ test.describe('Admin Jastiper: laporan, route utama, QRIS', () => {
       'Konten ringkasan laporan tidak tampil',
     ).toBeVisible();
 
+    await expect(page.getByText(/Periode 2026-12-01 s.d. 2026-12-30/)).toBeVisible();
     const body = await page.locator('body').innerText();
     expect(body).not.toMatch(/menu terlaris/i);
     expect(body).not.toMatch(/ekspor csv|export csv|unduh csv/i);
@@ -83,7 +84,13 @@ test.describe('Admin Jastiper: laporan, route utama, QRIS', () => {
       await page.getByRole('button', { name: /ekspor|export/i }).count(),
       'Tombol ekspor bukan scope MVP D-09',
     ).toBe(0);
+    await expect(page.getByRole('table')).toBeVisible();
     await attachScreenshot(page, testInfo, 'admin-reports');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByRole('table')).toBeHidden();
+    await expect(page.getByRole('heading', { name: /Admin Jastiper \(SELF\)/i })).toBeVisible();
+    await expect(page.getByText('Terakhir aktif').first()).toBeVisible();
+    await attachScreenshot(page, testInfo, 'admin-reports-mobile');
   });
 
   test('QRIS page tidak menawarkan generate QRIS otomatis', async ({ page }, testInfo) => {
@@ -94,7 +101,7 @@ test.describe('Admin Jastiper: laporan, route utama, QRIS', () => {
     });
     await expect(page.getByRole('heading', { name: /qris/i }).first()).toBeVisible();
     await expect(
-      page.getByRole('button', { name: /generate qris|buat qris otomatis/i }).count(),
+      await page.getByRole('button', { name: /generate qris|buat qris otomatis/i }).count(),
       'Generate QRIS otomatis bukan fitur MVP',
     ).toBe(0);
     await expect(page.getByText(/qris/i).first()).toBeVisible();

@@ -4,6 +4,7 @@ import {
   assertNoHorizontalOverflow,
   attachScreenshot,
   findThemeToggle,
+  gotoReady,
   loginAdmin,
   readThemeState,
   tokenContrast,
@@ -19,8 +20,8 @@ test.describe('Desain NOTA: tema gelap, kontras, dan aksesibilitas dasar', () =>
       locale: 'id-ID',
     });
     const page = await context.newPage();
-    await page.goto(url(env.storefrontUrl, '/'), { waitUntil: 'domcontentloaded' });
-
+    await gotoReady(page, url(env.storefrontUrl, '/'));
+    await expect(page.getByText(/fee jastip/i).first()).toBeVisible();
     const initial = await readThemeState(page);
     expect(initial.theme, 'data-theme awal harus dark saat prefers-color-scheme dark').toBe('dark');
     expect(initial.colorScheme).toMatch(/dark/);
@@ -31,9 +32,7 @@ test.describe('Desain NOTA: tema gelap, kontras, dan aksesibilitas dasar', () =>
     const mutedContrast = await tokenContrast(page, surface, '--text-muted', '--surface-bg');
     expect(primaryContrast, 'Token kontras --text-primary/--surface-bg tidak terdeteksi').toBeTruthy();
     expect(primaryContrast, 'Kontras teks utama dark < 4.5').toBeGreaterThanOrEqual(4.5);
-    if (mutedContrast) {
-      expect(mutedContrast, 'Kontras teks muted dark < 4.5').toBeGreaterThanOrEqual(4.5);
-    }
+    expect(mutedContrast, 'Kontras teks muted dark < 4.5').toBeGreaterThanOrEqual(4.5);
 
     const toggle = await findThemeToggle(page);
     expect(toggle, 'Toggle tema tidak ditemukan di storefront').toBeTruthy();
@@ -41,7 +40,8 @@ test.describe('Desain NOTA: tema gelap, kontras, dan aksesibilitas dasar', () =>
     await expect.poll(async () => (await readThemeState(page)).theme).toBe('light');
     const afterToggle = await readThemeState(page);
     expect(Object.keys(afterToggle.stored).length, 'Pilihan tema tidak disimpan').toBeGreaterThan(0);
-    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.reload();
+    await expect(page.getByText(/fee jastip/i).first()).toBeVisible();
     await expect.poll(async () => (await readThemeState(page)).theme).toBe('light');
     await assertNoHorizontalOverflow(page, 'storefront light 390');
     await attachScreenshot(page, testInfo, 'storefront-light-390');
@@ -69,6 +69,11 @@ test.describe('Desain NOTA: tema gelap, kontras, dan aksesibilitas dasar', () =>
     );
     expect(contrast, 'Token kontras backoffice tidak terdeteksi').toBeTruthy();
     expect(contrast, 'Kontras teks utama backoffice dark < 4.5').toBeGreaterThanOrEqual(4.5);
+    const sidebar = page.locator('aside').getByRole('link', { name: 'Laporan' });
+    await expect(sidebar).toBeVisible();
+    await page.reload();
+    await expect(sidebar).toBeVisible();
+    expect((await readThemeState(page)).theme).toBe('dark');
     await attachScreenshot(page, testInfo, 'backoffice-dark');
 
     const toggle = await findThemeToggle(page);
@@ -77,6 +82,7 @@ test.describe('Desain NOTA: tema gelap, kontras, dan aksesibilitas dasar', () =>
     await expect.poll(async () => (await readThemeState(page)).theme).toBe('light');
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect.poll(async () => (await readThemeState(page)).theme).toBe('light');
+    await expect(sidebar).toBeVisible();
     await attachScreenshot(page, testInfo, 'backoffice-light');
     await context.close();
   });

@@ -4,6 +4,7 @@ import {
   attachScreenshot,
   expectBlockedOrLogin,
   fillField,
+  gotoReady,
   loginAdmin,
   loginRejastiper,
   loginStaff,
@@ -14,7 +15,12 @@ import {
 test.describe('Auth staff dan batas role', () => {
   test('Admin Jastiper login dan masuk dashboard tenant', async ({ page }, testInfo) => {
     test.skip(!hasAdmin(), 'Isi QA_ADMIN_EMAIL dan QA_ADMIN_PASSWORD');
+    const nativeSubmits = [];
+    page.on('request', req => {
+      if (req.isNavigationRequest() && req.url().includes('/login?')) nativeSubmits.push(req.method());
+    });
     await loginAdmin(page);
+    expect(nativeSubmits).toEqual([]);
     await expect(page).toHaveURL(/\/admin\/dashboard(?:\?|$)/);
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
     await attachScreenshot(page, testInfo, 'admin-dashboard');
@@ -22,7 +28,7 @@ test.describe('Auth staff dan batas role', () => {
 
   test('Login dengan password salah ditolak generik', async ({ page }) => {
     test.skip(!env.adminEmail, 'Isi QA_ADMIN_EMAIL');
-    await page.goto(url(env.backofficeUrl, '/login'), { waitUntil: 'domcontentloaded' });
+    await gotoReady(page, url(env.backofficeUrl, '/login'));
     await fillField(page, /email/i, env.adminEmail);
     await fillField(page, /password|kata sandi/i, `salah-${Date.now()}`);
     await page.getByRole('button', { name: /masuk|login/i }).click();

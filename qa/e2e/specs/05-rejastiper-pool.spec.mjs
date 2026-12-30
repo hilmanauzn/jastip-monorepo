@@ -19,6 +19,7 @@ test.describe('Re-Jastiper: pool, klaim, dan batas role', () => {
     test.skip(!hasRejastiper(), 'Isi QA_REJASTIPER_EMAIL dan QA_REJASTIPER_PASSWORD');
     await loginRejastiper(page);
     await expect(page).toHaveURL(/\/rejastiper\/dashboard(?:\?|$)/);
+    const poolResponse = page.waitForResponse(r => new URL(r.url()).pathname === '/api/rejastiper/pool' && r.request().method() === 'GET');
     const response = await page.goto(backofficeUrl('/rejastiper/pool'), {
       waitUntil: 'domcontentloaded',
     });
@@ -31,7 +32,18 @@ test.describe('Re-Jastiper: pool, klaim, dan batas role', () => {
       text,
       'Pool membocorkan nomor HP customer sebelum klaim',
     ).not.toMatch(/(?:\+62|08)\d{8,}/);
-    expect(text).not.toMatch(/nama customer|nomor hp customer|alamat customer/i);
+    const pool = await poolResponse;
+    expect(pool.status()).toBe(200);
+    const { data } = await pool.json();
+    expect(JSON.stringify(data)).not.toMatch(/"(?:customer(?:Name|Phone|Address|Id)?|phone|address)"\s*:/i);
+    if (process.env.QA_CLAIM_POOL === '1') {
+      const number = process.env.QA_POOL_ORDER;
+      expect(data.some(order => order.orderNumber === number && order.status === 'READY_TO_PROCESS')).toBe(true);
+      const card = page.locator('article').filter({ hasText: number });
+      await expect(card).toBeVisible();
+      await expect(card).not.toContainText(/QA Pool|(?:nama|alamat) customer\s*:/i);
+      expect(await page.locator('main').innerText()).not.toMatch(/(?:\+62|08)\d{8,}/);
+    }
 
     const adminActions = page.getByRole('button', {
       name: /verifikasi pembayaran|tandai selesai|tandai gagal|assign ke re-jastiper/i,
@@ -67,37 +79,27 @@ test.describe('Re-Jastiper: pool, klaim, dan batas role', () => {
     await loginRejastiper(page);
     await page.goto(backofficeUrl('/rejastiper/pool'), { waitUntil: 'domcontentloaded' });
 
-    const claimButton = page.getByRole('button', { name: /klaim order/i }).first();
-    if (!(await claimButton.count())) {
-      test.skip(true, 'Tidak ada order pool; seed minimal satu order READY_TO_PROCESS');
-    }
-    await claimButton.click();
-    await expect(
-      page.getByText(/sudah diklaim|klaim berhasil|detail order/i).first(),
-    ).toBeVisible({ timeout: 15_000 });
+    const number = process.env.QA_POOL_ORDER;
+    expect(number, 'Isi QA_POOL_ORDER dengan nomor order uji siap proses').toMatch(/^ORD-\d{8}-[A-F0-9]{6}$/);
+    const card = page.locator('article').filter({ hasText: number });
+    await expect(card).toBeVisible();
+    await expect(card).not.toContainText(/(?:\+62|08)\d{8,}/);
+    await attachScreenshot(page, testInfo, 'pool-before-claim');
+    await card.getByRole('button', { name: /klaim order/i }).click();
+    await expect(page).toHaveURL(/\/rejastiper\/orders\//);
+    await expect(page.getByRole('heading', { name: new RegExp(number) })).toBeVisible();
+    await expect(page.getByText(/Customer: .+ · /)).toBeVisible();
     await attachScreenshot(page, testInfo, 'rejastiper-claimed');
-
-    const startButton = page.getByRole('button', { name: /mulai proses/i }).first();
-    if (await startButton.count()) {
-      await startButton.click();
-      await expect(page.getByText(/diproses/i).first()).toBeVisible();
-    }
-
-    const fileInput = page.locator('input[type="file"]').first();
-    if (await fileInput.count()) {
-      await fileInput.setInputFiles({
-        name: 'bukti-pembelian.png',
-        mimeType: 'image/png',
-        buffer: tinyPng(),
-      });
-      const upload = page
-        .getByRole('button', { name: /unggah bukti|kirim bukti/i })
-        .first();
-      if (await upload.count()) await upload.click();
-      await expect(
-        page.getByText(/bukti pembelian diunggah|bukti.*terunggah/i).first(),
-      ).toBeVisible({ timeout: 15_000 });
-      await attachScreenshot(page, testInfo, 'rejastiper-proof-uploaded');
-    }
+    await page.getByRole('button', { name: /mulai proses/i }).click();
+    await expect(page.getByText('Diproses', { exact: true }).first()).toBeVisible();
+    await page.locator('input[type="file"]').setInputFiles({
+      name: 'bukti-pembelian.png',
+      mimeType: 'image/png',
+      buffer: tinyPng(),
+    });
+    await page.getByRole('button', { name: /unggah bukti pembelian/i }).click();
+    await expect(page.getByText('Bukti Pembelian Diunggah', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('bukti-pembelian.png')).toBeVisible();
+    await attachScreenshot(page, testInfo, 'rejastiper-proof-uploaded');
   });
 });

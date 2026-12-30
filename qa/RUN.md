@@ -112,9 +112,9 @@ QA_API_URL=http://localhost:8080
 
 QA_TENANT_HOST=demo.localhost
 QA_TENANT_SLUG=demo
-QA_TENANT_NAME=Jastip Viral Bandung
+QA_TENANT_NAME="Jastip Viral Bandung"
 QA_SECOND_TENANT_SLUG=demo-2
-QA_SECOND_TENANT_NAME=Oleh-Oleh Bandung
+QA_SECOND_TENANT_NAME="Oleh-Oleh Bandung"
 
 QA_ADMIN_EMAIL=admin@demo.com
 QA_ADMIN_PASSWORD=password123
@@ -126,6 +126,7 @@ QA_CUSTOMER_EMAIL=customer@demo.com
 QA_CUSTOMER_PASSWORD=password123
 
 # QA_CLAIM_POOL=1   # aktifkan hanya bila ada order READY_TO_PROCESS siap diklaim
+# QA_POOL_ORDER=ORD-20261230-A1B2C3  # ganti dengan nomor order uji yang belum diklaim
 ```
 
 Catatan: `qa/e2e/.env.example` memakai port default storefront `3000` / backoffice

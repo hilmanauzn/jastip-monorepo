@@ -11,6 +11,18 @@ const protectedEndpoints = [
 ];
 
 test.describe('API smoke: anonim ditolak dan resolusi tenant', () => {
+  test('JSON tidak valid ditolak sebelum autentikasi', async ({ request }) => {
+    for (const data of ['null', '{']) {
+      const response = await request.fetch(url(env.apiUrl, '/api/admin/reports/summary'), {
+        method: 'GET', headers: { 'Content-Type': 'application/json' }, data,
+      });
+      expect(response.status()).toBe(400);
+      const body = await response.json();
+      expect(body.success).toBe(false);
+      expect(body.error.code).not.toBe('INTERNAL_ERROR');
+    }
+  });
+
   for (const endpoint of protectedEndpoints) {
     test(`Anonim ditolak di ${endpoint}`, async ({ request }) => {
       const response = await request.get(url(env.apiUrl, endpoint), {

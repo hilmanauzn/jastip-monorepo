@@ -56,8 +56,9 @@ dependency repo utama sudah ada.
 - Test alur order (`03`) membutuhkan seed/fixture yang punya minimal satu menu
   etalase dengan fee jastip, QRIS aktif, dan akun Admin untuk verifikasi. Bila
   menu/QRIS belum siap, test gagal dengan pesan prasyarat, bukan skip.
-- Test klaim pool (`05`) hanya mengubah data bila `QA_CLAIM_POOL=1`. Default
-  hanya memeriksa halaman pool dan batas role.
+- Test klaim pool (`05`) hanya mengubah data bila `QA_CLAIM_POOL=1`. Isi juga
+  `QA_POOL_ORDER` dengan nomor order uji siap proses yang belum diklaim. Gunakan
+  order baru untuk setiap eksekusi. Default hanya memeriksa pool dan batas role.
 - Test laporan Admin (`04`) mengubah filter tanggal, bukan data order. Test QRIS
   hanya membaca halaman, tidak mengganti QRIS.
 - Jangan menjalankan spec yang memutasi data pada tenant produksi. Gunakan

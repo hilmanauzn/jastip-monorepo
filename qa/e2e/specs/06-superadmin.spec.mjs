@@ -16,9 +16,9 @@ test.describe('Super Admin: platform read-only dan guard', () => {
       waitUntil: 'domcontentloaded',
     });
     expect(domains.status()).toBeLessThan(400);
-    await expect(page.getByText(/belum tersedia di mvp/i).first(), 'Label custom domain belum tersedia hilang').toBeVisible();
+    await expect(page.getByText(/custom domain.*belum tersedia/i), 'Label custom domain belum tersedia hilang').toBeVisible();
     await expect(
-      page.getByRole('button', { name: /tambah custom domain|verifikasi dns/i }).count(),
+      await page.getByRole('button', { name: /tambah custom domain|verifikasi dns/i }).count(),
       'Aksi custom domain tidak boleh ada di MVP',
     ).toBe(0);
     await attachScreenshot(page, testInfo, 'super-admin-domains');
