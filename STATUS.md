@@ -25,22 +25,12 @@ sendiri atau Re-Jastiper.
 | `QUICK_REFERENCE.md` | Diperbarui untuk konsep baru |
 | `README.md` | Diperbarui untuk konsep baru |
 
-## Dokumen Lama (USANG)
+## Dokumen Lama (Dihapus)
 
-Diberi banner USANG dan tidak berlaku lagi:
-
-- `PRD-01-auth-rbac.md` sampai `PRD-08-settings.md`
-- `WORK_PLAN.md`
-- `TEST_CASES.md`
-- `PROJECT_PLAN.md`
-
-Dokumen desain berikut masih konsep lama dan perlu direset designer. PM tidak
-mengubah dokumen desain:
-
-- `DESIGN.md`
-- `apps/dashboard/DESIGN.md`, `apps/pos/DESIGN.md`
-- `packages/ui/UI_RULES.md`
-- `design/mockups/**`, `design/README.md`
+Seluruh dokumen dan artefak konsep lama POS resto sudah dihapus dari branch
+`feature/pm` pada 2026-12-30 sesuai instruksi Bos: PRD lama, rencana kerja, test
+case lama, rencana proyek, dokumen desain, UI rules, dan mockup lama. Desain baru
+menjadi tugas designer setelah PRD disetujui.
 
 ## Status Kode
 

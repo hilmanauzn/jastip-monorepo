@@ -3,7 +3,7 @@
 **Status**: Final v2.0 — semua pertanyaan PRD terjawab, menunggu review final Bos  
 **Tanggal**: 2026-12-30  
 **Pemilik**: pm / QA  
-**Menggantikan**: PRD-01..08 (USANG, konsep POS resto multi-tenant)  
+**Menggantikan**: dokumen konsep lama POS resto multi-tenant (sudah dihapus dari branch ini)  
 **Sumber kebenaran**: Brief reset Bos, 13 keputusan terkunci, dan dokumen turunan di bawah.
 
 > **Konsep baru, bukan marketplace.** Platform tidak menampilkan daftar publik jastiper.
@@ -16,18 +16,16 @@
 
 | Dokumen | Isi | Status |
 |---|---|---|
-| `PRD.md` (dokumen ini) | Kebutuhan produk, peran, alur, status, izin, MVP, risiko, teknologi | Aktif (Draft review) |
-| `docs/DATA_MODEL.md` | Struktur data lengkap, relasi, unique constraint, isolasi tenant | Aktif (Draft review) |
-| `docs/API.md` | Rancangan endpoint, tenant resolution, kontrak error | Aktif (Draft review) |
-| `docs/PAGES.md` | Rancangan halaman/dashboard per role (mobile-first) | Aktif (Draft review) |
+| `PRD.md` (dokumen ini) | Kebutuhan produk, peran, alur, status, izin, MVP, risiko, teknologi | Aktif (Final v2.0) |
+| `docs/DATA_MODEL.md` | Struktur data lengkap, relasi, unique constraint, isolasi tenant | Aktif (Final v2.0) |
+| `docs/API.md` | Rancangan endpoint, tenant resolution, kontrak error | Aktif (Final v2.0) |
+| `docs/PAGES.md` | Rancangan halaman/dashboard per role (mobile-first) | Aktif (Final v2.0) |
 | `STATUS.md` | Status faktual proyek saat ini | Aktif |
 | `README.md` | Pintu masuk repo dan peta dokumen | Aktif |
 | `QUICK_REFERENCE.md` | Ringkasan istilah, status, dan tautan dokumen | Aktif |
-| `PRD-01..08`, `WORK_PLAN.md`, `TEST_CASES.md`, `PROJECT_PLAN.md` | Dokumen konsep lama POS resto | **USANG** (arsip) |
-| `DESIGN.md`, `apps/*/DESIGN.md`, `packages/ui/UI_RULES.md`, `design/mockups/**` | Desain konsep lama POS resto | **USANG** (perlu reset oleh designer) |
 
-Aturan: jika dokumen lama bertentangan dengan `PRD.md` dan turunannya, dokumen baru
-yang berlaku. Test case final dan mockup baru disusun setelah PRD disetujui.
+Dokumen dan artefak konsep lama POS resto sudah dihapus dari branch ini pada
+2026-12-30. Test case final, desain, dan mockup baru disusun setelah PRD disetujui.
 
 ---
 

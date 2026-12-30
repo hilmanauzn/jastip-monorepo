@@ -6,9 +6,8 @@
 **Induk**: `PRD.md`
 
 Dokumen ini menjelaskan halaman utama per role. Mockup visual dan design system
-baru belum dibuat. `DESIGN.md`, `apps/*/DESIGN.md`, `packages/ui/UI_RULES.md`, dan
-`design/mockups/**` yang ada sekarang milik konsep lama POS resto dan ditandai
-usang. Designer perlu mereset desain setelah PRD disetujui.
+baru belum dibuat. Dokumen dan artefak desain konsep lama POS resto sudah dihapus
+dari branch ini. Designer perlu menyusun desain baru setelah PRD disetujui.
 
 Prinsip umum:
 

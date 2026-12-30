@@ -74,7 +74,5 @@ Aturan penting:
 
 ## Catatan
 
-Kode dan dokumen lama (`PRD-01..08`, `WORK_PLAN.md`, `TEST_CASES.md`,
-`PROJECT_PLAN.md`, `DESIGN*.md`, `design/mockups/**`) berasal dari konsep POS resto
-dan ditandai USANG. Jangan memakai kredensial atau seed lama sebagai acuan produk
-baru.
+Dokumen dan artefak konsep lama POS resto sudah dihapus dari branch ini. Jangan
+memakai kredensial atau seed lama sebagai acuan produk baru.

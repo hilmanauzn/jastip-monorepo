@@ -16,10 +16,9 @@
 | [`STATUS.md`](STATUS.md) | Status faktual proyek dan langkah berikutnya |
 | [`QUICK_REFERENCE.md`](QUICK_REFERENCE.md) | Ringkasan istilah, status order, dan tautan dokumen |
 
-Dokumen lama sudah ditandai **USANG**: `PRD-01..08`, `WORK_PLAN.md`,
-`TEST_CASES.md`, `PROJECT_PLAN.md`, serta dokumen desain `DESIGN.md`,
-`apps/*/DESIGN.md`, `packages/ui/UI_RULES.md`, dan `design/mockups/**` yang masih
-menggambarkan konsep POS resto. Dokumen desain perlu direset oleh designer.
+Dokumen dan artefak konsep lama POS resto (PRD lama, rencana kerja, test case lama,
+rencana proyek, dokumen desain, UI rules, dan mockup) sudah dihapus dari branch ini
+pada 2026-12-30. Desain dan mockup baru disusun setelah PRD disetujui.
 
 ## Status Kode Saat Ini
 
