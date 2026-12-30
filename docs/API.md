@@ -1,0 +1,528 @@
+# Rancangan API — Platform Jastip Multi-Tenant White-Label
+
+**Status**: Draft v2.0 untuk review Bos  
+**Tanggal**: 2026-12-30  
+**Pemilik**: pm / QA  
+**Induk**: `PRD.md`
+
+Dokumen ini merancang API baru sebagai pengganti endpoint konsep POS resto. Semua
+path akhir berada di backend Express (`api.<PLATFORM_BASE_DOMAIN>` atau domain API
+yang disepakati).
+
+---
+
+## 1. Konvensi Umum
+
+### 1.1 Format Response
+
+Sukses:
+
+```json
+{
+  "success": true,
+  "data": {},
+  "meta": { "page": 1, "limit": 20, "total": 100 }
+}
+```
+
+Gagal:
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "ORDER_INVALID_STATUS",
+    "message": "Status order tidak mengizinkan aksi ini",
+    "details": {}
+  }
+}
+```
+
+### 1.2 Kontrak Error
+
+| HTTP | Arti |
+|---|---|
+| `400` | Validasi input gagal (zod) atau aturan bisnis ringan |
+| `401` | Belum login atau token tidak valid |
+| `403` | Sudah login tetapi role/permission tidak cukup |
+| `404` | Data tidak ditemukan atau milik tenant lain |
+| `409` | Konflik status, klaim pool kalah, duplikat unik, transisi tidak sah |
+| `413` | File terlalu besar |
+| `429` | Rate limit tracking atau endpoint sensitif |
+
+Semua handler async wajib menangkap rejection. Express 4 tidak menangkap rejection
+async dan proses bisa mati.
+
+### 1.3 Autentikasi
+
+- Staff memakai `Authorization: Bearer <accessToken>` atau cookie httpOnly.
+- Access token berlaku 15 menit. Refresh token berlaku 7 hari.
+- Access token staff berisi `userId`, `platformRole`, `activeTenantId`, dan
+  `membershipRole`.
+- Customer memakai token terpisah dengan `customerId` dan `tenantId`. Token customer
+  tidak boleh memanggil API staff.
+- Tracking memakai token tracking jangka pendek (30 menit) terikat `orderId` dan
+  `tenantId`.
+- `password_hash` tidak pernah muncul di response.
+- Akses lintas tenant mengembalikan `404`.
+
+### 1.4 Permission Per Aksi
+
+Route mutasi memeriksa permission spesifik. Contoh nama permission:
+
+- `order:read`, `order:verify_payment`, `order:reject_payment`, `order:ready`,
+  `order:assign`, `order:start`, `order:complete`, `order:fail`,
+  `proof:upload`
+- `qris:read`, `qris:create`, `qris:activate`
+- `menu:read`, `menu:manage_tenant`, `menu:manage_custom`, `menu:manage_global`
+- `tenant:manage`, `domain:manage`, `store:manage`, `user:manage`,
+  `membership:manage`
+- `monitoring:read`
+
+Permission baca tidak pernah mengizinkan create, update, atau delete.
+
+---
+
+## 2. Resolusi Tenant (Middleware)
+
+### 2.1 Identitas Host
+
+- Storefront tenant: `<slug>.<PLATFORM_BASE_DOMAIN>`.
+- Backoffice: `admin.<PLATFORM_BASE_DOMAIN>`.
+- API: `api.<PLATFORM_BASE_DOMAIN>`.
+- `PLATFORM_BASE_DOMAIN` dibaca dari environment.
+
+### 2.2 Urutan Resolusi
+
+**A. Route staff `/api/admin/*` dan `/api/rejastiper/*`**
+
+1. Verifikasi token staff.
+2. Ambil `activeTenantId` dan `membershipRole` dari token.
+3. Pastikan membership `ACTIVE` di `tenant_memberships` dan tenant `ACTIVE`
+   (kecuali endpoint baca profil).
+4. Abaikan `tenantId` dari query atau body.
+5. Super Admin ditolak di route ini dengan `403`.
+
+**B. Route Super Admin `/api/super-admin/*`**
+
+1. Verifikasi token staff dan `platform_role = SUPER_ADMIN`.
+2. Scope query adalah platform. Tenant target diambil dari parameter path.
+
+**C. Route publik storefront `/api/storefront/*`**
+
+1. Ambil host dari `X-Forwarded-Host`, lalu `Host`, atau `X-Tenant-Host` untuk
+   panggilan lintas origin dari storefront.
+2. Normalisasi: lowercase, buang port.
+3. Cari `domains` dengan `hostname = host`, `status = ACTIVE`, dan tenant
+   `status = ACTIVE`.
+4. Bila tidak ditemukan dan host berakhiran `.<PLATFORM_BASE_DOMAIN>`, ambil label
+   pertama sebagai `slug` lalu cari `tenants` aktif dengan domain platform aktif.
+5. Bila tidak ditemukan, balas `404 TENANT_NOT_FOUND`.
+6. `X-Tenant-Host` hanya diterima di route `/api/storefront/*`. Header ini tidak
+   diterima di route staff atau Super Admin.
+7. Di environment non-production, `X-Tenant-Host: <slug>.localhost` atau query
+   `?tenant=<slug>` boleh dipakai untuk development. Di production query tenant
+   dimatikan.
+
+**D. Route customer auth dan tracking**
+
+1. Resolve tenant dari host seperti C.
+2. Customer token wajib punya `tenantId` yang sama dengan tenant hasil resolusi.
+   Bila berbeda, balas `404`.
+3. Tracking token wajib punya `tenantId` yang sama dan `orderId` milik tenant itu.
+   Bila berbeda, balas `404`.
+
+### 2.3 Konsekuensi
+
+- Host yang tidak dikenal atau tenant nonaktif tidak membuka data apa pun.
+- Storefront tidak punya endpoint daftar tenant publik. Tidak ada marketplace.
+- CORS mengizinkan origin backoffice dan wildcard subdomain platform aktif. Custom
+  domain nanti ditambahkan berdasarkan tabel `domains`.
+
+---
+
+## 3. Auth Staff
+
+| Method | Path | Akses | Keterangan |
+|---|---|---|---|
+| `POST` | `/api/auth/login` | Publik | Body `{ email, password }`. Mengembalikan data user, daftar membership, dan token |
+| `POST` | `/api/auth/select-tenant` | selection token atau access token | Body `{ tenantId }`. Validasi membership aktif. Mengembalikan access token dan refresh token dengan `activeTenantId` dan `membershipRole` |
+| `POST` | `/api/auth/refresh` | Refresh token | Menerbitkan access token baru. Refresh token menyimpan konteks tenant aktif atau user |
+| `POST` | `/api/auth/logout` | Staff | Hapus cookie atau token |
+| `GET` | `/api/auth/me` | Staff | Profil, platform role, membership, tenant aktif |
+
+Aturan login:
+
+- Super Admin langsung mendapat token platform tanpa `activeTenantId`.
+- User dengan satu membership langsung mendapat token tenant tersebut.
+- User dengan beberapa membership mendapat `requiresTenantSelection: true`, daftar
+  `memberships[]` berisi `tenantId`, `slug`, `name`, `role`, dan token sementara
+  ber-scope pilih tenant.
+- Akun `SUSPENDED` ditolak `403`.
+- Re-Jastiper bisa memanggil `/api/auth/select-tenant` lagi untuk berpindah tenant
+  aktif. Token lama kedaluwarsa dalam maksimal 15 menit.
+- Tidak ada registrasi publik untuk Admin Jastiper atau Re-Jastiper. Super Admin
+  membuat akun.
+
+---
+
+## 4. Storefront Publik dan Customer
+
+Semua route di bawah ini memakai tenant dari resolusi host.
+
+### 4.1 Konteks dan Katalog
+
+| Method | Path | Akses | Keterangan |
+|---|---|---|---|
+| `GET` | `/api/storefront/context` | Publik | Brand tenant: nama, logo, deskripsi, warna, kontak, kesiapan pembayaran |
+| `GET` | `/api/storefront/catalog` | Publik | Daftar menu etalase tenant, filter `storeId`, `category`, `q` |
+| `POST` | `/api/storefront/orders` | Publik atau customer | Buat order |
+| `GET` | `/api/storefront/orders/:accessToken` | Pemegang token order | Ringkasan order, status, timeline, QRIS, payment, receipt, resi |
+| `POST` | `/api/storefront/orders/:accessToken/payments` | Pemegang token order | Unggah bukti bayar |
+| `GET` | `/api/storefront/orders/:accessToken/receipt` | Pemegang token order | Unduh receipt bila sudah terbit |
+
+Detail katalog:
+
+- Setiap item mengembalikan `menuId`, `name`, `description`, `imageUrl`,
+  `category`, `store` (bila ada), `price`, `jastipFeePerItem`, `totalPerItem`,
+  `isAvailable`.
+- `price` berasal dari `menus.price`. `jastipFeePerItem` berasal dari fee efektif
+  tenant. `totalPerItem = price + jastipFeePerItem`.
+- Hanya menu `is_active`, `tenant_menus.is_available`, dan store aktif.
+
+Detail buat order:
+
+Body:
+
+```json
+{
+  "items": [
+    { "menuId": "menu_id", "quantity": 2, "notes": "tanpa sambal" }
+  ],
+  "customer": {
+    "name": "Nama",
+    "phone": "08123456789",
+    "note": "catatan order"
+  }
+}
+```
+
+Server wajib:
+
+- Normalisasi nomor HP ke `+62...`.
+- Validasi semua item milik tenant dan tersedia.
+- Menghitung ulang harga dan fee dari database. Harga dari client diabaikan.
+- Menolak checkout bila tenant belum punya QRIS aktif.
+- Membuat `orders` (`WAITING_PAYMENT`), `order_items` snapshot, dan token order
+  acak. Token mentah dikembalikan sekali; database menyimpan hash.
+- Mengisi `customer_id` hanya bila customer login di tenant tersebut. Guest
+  menggunakan snapshot kontak di order.
+- Mengembalikan `orderNumber`, `accessToken`, `grandTotal`, `subtotal`,
+  `jastipTotal`, ringkasan QRIS (`qrisImageUrl`, `merchantName`), dan instruksi
+  pembayaran.
+
+Detail unggah bukti bayar:
+
+- Multipart: `proof` (file gambar), `senderName`, `note`.
+- Hanya boleh saat order `WAITING_PAYMENT`.
+- Ditolak `409` bila masih ada payment `SUBMITTED`.
+- Boleh setelah payment sebelumnya `REJECTED`.
+- Nominal payment diset server sama dengan `grand_total`.
+- Mengembalikan payment berstatus `SUBMITTED`.
+
+### 4.2 Tracking Customer
+
+| Method | Path | Akses | Keterangan |
+|---|---|---|---|
+| `POST` | `/api/storefront/tracking/verify` | Publik | Body `{ resiNumber?, trackingToken?, phone }`. Validasi kecocokan nomor HP dan order di tenant |
+| `GET` | `/api/storefront/tracking/order` | Tracking token atau customer token | Status order, timeline, resi, receipt, bukti pembelian, alasan gagal |
+
+Aturan:
+
+- Minimal satu dari `resiNumber` atau `trackingToken` wajib ada.
+- Nomor HP dinormalisasi lalu dicocokkan dengan `orders.customer_phone`.
+- Respons sukses berisi `trackingAccessToken` berlaku 30 menit, terikat order dan
+  tenant. Token ini tidak memberi akses ke order lain.
+- Rate limit percobaan verify untuk mencegah tebak nomor HP.
+- Link unik customer berbentuk
+  `https://<slug>.<PLATFORM_BASE_DOMAIN>/track/<rawTrackingToken>`. Halaman tetap
+  meminta nomor HP sebelum data tampil.
+- Customer yang login di tenant bisa membuka `/api/storefront/me/orders/:id`
+  tanpa verifikasi nomor HP.
+
+### 4.3 Auth Customer Per Tenant
+
+| Method | Path | Akses | Keterangan |
+|---|---|---|---|
+| `POST` | `/api/storefront/auth/register` | Publik | Body `{ name, phone, email?, password }`. Buat akun customer di tenant |
+| `POST` | `/api/storefront/auth/login` | Publik | Body `{ identifier, password }`. `identifier` nomor HP atau email |
+| `POST` | `/api/storefront/auth/logout` | Customer | Hapus sesi |
+| `GET` | `/api/storefront/auth/me` | Customer | Profil customer |
+| `GET` | `/api/storefront/me/orders` | Customer | Riwayat order milik customer di tenant |
+| `GET` | `/api/storefront/me/orders/:id` | Customer | Detail order milik customer |
+
+Aturan:
+
+- Duplikat nomor HP atau email di tenant yang sama mengembalikan `409`.
+- Akun customer tenant A tidak valid di tenant B.
+- Guest checkout tetap didukung tanpa akun.
+- Order guest tidak otomatis dihubungkan ke akun baru di MVP.
+
+---
+
+## 5. Admin Jastiper
+
+Semua route `/api/admin/*` membutuhkan membership `ADMIN_JASTIPER` aktif di tenant
+dari token. Tenant lain di body atau query diabaikan.
+
+### 5.1 Tenant, Pengaturan, dan Roster
+
+| Method | Path | Keterangan |
+|---|---|---|
+| `GET` | `/api/admin/tenant` | Profil tenant, branding, fee default, flag assign/pool |
+| `PATCH` | `/api/admin/tenant` | Ubah nama, deskripsi, logo, warna, kontak, fee default, `allow_manual_assign`, `allow_pool_claim` |
+| `GET` | `/api/admin/members?role=RE_JASTIPER` | Daftar Re-Jastiper aktif di tenant |
+| `GET` | `/api/admin/dashboard/summary` | Jumlah order per status dan ringkasan hari ini |
+
+Aturan:
+
+- Admin tidak bisa mengubah `slug`, `status` tenant, atau domain. Itu wewenang
+  Super Admin.
+- Fee default minimal 0. Perubahan fee tidak mengubah order lama.
+
+### 5.2 QRIS Tenant
+
+| Method | Path | Keterangan |
+|---|---|---|
+| `GET` | `/api/admin/qris-accounts` | QRIS aktif dan riwayat |
+| `POST` | `/api/admin/qris-accounts` | Multipart gambar QRIS, `label`, `merchantName`. Buat QRIS dan jadikan aktif |
+| `POST` | `/api/admin/qris-accounts/:id/activate` | Aktifkan QRIS lama dan nonaktifkan yang sekarang |
+
+Aturan:
+
+- Transaksi mengganti QRIS aktif menjamin hanya satu `is_active = true` per tenant.
+- Riwayat tidak dihapus.
+- Order yang sudah dibuat tetap merujuk QRIS snapshot masing-masing.
+
+### 5.3 Etalase dan Menu
+
+| Method | Path | Keterangan |
+|---|---|---|
+| `GET` | `/api/admin/global-menus?search=&storeId=` | Cari menu global aktif untuk ditambahkan |
+| `GET` | `/api/admin/tenant-menus` | Daftar etalase tenant dengan fee efektif |
+| `POST` | `/api/admin/tenant-menus` | Body `{ menuId, feeOverride?, isAvailable? }`. Tambahkan menu global ke etalase |
+| `PATCH` | `/api/admin/tenant-menus/:id` | Ubah `isAvailable`, `feeOverride`, `sortOrder` |
+| `DELETE` | `/api/admin/tenant-menus/:id` | Hapus menu dari etalase. Order lama tidak terpengaruh |
+| `GET` | `/api/admin/custom-menus` | Daftar menu custom tenant |
+| `POST` | `/api/admin/custom-menus` | Body `{ name, description?, category?, price, imageUrl?, storeId? }`. Buat menu custom dan etalase otomatis |
+| `PATCH` | `/api/admin/custom-menus/:id` | Ubah menu custom milik tenant |
+| `DELETE` | `/api/admin/custom-menus/:id` | Nonaktifkan menu custom (`is_active = false`) |
+
+Aturan:
+
+- Admin tidak bisa mengubah harga atau isi menu global. Admin hanya bisa
+  menambah/menghapus dari etalase tenant dan mengatur fee.
+- `storeId` menu custom harus Toko global yang aktif, atau `null` untuk menu
+  berdiri sendiri.
+- Validasi harga minimal 0 dan nama wajib.
+
+### 5.4 Order dan Fulfillment
+
+| Method | Path | Keterangan |
+|---|---|---|
+| `GET` | `/api/admin/orders` | Filter `status`, `from`, `to`, `search`, `page`, `limit` |
+| `GET` | `/api/admin/orders/:id` | Detail order: item, payment, bukti pembelian, assignment, receipt, resi, timeline |
+| `POST` | `/api/admin/orders/:id/payments/:paymentId/verify` | Verifikasi pembayaran. Atomik membuat receipt dan resi |
+| `POST` | `/api/admin/orders/:id/payments/:paymentId/reject` | Body `{ reason }`. Tolak bukti bayar |
+| `POST` | `/api/admin/orders/:id/ready` | `PAYMENT_VERIFIED` ke `READY_TO_PROCESS` |
+| `POST` | `/api/admin/orders/:id/assign` | Body `{ assigneeUserId }`. Assign/reassign manual saat `READY_TO_PROCESS` |
+| `POST` | `/api/admin/orders/:id/start` | Admin proses sendiri. Buat assignment `SELF` dan ubah ke `IN_PROCESS` |
+| `POST` | `/api/admin/orders/:id/proof-of-purchase` | Multipart bukti pembelian. Hanya untuk assignment `SELF` yang aktif |
+| `POST` | `/api/admin/orders/:id/complete` | `PURCHASE_PROOF_UPLOADED` ke `COMPLETED` |
+| `POST` | `/api/admin/orders/:id/fail` | Body `{ reason }`. Tandai `FAILED_EXPIRED` dari status non-terminal |
+| `GET` | `/api/admin/orders/:id/receipt` | Unduh receipt |
+
+Aturan aksi:
+
+- Verify payment:
+  - Order harus `WAITING_PAYMENT`; payment harus `SUBMITTED` milik order.
+  - Payment menjadi `VERIFIED`, order menjadi `PAYMENT_VERIFIED`.
+  - Buat `receipts` dan `resi_tracking` unik.
+  - Tulis `order_status_history`.
+  - Semua dalam satu transaksi. Jika receipt gagal dibuat, batalkan semua.
+  - Bila sudah pernah diverifikasi, balas `409`.
+- Reject payment:
+  - Payment menjadi `REJECTED`, isi `rejection_reason`, `rejected_by`, `rejected_at`.
+  - Order tetap `WAITING_PAYMENT`.
+- Ready: hanya dari `PAYMENT_VERIFIED`.
+- Assign:
+  - Hanya saat `READY_TO_PROCESS` dan `allow_manual_assign = true`.
+  - Assignee wajib membership `RE_JASTIPER` aktif tenant.
+  - Assignment aktif lama dilepas menjadi `RELEASED`, lalu assignment baru dibuat.
+- Start (self):
+  - Hanya saat `READY_TO_PROCESS`.
+  - Bila sudah ada assignment aktif milik Re-Jastiper, balas `409`.
+  - Buat assignment `SELF` untuk Admin lalu ubah ke `IN_PROCESS`.
+- Upload bukti pembelian:
+  - Hanya bila assignment aktif adalah Admin sendiri.
+  - Hanya saat `IN_PROCESS` atau `PURCHASE_PROOF_UPLOADED`.
+  - Upload pertama dari `IN_PROCESS` mengubah status ke
+    `PURCHASE_PROOF_UPLOADED`.
+- Complete:
+  - Hanya dari `PURCHASE_PROOF_UPLOADED`.
+  - Wajib ada minimal satu bukti pembelian.
+  - Assignment aktif menjadi `COMPLETED`.
+- Fail:
+  - Dari semua status non-terminal.
+  - Alasan wajib. Assignment aktif menjadi `RELEASED`. Menulis history.
+
+---
+
+## 6. Re-Jastiper
+
+Semua route `/api/rejastiper/*` membutuhkan membership `RE_JASTIPER` aktif di
+tenant dari token. Akses ke order tenant lain atau order yang tidak di-assign
+mengembalikan `404`.
+
+| Method | Path | Keterangan |
+|---|---|---|
+| `GET` | `/api/rejastiper/dashboard/summary` | Ringkasan pool, order aktif, dan riwayat di tenant aktif |
+| `GET` | `/api/rejastiper/pool` | Order `READY_TO_PROCESS` tanpa assignment aktif di tenant aktif bila `allow_pool_claim = true` |
+| `POST` | `/api/rejastiper/pool/:orderId/claim` | Klaim order secara atomik |
+| `GET` | `/api/rejastiper/orders` | Order yang di-assign/diklaim ke Re-Jastiper ini di tenant aktif |
+| `GET` | `/api/rejastiper/orders/:id` | Detail order milik Re-Jastiper ini |
+| `POST` | `/api/rejastiper/orders/:id/start` | `READY_TO_PROCESS` ke `IN_PROCESS` |
+| `POST` | `/api/rejastiper/orders/:id/proof-of-purchase` | Upload bukti pembelian untuk order yang sedang dikerjakan |
+
+Aturan:
+
+- Pool hanya menampilkan ringkasan item, nomor order, dan catatan order. Nama dan
+  nomor HP customer disembunyikan sebelum klaim.
+- Claim:
+  - Cek `allow_pool_claim = true`, order `READY_TO_PROCESS` tenant aktif, belum ada
+    assignment aktif.
+  - Buat assignment `ACTIVE` dengan `source = POOL_CLAIM`, `assignee = Re-Jastiper`,
+    `assigned_by = Re-Jastiper`.
+  - Bila kalah cepat, balas `409 ORDER_ALREADY_CLAIMED`.
+- Start hanya oleh assignee aktif.
+- Upload bukti pembelian hanya oleh assignee aktif. Upload pertama mengubah status
+  ke `PURCHASE_PROOF_UPLOADED`.
+- Re-Jastiper tidak punya endpoint verify payment, complete, fail, assign,
+  QRIS, menu, atau settings tenant. Upaya akses ditolak `403`.
+
+---
+
+## 7. Super Admin
+
+Semua route `/api/super-admin/*` membutuhkan `platform_role = SUPER_ADMIN`.
+
+### 7.1 Tenant dan Domain
+
+| Method | Path | Keterangan |
+|---|---|---|
+| `GET` | `/api/super-admin/tenants` | Daftar tenant, filter status dan pencarian |
+| `POST` | `/api/super-admin/tenants` | Body `{ name, slug, description? }`. Buat tenant dan domain platform utama |
+| `GET` | `/api/super-admin/tenants/:id` | Detail tenant: profil, domain, anggota, QRIS aktif, ringkasan order |
+| `PATCH` | `/api/super-admin/tenants/:id` | Ubah nama, deskripsi, slug? Perubahan slug harus memperbarui domain platform dalam transaksi |
+| `POST` | `/api/super-admin/tenants/:id/activate` | Set tenant `ACTIVE` dan aktifkan domain utama |
+| `POST` | `/api/super-admin/tenants/:id/suspend` | Set tenant `SUSPENDED`. Storefront berhenti melayani |
+| `GET` | `/api/super-admin/tenants/:id/domains` | Daftar domain tenant |
+| `POST` | `/api/super-admin/tenants/:id/domains` | Untuk custom domain nanti. Di MVP hanya platform subdomain yang aktif |
+| `GET` | `/api/super-admin/domains` | Daftar domain platform |
+
+Aturan:
+
+- Membuat tenant otomatis membuat satu domain
+  `<slug>.<PLATFORM_BASE_DOMAIN>` bertipe `PLATFORM_SUBDOMAIN`.
+- Slug unik, valid, dan bukan slug terlarang.
+- Tenant tidak dihapus. Nonaktifkan dengan suspend.
+- Endpoint custom domain boleh ada tetapi berstatus belum diaktifkan di MVP atau
+  dibalas `501` bila belum diimplementasikan. Jangan mengklaim custom domain
+  berfungsi sebelum DNS/SSL ada.
+
+### 7.2 Toko dan Katalog Global
+
+| Method | Path | Keterangan |
+|---|---|---|
+| `GET` | `/api/super-admin/stores` | Daftar Toko global |
+| `POST` | `/api/super-admin/stores` | Body `{ name, slug, description?, address?, imageUrl? }` |
+| `PATCH` | `/api/super-admin/stores/:id` | Ubah data Toko |
+| `DELETE` | `/api/super-admin/stores/:id` | Nonaktifkan Toko (`is_active = false`) |
+| `GET` | `/api/super-admin/menus?scope=GLOBAL&storeId=&search=` | Daftar menu global |
+| `POST` | `/api/super-admin/menus` | Buat menu global. Wajib `storeId`, `name`, `price` |
+| `PATCH` | `/api/super-admin/menus/:id` | Ubah menu global aktif |
+| `DELETE` | `/api/super-admin/menus/:id` | Nonaktifkan menu global (`is_active = false`) |
+
+Aturan:
+
+- Super Admin hanya mengubah menu `GLOBAL`.
+- Perubahan harga menu global berlaku untuk order baru. Order lama memakai snapshot.
+
+### 7.3 User dan Membership
+
+| Method | Path | Keterangan |
+|---|---|---|
+| `GET` | `/api/super-admin/users` | Daftar akun staff, filter status dan pencarian |
+| `POST` | `/api/super-admin/users` | Body `{ email, password, name, phone?, platformRole? }`. Default `MEMBER` |
+| `GET` | `/api/super-admin/users/:id` | Detail akun dan membership |
+| `PATCH` | `/api/super-admin/users/:id` | Ubah nama, nomor HP, atau status |
+| `GET` | `/api/super-admin/tenants/:id/members` | Daftar membership tenant |
+| `POST` | `/api/super-admin/tenants/:id/members` | Body `{ userId, role }`. Role `ADMIN_JASTIPER` atau `RE_JASTIPER` |
+| `PATCH` | `/api/super-admin/tenants/:id/members/:membershipId` | Ubah status membership misalnya `SUSPENDED` atau `REMOVED` |
+
+Aturan:
+
+- Satu tenant hanya boleh punya satu Admin Jastiper aktif di MVP (`409` bila
+  melanggar).
+- Satu user Re-Jastiper boleh menjadi anggota beberapa tenant.
+- Membership tidak di-hard-delete bila sudah dirujuk assignment. Gunakan status.
+- Mencabut membership yang masih punya assignment aktif ditolak `409` atau
+  memerlukan pelepasan assignment dulu.
+- Super Admin tidak bisa melihat password hash.
+
+### 7.4 Monitoring Read-Only
+
+| Method | Path | Keterangan |
+|---|---|---|
+| `GET` | `/api/super-admin/monitoring/summary` | Jumlah tenant aktif, order per status, order terbaru lintas tenant |
+| `GET` | `/api/super-admin/monitoring/orders` | Filter `tenantId`, `status`, `from`, `to`, `search`, pagination |
+| `GET` | `/api/super-admin/monitoring/orders/:id` | Detail order lintas tenant tanpa aksi tulis |
+
+Aturan:
+
+- Monitoring read-only. Tidak ada endpoint Super Admin untuk verify payment,
+  complete, fail, assign, atau mengubah QRIS tenant.
+- Detail monitoring menampilkan metadata order dan status. File bukti bayar dan
+  bukti pembelian tidak diekspos secara default. Bila nanti dibutuhkan untuk
+  support, buat permission khusus dan audit akses.
+
+---
+
+## 8. Upload File
+
+| Jenis file | Disimpan di | Akses |
+|---|---|---|
+| Logo tenant, gambar menu, QRIS statis | Object storage publik atau signed URL jangka panjang | Publik sesuai storefront |
+| Bukti bayar customer | Object storage privat | Admin Jastiper tenant, customer pemilik order, pemegang token order |
+| Bukti pembelian | Object storage privat | Admin Jastiper tenant, pelaksana terkait, customer lewat tracking |
+
+Aturan upload:
+
+- Batas ukuran disepakati, misalnya 5 MB per file.
+- Tipe yang diterima: JPEG, PNG, WebP, atau PDF untuk bukti. QRIS gambar JPEG/PNG.
+- Validasi MIME dan magic bytes, bukan hanya ekstensi.
+- Nama file acak. Jangan pakai nama asli customer.
+- Jangan pernah menyajikan file privat lewat URL tanpa otorisasi.
+
+---
+
+## 9. Endpoint yang Sengaja Tidak Ada
+
+- Daftar publik tenant atau jastiper.
+- Pilih jastiper atau request jastiper tertentu.
+- CRUD aturan jastip lama (`PER_UNIT`, `PER_MULTIPLE`, `PER_ORDER`, `TIERED`).
+- POS restoran staff.
+- Verifikasi pembayaran otomatis atau callback PJSP di MVP.
+- Timeout/pembatalan otomatis order.
+- Super Admin mengubah status order atau memverifikasi pembayaran tenant.
+- Akses Re-Jastiper ke data tenant non-aktif atau tenant lain.

@@ -1,0 +1,485 @@
+# Rancangan Halaman dan Dashboard — Platform Jastip Multi-Tenant White-Label
+
+**Status**: Draft v2.0 untuk review Bos  
+**Tanggal**: 2026-12-30  
+**Pemilik**: pm / QA  
+**Induk**: `PRD.md`
+
+Dokumen ini menjelaskan halaman utama per role. Mockup visual dan design system
+baru belum dibuat. `DESIGN.md`, `apps/*/DESIGN.md`, `packages/ui/UI_RULES.md`, dan
+`design/mockups/**` yang ada sekarang milik konsep lama POS resto dan ditandai
+usang. Designer perlu mereset desain setelah PRD disetujui.
+
+Prinsip umum:
+
+- Mobile-first. Target sentuh minimal 48px. Teks dan kontras memenuhi WCAG AA.
+- Tidak ada tautan mati. Tidak ada tombol dekoratif tanpa aksi.
+- Status order memakai warna dan label konsisten di semua role.
+- Tampilkan loading state, empty state, dan error state yang jujur.
+- Angka dan total selalu dihitung server. UI hanya menampilkan hasil server atau
+  ringkasan yang jelas.
+- Tidak ada halaman publik daftar jastiper dan tidak ada fitur pilih jastiper.
+- Data pribadi customer hanya tampil ke pihak yang berhak.
+
+---
+
+## 1. Peta Aplikasi dan Host
+
+| Aplikasi | Host | Pengguna |
+|---|---|---|
+| Storefront | `<slug>.<PLATFORM_BASE_DOMAIN>` | Customer, guest |
+| Backoffice | `admin.<PLATFORM_BASE_DOMAIN>` | Admin Jastiper, Re-Jastiper, Super Admin |
+| API | `api.<PLATFORM_BASE_DOMAIN>` | Storefront dan backoffice |
+
+Rencana aplikasi di repo:
+
+- `apps/dashboard` menjadi backoffice multi-role.
+- `apps/pos` diganti menjadi `apps/storefront` untuk customer.
+- Halaman POS resto lama dihapus.
+
+---
+
+## 2. Storefront Customer
+
+Mobile-first. Navigasi utama ada di bawah atau header ringkas. Keranjang selalu
+terlihat sebagai bar sticky saat berisi item.
+
+### 2.1 `/` — Katalog Tenant
+
+Isi:
+
+- Header brand: logo, nama tenant, deskripsi singkat, kontak WhatsApp.
+- Pencarian menu.
+- Filter Toko dan kategori bila ada.
+- Grup menu per Toko atau kategori. Menu custom berdiri sendiri tetap tampil.
+- Kartu menu: gambar, nama, deskripsi, harga menu, fee jastip per item, total per
+  item, status ketersediaan.
+- Tombol tambah ke keranjang dengan pemilih jumlah.
+- Bar keranjang sticky: jumlah item dan grand total sementara, tombol ke `/cart`.
+
+State:
+
+- Kosong: tenant belum punya menu etalase. Tampil pesan jelas.
+- Tenant belum punya QRIS aktif: tampilkan pesan bahwa pemesanan belum dibuka.
+- Tenant tidak aktif atau domain tidak dikenal: halaman tidak tersedia 404.
+- Gagal memuat: pesan error dengan tombol coba lagi.
+
+### 2.2 `/cart` — Keranjang
+
+Isi:
+
+- Daftar item: nama, Toko, harga satuan, fee per item, jumlah, subtotal baris.
+- Ubah jumlah atau hapus item.
+- Ringkasan: subtotal menu, total fee jastip, grand total.
+- Tombol ke `/checkout`.
+- Catatan bahwa total final dihitung ulang server saat order dibuat.
+
+State:
+
+- Keranjang kosong: ajakan kembali ke katalog.
+
+### 2.3 `/checkout` — Checkout
+
+Isi:
+
+- Ringkasan item dan total.
+- Form customer: nama wajib, nomor HP/WhatsApp wajib, catatan opsional.
+- Bila customer sudah login, nama dan nomor HP terisi dari akun dan order
+  terhubung ke `customer_id`.
+- Guest checkout tetap bisa tanpa login. Tautan login atau buat akun tersedia
+  sebagai opsional.
+- Tombol **Buat Order**.
+- Setelah sukses, arahkan ke `/order/<accessToken>`.
+
+State:
+
+- Validasi nomor HP dan nama.
+- Bila QRIS belum aktif atau ada item tidak tersedia, server menolak dan UI
+  menampilkan alasan.
+- Mencegah double submit saat request berjalan.
+
+### 2.4 `/order/[accessToken]` — Konfirmasi dan Pembayaran Order
+
+Halaman pemilik token order. Link ini rahasia dan tidak boleh dibagikan.
+
+Isi:
+
+- Nomor order, status order, timeline singkat.
+- Daftar item, subtotal, fee jastip, grand total.
+- Saat `WAITING_PAYMENT`:
+  - nominal yang harus dibayar;
+  - gambar QRIS statis tenant dari snapshot order;
+  - nama merchant dan instruksi;
+  - tombol unduh atau simpan QRIS;
+  - form unggah bukti bayar: file gambar, nama pengirim, catatan;
+  - status payment terakhir: belum unggah, menunggu verifikasi, ditolak beserta
+    alasan;
+  - tombol **Kirim Ulang Bukti Bayar** bila payment ditolak.
+- Setelah `PAYMENT_VERIFIED` dan seterusnya:
+  - nomor resi;
+  - tombol unduh receipt;
+  - link unik tracking;
+  - status saat ini dan timeline lengkap.
+- Bila `FAILED_EXPIRED`: alasan gagal dari Admin.
+- Bila selesai: status selesai, receipt, resi.
+- Tombol refresh status.
+
+### 2.5 `/track` dan `/track/[trackingToken]` — Tracking Order
+
+Dua pintu masuk:
+
+1. `/track`: form nomor resi dan nomor HP/WhatsApp.
+2. `/track/<trackingToken>` dari link unik: token terbaca, customer tetap mengisi
+   nomor HP/WhatsApp.
+
+Setelah verifikasi cocok, tampil:
+
+- Nomor order, nomor resi, status saat ini.
+- Timeline status: waktu, status, catatan yang relevan untuk customer.
+- Receipt (unduh).
+- Bukti pembelian terbaru (sesuai keputusan A-07).
+- Alasan bila `FAILED_EXPIRED`.
+- Tanpa data order lain.
+
+State:
+
+- Nomor resi atau nomor HP tidak cocok: pesan generik, jangan bocorkan data.
+- Terlalu banyak percobaan: pesan tunggu beberapa saat (`429`).
+- Link token tidak valid atau beda tenant: halaman tidak ditemukan.
+
+### 2.6 `/account/*` — Akun Customer (Opsional)
+
+| Route | Isi |
+|---|---|
+| `/account/login` | Login dengan nomor HP atau email dan password |
+| `/account/register` | Form nama, nomor HP, email opsional, password |
+| `/account/orders` | Riwayat order milik customer di tenant ini |
+| `/account/orders/[id]` | Detail order dan receipt, status tracking |
+
+Aturan:
+
+- Akun hanya berlaku di tenant ini.
+- Riwayat hanya menampilkan order dengan `customer_id` milik customer tersebut.
+- Guest checkout sebelumnya tidak otomatis muncul di riwayat akun baru.
+
+---
+
+## 3. Backoffice — Autentikasi dan Pemilihan Tenant
+
+Host backoffice: `admin.<PLATFORM_BASE_DOMAIN>`.
+
+### 3.1 `/login`
+
+- Form email dan password.
+- Error jelas untuk kredensial salah atau akun nonaktif.
+- Tidak menampilkan pesan error sebelum submit.
+- Super Admin langsung masuk ke `/super-admin/dashboard`.
+- Admin Jastiper satu membership langsung masuk ke `/admin/dashboard`.
+- Re-Jastiper satu membership langsung masuk ke `/rejastiper/dashboard`.
+- User dengan beberapa membership diarahkan ke `/select-tenant`.
+
+### 3.2 `/select-tenant`
+
+- Daftar membership aktif: nama tenant, slug, role.
+- Pilih satu tenant.
+- Setelah memilih, token baru berisi tenant aktif dan role membership.
+- Re-Jastiper bisa membuka halaman ini lagi dari menu akun untuk pindah tenant.
+
+### 3.3 Guard Role
+
+- Layout `/admin/*` hanya untuk membership `ADMIN_JASTIPER`.
+- Layout `/rejastiper/*` hanya untuk membership `RE_JASTIPER`.
+- Layout `/super-admin/*` hanya untuk `platform_role = SUPER_ADMIN`.
+- Bila role salah, tampil halaman 403 atau redirect ke dashboard role yang benar.
+- Menu navigasi hanya menautkan route yang ada.
+
+---
+
+## 4. Dashboard Admin Jastiper (`/admin/*`)
+
+Mobile-first: navigasi bawah atau drawer untuk layar kecil. Tabel berubah menjadi
+kartu bertumpuk.
+
+### 4.1 `/admin/dashboard`
+
+Kartu ringkasan:
+
+- Order Menunggu Pembayaran.
+- Order perlu verifikasi bukti bayar.
+- Order Pembayaran Diverifikasi siap ditandai siap.
+- Order Siap Diproses.
+- Order Diproses.
+- Order Bukti Pembelian Diunggah perlu dicek.
+- Order Selesai hari ini.
+- Bila QRIS belum aktif, banner peringatan dengan tautan ke `/admin/qris`.
+- Bila menu etalase kosong, banner dengan tautan ke `/admin/menus`.
+- Aksi cepat ke daftar order terfilter.
+
+### 4.2 `/admin/orders`
+
+- Filter status, rentang tanggal, dan pencarian nomor order, nama, atau nomor HP.
+- Tab status atau dropdown status.
+- Kartu order: nomor order, nama customer, total, status, waktu, pelaksana saat
+  ini, nomor resi bila ada.
+- Pagination.
+- Klik kartu membuka `/admin/orders/[id]`.
+
+### 4.3 `/admin/orders/[id]`
+
+Bagian:
+
+- Header: nomor order, status, nominal, waktu, QRIS yang dipakai.
+- Item order: nama menu, Toko, harga, fee per item, jumlah, subtotal, catatan.
+- Kontak customer: nama, nomor HP, catatan.
+- Payment: riwayat percobaan, bukti bayar, nama pengirim, status, verifikasi/tolak.
+- Receipt dan resi: nomor, waktu, tombol unduh.
+- Assignment: pelaksana aktif, sumber, riwayat assignment.
+- Bukti pembelian: daftar file, pengunggah, waktu.
+- Timeline status.
+
+Aksi sesuai status:
+
+- `WAITING_PAYMENT`:
+  - **Verifikasi Pembayaran** (hanya untuk payment `SUBMITTED`);
+  - **Tolak Bukti Bayar** dengan alasan wajib;
+  - **Tandai Gagal/Kadaluarsa** dengan alasan wajib.
+- `PAYMENT_VERIFIED`:
+  - **Tandai Siap Diproses**;
+  - **Tandai Gagal/Kadaluarsa**.
+- `READY_TO_PROCESS`:
+  - **Proses Sendiri**;
+  - **Assign ke Re-Jastiper** dengan pilihan dari daftar Re-Jastiper aktif tenant;
+  - **Tandai Gagal/Kadaluarsa**.
+- `IN_PROCESS`:
+  - **Unggah Bukti Pembelian** bila assignment milik Admin sendiri;
+  - **Tandai Gagal/Kadaluarsa**.
+- `PURCHASE_PROOF_UPLOADED`:
+  - **Tandai Selesai**;
+  - **Unggah Bukti Tambahan** bila assignment milik Admin sendiri;
+  - **Tandai Gagal/Kadaluarsa**.
+- `COMPLETED` dan `FAILED_EXPIRED`: hanya lihat, tanpa aksi ubah status.
+
+Konfirmasi:
+
+- Aksi yang mengubah status terminal atau assign memakai dialog konfirmasi.
+- Alasan wajib untuk tolak bayar dan gagal/kadaluarsa.
+- Tampilkan error server (`409`, `400`) dengan jelas.
+
+### 4.4 `/admin/menus`
+
+Tiga bagian atau tab:
+
+1. **Etalase Tenant**
+   - Daftar menu yang dijual di tenant.
+   - Kolom: nama menu, Toko, harga katalog, fee override, fee efektif, total per
+     item, ketersediaan, urutan.
+   - Aksi: ubah ketersediaan, ubah fee override, atur urutan, hapus dari etalase.
+   - Info: fee kosong berarti memakai fee default tenant.
+2. **Katalog Global**
+   - Pencarian menu global dari Super Admin.
+   - Filter Toko dan kategori.
+   - Tombol **Tambahkan ke Etalase**.
+   - Harga global hanya baca.
+3. **Menu Custom**
+   - Daftar menu custom milik tenant.
+   - Tombol **Tambah Menu Custom**.
+   - Form: nama, deskripsi, kategori, harga, gambar, Toko opsional atau berdiri
+     sendiri.
+   - Aksi ubah dan nonaktifkan.
+   - Validasi: nama wajib, harga minimal 0, Toko harus Toko global aktif bila
+     dipilih.
+
+### 4.5 `/admin/rejastipers`
+
+- Daftar Re-Jastiper aktif di tenant: nama, email, nomor HP, jumlah order aktif.
+- Read-only di MVP. Penambahan atau pencabutan membership dikelola Super Admin
+  (lihat A-06).
+- Info cara menghubungi Super Admin untuk menambah Re-Jastiper.
+
+### 4.6 `/admin/qris`
+
+- Kartu QRIS aktif: gambar pratinjau, label, nama merchant, waktu aktif, tombol
+  **Ganti QRIS**.
+- Form unggah QRIS: gambar, label, nama merchant.
+- Konfirmasi bahwa mengganti QRIS tidak mengubah order lama yang masih menunggu
+  pembayaran.
+- Riwayat QRIS: daftar QRIS nonaktif dengan waktu aktif dan nonaktif.
+- Tombol **Aktifkan Kembali** untuk QRIS di riwayat.
+- Tidak ada fitur generate QRIS otomatis di MVP.
+
+### 4.7 `/admin/settings`
+
+- Profil dan branding: nama brand, deskripsi, logo, warna utama, kontak WhatsApp.
+- Slug dan subdomain tampil read-only. Perubahan lewat Super Admin.
+- Fee jastip default per item (Rupiah).
+- Pengaturan fulfillment: izin assign manual, izin pool klaim.
+- Ringkasan alamat storefront tenant.
+- Simpan per bagian dengan validasi.
+- Peringatan perubahan belum tersimpan.
+
+---
+
+## 5. Dashboard Re-Jastiper (`/rejastiper/*`)
+
+Mobile-first. Fokus pada order yang bisa diklaim dan order yang sedang dikerjakan.
+
+### 5.1 `/rejastiper/dashboard`
+
+- Nama tenant aktif dan tombol **Pindah Tenant** ke `/select-tenant`.
+- Kartu ringkasan: jumlah pool tersedia, order aktif saya, order selesai.
+- Bila pool klaim tidak diaktifkan tenant, tampil info bahwa pool tidak tersedia.
+- Pintasan ke `/rejastiper/pool` dan `/rejastiper/orders`.
+
+### 5.2 `/rejastiper/pool`
+
+- Daftar order `READY_TO_PROCESS` tanpa assignment di tenant aktif.
+- Kartu pool: nomor order, ringkasan item dan jumlah, catatan order, waktu masuk
+  pool. Nama dan nomor HP customer tidak ditampilkan sebelum klaim.
+- Tombol **Klaim Order**.
+- Bila klaim berhasil, arahkan ke detail order.
+- Bila `409` karena sudah diklaim, tampil pesan dan muat ulang daftar.
+- Empty state jelas.
+
+### 5.3 `/rejastiper/orders`
+
+- Filter status: aktif dan riwayat.
+- Daftar order yang di-assign manual atau diklaim.
+- Kartu: nomor order, ringkasan item, status, nomor resi bila ada.
+- Klik membuka detail.
+
+### 5.4 `/rejastiper/orders/[id]`
+
+- Header: nomor order, status, nomor resi, receipt unduh.
+- Item order, jumlah, catatan.
+- Kontak customer setelah order menjadi milik Re-Jastiper tersebut.
+- Timeline status.
+- Aksi:
+  - `READY_TO_PROCESS`: tombol **Mulai Proses**.
+  - `IN_PROCESS`: form unggah bukti pembelian.
+  - `PURCHASE_PROOF_UPLOADED`: lihat bukti, boleh unggah bukti tambahan.
+  - Status terminal: hanya lihat.
+- Tidak ada tombol verifikasi pembayaran, selesai, atau gagal.
+
+---
+
+## 6. Dashboard Super Admin (`/super-admin/*`)
+
+### 6.1 `/super-admin/dashboard`
+
+- Kartu: jumlah tenant aktif, tenant suspended, jumlah order per status lintas
+  tenant, jumlah Toko, jumlah menu global.
+- Daftar tenant terbaru.
+- Masuk ke monitoring.
+
+### 6.2 `/super-admin/tenants`
+
+- Daftar tenant: nama, slug, subdomain, status, Admin Jastiper, jumlah order,
+  QRIS aktif.
+- Tombol **Buat Tenant**.
+- Form buat tenant: nama, slug, deskripsi. Sistem membuat subdomain platform.
+- Aksi cepat aktifkan atau suspend.
+
+### 6.3 `/super-admin/tenants/[id]`
+
+Tab atau bagian:
+
+- Profil tenant: nama, slug, status, deskripsi, branding yang dipakai.
+- Domain: daftar domain, domain utama, status. Custom domain ditandai belum aktif
+  di MVP.
+- Admin Jastiper dan anggota: daftar membership, tambah membership Re-Jastiper atau
+  Admin Jastiper.
+- QRIS: status QRIS aktif (metadata saja, bukan pengelolaan).
+- Ringkasan monitoring order tenant.
+
+Aksi:
+
+- Aktifkan atau suspend tenant.
+- Ubah nama atau deskripsi.
+- Tambah atau ubah status membership.
+- Tidak ada aksi verifikasi pembayaran atau ubah status order.
+
+### 6.4 `/super-admin/domains`
+
+- Daftar semua domain platform tenant.
+- Kolom: hostname, tenant, tipe, domain utama, status.
+- Petunjuk bahwa custom domain penuh belum tersedia di MVP.
+- Validasi hostname unik saat menambah domain nanti.
+
+### 6.5 `/super-admin/stores`
+
+- Daftar Toko global.
+- Buat dan ubah Toko: nama, slug, deskripsi, alamat, gambar.
+- Nonaktifkan Toko.
+- Info dampak: Toko nonaktif menyembunyikan menu globalnya dari storefront.
+
+### 6.6 `/super-admin/catalog`
+
+- Daftar menu global dengan filter Toko, kategori, status, dan pencarian.
+- Buat dan ubah menu global: Toko wajib, nama, deskripsi, kategori, harga, gambar,
+  status aktif.
+- Harga di sini adalah harga katalog. Tenant menambah margin lewat fee jastip.
+- Nonaktifkan menu global.
+
+### 6.7 `/super-admin/users`
+
+- Daftar akun staff: nama, email, platform role, status, membership count.
+- Buat akun: email, nama, password awal, nomor HP, platform role default `MEMBER`.
+- Ubah status akun.
+- Lihat dan kelola membership tenant dari detail user atau detail tenant.
+- Tidak menampilkan password hash.
+
+### 6.8 `/super-admin/monitoring`
+
+- Ringkasan lintas tenant.
+- Daftar order: filter tenant, status, tanggal, pencarian.
+- Detail order read-only: item, status, timeline, payment status, receipt/resi
+  metadata. Tanpa aksi tulis.
+- Tidak menampilkan file bukti bayar atau bukti pembelian kecuali keputusan
+  keamanan khusus di masa depan.
+
+---
+
+## 7. Daftar Route untuk Pemeriksaan Link
+
+Rencana route yang harus konsisten saat implementasi:
+
+Storefront:
+
+- `/`
+- `/cart`
+- `/checkout`
+- `/order/[accessToken]`
+- `/track`
+- `/track/[trackingToken]`
+- `/account/login`
+- `/account/register`
+- `/account/orders`
+- `/account/orders/[id]`
+
+Backoffice:
+
+- `/login`
+- `/select-tenant`
+- `/admin/dashboard`
+- `/admin/orders`
+- `/admin/orders/[id]`
+- `/admin/menus`
+- `/admin/rejastipers`
+- `/admin/qris`
+- `/admin/settings`
+- `/rejastiper/dashboard`
+- `/rejastiper/pool`
+- `/rejastiper/orders`
+- `/rejastiper/orders/[id]`
+- `/super-admin/dashboard`
+- `/super-admin/tenants`
+- `/super-admin/tenants/[id]`
+- `/super-admin/domains`
+- `/super-admin/stores`
+- `/super-admin/catalog`
+- `/super-admin/users`
+- `/super-admin/monitoring`
+
+Route lama POS resto (`/dashboard`, `/tenants*`, `/dashboard/analytics`, POS `/`,
+POS staff flow) tidak menjadi acuan lagi. Harness links/web harus diperbarui
+mengikuti peta route baru.

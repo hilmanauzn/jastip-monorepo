@@ -1,4 +1,9 @@
 # TEST CASES — Jastip Monorepo (Kontrak PRD-01..08)
+>
+> **USANG — KONSEP LAMA POS RESTO (2026-12-30).**
+> Test case ini dibuat untuk konsep lama multi-tenant POS resto dan tidak berlaku.
+> Test case final konsep baru disusun setelah PRD baru disetujui.
+> Lihat `PRD.md`, `docs/DATA_MODEL.md`, `docs/API.md`, dan `docs/PAGES.md`.
 
 **Status**: Draft gelombang 1 — siap dieksekusi setelah arahan Bos  
 **Version**: 1.0  

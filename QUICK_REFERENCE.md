@@ -1,85 +1,77 @@
-# Quick Reference — Jastip Monorepo
+# Quick Reference — Platform Jastip Multi-Tenant White-Label
 
-## Demo Credentials
-| Role | Email | Password |
-|------|-------|----------|
-| Super Admin | admin@jastip.com | password123 |
-| Admin Toko A | admin@toko-a.com | password123 |
-| Staff Toko A | staff@toko-a.com | password123 |
-| Admin Toko B | admin@toko-b.com | password123 |
-| Staff Toko B | staff@toko-b.com | password123 |
+**Tanggal**: 2026-12-30  
+**Status**: Konsep baru, draft PRD menunggu review Bos
 
-## Dev Commands
-```bash
-cd /c/Users/Hilman\ Auzan/Documents/jastip-monorepo
+## Tautan Dokumen
 
-# Install
-pnpm install
+- `PRD.md` — kebutuhan produk dan keputusan
+- `docs/DATA_MODEL.md` — tabel, relasi, constraint, isolasi tenant
+- `docs/API.md` — endpoint dan tenant resolution
+- `docs/PAGES.md` — halaman storefront dan dashboard per role
+- `STATUS.md` — status proyek saat ini
 
-# Build all
-pnpm build
+## Konsep Inti
 
-# Backend dev (port 8080)
-cd apps/backend && pnpm dev
+- Bukan marketplace. Tidak ada daftar publik jastiper. Customer tidak memilih jastiper.
+- Setiap Admin Jastiper punya tenant, subdomain platform, dan storefront white-label.
+- Harga = harga menu + fee jastip per item.
+- Pembayaran = QRIS statis milik Admin Jastiper tenant, diverifikasi manual.
+- Verifikasi pembayaran memicu receipt dan satu nomor resi per order.
+- Pelaksana = Admin Jastiper sendiri atau Re-Jastiper (assign manual atau pool klaim).
+- Pelaksana mengunggah bukti pembelian. Customer tracking lewat link unik atau resi
+  plus verifikasi nomor HP.
+- Super Admin mengelola tenant, domain, katalog Toko dan menu global, user, dan
+  monitoring read-only.
 
-# Dashboard dev (port 3000)
-cd apps/dashboard && pnpm dev
+## Istilah
 
-# POS dev (port 3001)
-cd apps/pos && pnpm dev
+| Istilah | Arti singkat |
+|---|---|
+| Admin Jastiper | Pemilik/operator tenant. Jangan sebut "Admin Toko" |
+| Re-Jastiper | Pelaksana order opsional, bisa di beberapa tenant |
+| Super Admin | Operator platform |
+| Customer | Pembeli di storefront tenant |
+| Toko | Merchant sumber menu di katalog global |
+| Receipt | Bukti pembayaran otomatis setelah verifikasi |
+| Resi | Nomor tracking unik yang terbit bersama receipt |
 
-# Prisma
-cd packages/shared-types
-pnpm prisma generate
-pnpm prisma db push
-pnpm tsx prisma/seed.ts
-```
+## Status Order
 
-## URLs (Local Dev)
-- Backend API: http://localhost:8080
-- Dashboard: http://localhost:3000
-- POS: http://localhost:3001
-- Original FE (invoice-generator): http://localhost:4000
+1. Menunggu Pembayaran (`WAITING_PAYMENT`)
+2. Pembayaran Diverifikasi (`PAYMENT_VERIFIED`)
+3. Siap Diproses (`READY_TO_PROCESS`)
+4. Diproses (`IN_PROCESS`)
+5. Bukti Pembelian Diunggah (`PURCHASE_PROOF_UPLOADED`)
+6. Selesai (`COMPLETED`)
+7. Gagal/Kadaluarsa (`FAILED_EXPIRED`)
 
-## Package Structure
-```
-apps/
-  backend/     # Express + Prisma
-  dashboard/   # Next.js (admin.jastip.com)
-  pos/         # Next.js (toko-a.jastip.com, toko-b.jastip.com)
-packages/
-  shared-types/   # Prisma schema + types + seed
-  ui/             # React components
-  api-client/     # Axios + React Query hooks
-  auth/           # JWT + bcrypt + RBAC
-  config/         # Shared tooling configs
-```
+Aturan penting:
 
-## Deploy Targets
-| App | Platform | Domain |
-|-----|----------|--------|
-| Backend | Fly.io | api.jastip.com |
-| Dashboard | Vercel | admin.jastip.com |
-| POS | Vercel | toko-a.jastip.com, toko-b.jastip.com |
+- Tidak ada timeout otomatis. Admin Jastiper menandai Gagal/Kadaluarsa manual.
+- Hanya Admin Jastiper yang boleh verifikasi bayar, tandai siap, selesaikan, dan
+  tandai gagal.
+- Re-Jastiper hanya mulai proses dan unggah bukti pembelian untuk order yang
+  di-assign/diklaim di tenant aktif.
+- Super Admin tidak boleh mengubah status order tenant.
 
-## Key Fixes Applied (Oct 2025)
-1. Added `@types/node` to api-client and ui packages
-2. Fixed import paths (`./client` to `../client`)
-3. Made enums accept `string` for Prisma compatibility
-4. Added explicit `Router` type annotations
-5. Fixed `settings` JSON stringification in tenants routes
-6. Inlined utils in orders.ts (removed @jastip/ui dep from backend)
-7. Fixed Select component `onValueChange` prop
-8. Added Suspense boundaries for login pages
-9. Fixed tailwind.config.ts relative imports
-10. Added DOM types to tsconfig.base.json
+## Role dan Akses
 
-## Next Priority
-1. `fly apps create jastip-backend-multi`
-2. `fly volumes create data --size 1 --app jastip-backend-multi`
-3. Set Fly.io secrets (DATABASE_URL, JWT_SECRET, CORS_ORIGIN)
-4. `fly deploy --app jastip-backend-multi`
-5. Deploy dashboard and POS to Vercel
-6. Configure custom domains
-7. Set GitHub Actions secrets
-8. Test full multi-tenant flow
+- `SUPER_ADMIN`: platform role di `users`, tanpa membership tenant.
+- `ADMIN_JASTIPER`: satu membership aktif per tenant di MVP.
+- `RE_JASTIPER`: membership aktif di satu atau beberapa tenant, pilih tenant aktif
+  setelah login.
+- Customer: akun per tenant atau guest checkout.
+
+## Rencana Aplikasi
+
+- `apps/dashboard` → backoffice multi-role (Super Admin, Admin Jastiper, Re-Jastiper).
+- `apps/pos` → diganti `apps/storefront` untuk customer.
+- `apps/backend` → Express, Prisma, PostgreSQL, direset ke kontrak baru.
+
+## Catatan
+
+Kode dan dokumen lama (`PRD-01..08`, `WORK_PLAN.md`, `TEST_CASES.md`,
+`PROJECT_PLAN.md`, `DESIGN*.md`, `design/mockups/**`) berasal dari konsep POS resto
+dan ditandai USANG. Jangan memakai kredensial atau seed lama sebagai acuan produk
+baru.

@@ -1,4 +1,8 @@
 # Jastip Monorepo — Project Plan and Progress Documentation
+>
+> **USANG — KONSEP LAMA POS RESTO (2026-12-30).**
+> Rencana proyek ini dibuat untuk konsep lama multi-tenant POS resto dan tidak
+> berlaku. Lihat `STATUS.md`, `PRD.md`, dan dokumen turunannya untuk status baru.
 
 **Last Updated**: 2025-10-27  
 **Monorepo Path**: `C:/Users/Hilman Auzan/Documents/jastip-monorepo`

@@ -1,4 +1,10 @@
 # WORK PLAN — Jastip Monorepo
+>
+> **USANG — KONSEP LAMA POS RESTO (2026-12-30).**
+> Rencana kerja, prioritas, dan keputusan K1-K5 di dokumen ini dibuat untuk
+> konsep lama multi-tenant POS resto dan tidak berlaku.
+> Konsep produk sudah direset menjadi platform multi-tenant white-label jastip.
+> Lihat `PRD.md`, `docs/DATA_MODEL.md`, `docs/API.md`, dan `docs/PAGES.md`.
 
 **Status**: Approved (keputusan Bos 2026-12-30; commit lokal `feature/pm`)  
 **Version**: 1.2  

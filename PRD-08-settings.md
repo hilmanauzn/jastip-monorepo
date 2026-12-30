@@ -1,4 +1,9 @@
 # PRD-08: Settings and Configuration
+>
+> **USANG — KONSEP LAMA POS RESTO (2026-12-30).**
+> Dokumen ini dibuat untuk konsep lama multi-tenant POS resto dan tidak berlaku.
+> Konsep produk sudah direset menjadi platform multi-tenant white-label jastip.
+> Lihat `PRD.md`, `docs/DATA_MODEL.md`, `docs/API.md`, dan `docs/PAGES.md`.
 
 **Domain**: Settings (Tenant and App Configuration)  
 **Status**: Backend Done, Dashboard UI 404 (`/dashboard/settings`), POS Settings Missing  

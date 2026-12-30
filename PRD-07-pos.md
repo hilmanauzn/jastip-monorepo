@@ -1,4 +1,9 @@
 # PRD-07: POS (Point of Sale)
+>
+> **USANG — KONSEP LAMA POS RESTO (2026-12-30).**
+> Dokumen ini dibuat untuk konsep lama multi-tenant POS resto dan tidak berlaku.
+> Konsep produk sudah direset menjadi platform multi-tenant white-label jastip.
+> Lihat `PRD.md`, `docs/DATA_MODEL.md`, `docs/API.md`, dan `docs/PAGES.md`.
 
 **Domain**: POS — Customer-Facing Ordering  
 **Status**: Backend Done, POS UI Core Done, Tenant Resolution Missing, Dashboard Integration Missing  

@@ -1,4 +1,9 @@
 # PRD-01: Auth and RBAC (Authentication and Role-Based Access Control)
+>
+> **USANG — KONSEP LAMA POS RESTO (2026-12-30).**
+> Dokumen ini dibuat untuk konsep lama multi-tenant POS resto dan tidak berlaku.
+> Konsep produk sudah direset menjadi platform multi-tenant white-label jastip.
+> Lihat `PRD.md`, `docs/DATA_MODEL.md`, `docs/API.md`, dan `docs/PAGES.md`.
 
 **Domain**: Auth and RBAC  
 **Status**: Backend Done, Dashboard Login Done, POS Login Done  

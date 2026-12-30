@@ -1,4 +1,9 @@
 # PRD-06: Analytics and Reporting
+>
+> **USANG — KONSEP LAMA POS RESTO (2026-12-30).**
+> Dokumen ini dibuat untuk konsep lama multi-tenant POS resto dan tidak berlaku.
+> Konsep produk sudah direset menjadi platform multi-tenant white-label jastip.
+> Lihat `PRD.md`, `docs/DATA_MODEL.md`, `docs/API.md`, dan `docs/PAGES.md`.
 
 **Domain**: Analytics (Insights and Decision Support)  
 **Status**: Backend Done, Dashboard UI 404 (`/dashboard/analytics`), Dashboard Overview Partial, POS N/A  
