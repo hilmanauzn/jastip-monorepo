@@ -65,19 +65,24 @@ Reset kode, schema, seed, dan harness dilakukan setelah PRD disetujui.
 - Pemeriksaan yang dilakukan: tautan dokumen internal, konsistensi istilah,
   kelengkapan 13 keputusan Bos, dan larangan istilah lama.
 
+## Keputusan yang Sudah Dijawab Bos
+
+- **Fee jastip (2026-12-30)**: flat Rupiah per unit quantity, satu nilai per tenant.
+  Harga asli menu dan fee jastip ditampilkan terpisah.
+- **Receipt (2026-12-30)**: output gambar (PNG), bukan PDF, memakai generator
+  receipt yang sudah ada di repo.
+
 ## Keputusan yang Dibutuhkan dari Bos
 
 Rincian ada di `PRD.md` §11.1:
 
-1. Model fee jastip per item: flat per unit dengan default tenant dan override per
-   menu (rekomendasi), atau persen/per baris.
-2. Verifikasi nomor HP untuk tracking: cocokkan nomor lengkap tanpa OTP
+1. Verifikasi nomor HP untuk tracking: cocokkan nomor lengkap tanpa OTP
    (rekomendasi), atau OTP WhatsApp sekarang.
-3. Package receipt: boleh memilih generator PDF server-side setelah evaluasi
-   referensi `receipt-generator`.
-4. Pengelolaan membership Re-Jastiper: Super Admin saja (rekomendasi), atau Admin
+2. Generator receipt gambar: mohon tunjukkan path/nama generator yang dimaksud
+   (repo baru terlihat punya komponen receipt HTML `PrintReceipt`/`ReceiptPreview`).
+3. Pengelolaan membership Re-Jastiper: Super Admin saja (rekomendasi), atau Admin
    Jastiper boleh mengundang.
-5. Tampilan bukti pembelian ke customer: gambar di tracking (rekomendasi dengan
+4. Tampilan bukti pembelian ke customer: gambar di tracking (rekomendasi dengan
    peringatan privasi), atau status saja.
 
 ## Langkah Berikutnya

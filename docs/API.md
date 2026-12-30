@@ -179,15 +179,15 @@ Semua route di bawah ini memakai tenant dari resolusi host.
 | `POST` | `/api/storefront/orders` | Publik atau customer | Buat order |
 | `GET` | `/api/storefront/orders/:accessToken` | Pemegang token order | Ringkasan order, status, timeline, QRIS, payment, receipt, resi |
 | `POST` | `/api/storefront/orders/:accessToken/payments` | Pemegang token order | Unggah bukti bayar |
-| `GET` | `/api/storefront/orders/:accessToken/receipt` | Pemegang token order | Unduh receipt bila sudah terbit |
+| `GET` | `/api/storefront/orders/:accessToken/receipt` | Pemegang token order | Unduh receipt gambar (PNG) bila sudah terbit |
 
 Detail katalog:
 
 - Setiap item mengembalikan `menuId`, `name`, `description`, `imageUrl`,
-  `category`, `store` (bila ada), `price`, `jastipFeePerItem`, `totalPerItem`,
-  `isAvailable`.
-- `price` berasal dari `menus.price`. `jastipFeePerItem` berasal dari fee efektif
-  tenant. `totalPerItem = price + jastipFeePerItem`.
+  `category`, `store` (bila ada), `price`, `jastipFeePerItem`, `isAvailable`.
+- `price` berasal dari `menus.price`. `jastipFeePerItem` berasal dari
+  `tenants.jastip_fee_per_item`. API tidak mengirim satu harga gabungan; UI wajib
+  menampilkan harga menu dan fee jastip secara terpisah.
 - Hanya menu `is_active`, `tenant_menus.is_available`, dan store aktif.
 
 Detail buat order:
@@ -279,8 +279,8 @@ dari token. Tenant lain di body atau query diabaikan.
 
 | Method | Path | Keterangan |
 |---|---|---|
-| `GET` | `/api/admin/tenant` | Profil tenant, branding, fee default, flag assign/pool |
-| `PATCH` | `/api/admin/tenant` | Ubah nama, deskripsi, logo, warna, kontak, fee default, `allow_manual_assign`, `allow_pool_claim` |
+| `GET` | `/api/admin/tenant` | Profil tenant, branding, fee jastip flat per unit, flag assign/pool |
+| `PATCH` | `/api/admin/tenant` | Ubah nama, deskripsi, logo, warna, kontak, `jastipFeePerItem`, `allow_manual_assign`, `allow_pool_claim` |
 | `GET` | `/api/admin/members?role=RE_JASTIPER` | Daftar Re-Jastiper aktif di tenant |
 | `GET` | `/api/admin/dashboard/summary` | Jumlah order per status dan ringkasan hari ini |
 
@@ -288,7 +288,8 @@ Aturan:
 
 - Admin tidak bisa mengubah `slug`, `status` tenant, atau domain. Itu wewenang
   Super Admin.
-- Fee default minimal 0. Perubahan fee tidak mengubah order lama.
+- `jastipFeePerItem` minimal 0 dan berlaku untuk semua menu tenant di MVP.
+  Perubahan fee tidak mengubah order lama.
 
 ### 5.2 QRIS Tenant
 
@@ -309,9 +310,9 @@ Aturan:
 | Method | Path | Keterangan |
 |---|---|---|
 | `GET` | `/api/admin/global-menus?search=&storeId=` | Cari menu global aktif untuk ditambahkan |
-| `GET` | `/api/admin/tenant-menus` | Daftar etalase tenant dengan fee efektif |
-| `POST` | `/api/admin/tenant-menus` | Body `{ menuId, feeOverride?, isAvailable? }`. Tambahkan menu global ke etalase |
-| `PATCH` | `/api/admin/tenant-menus/:id` | Ubah `isAvailable`, `feeOverride`, `sortOrder` |
+| `GET` | `/api/admin/tenant-menus` | Daftar etalase tenant dengan `price` dan `jastipFeePerItem` dari tenant |
+| `POST` | `/api/admin/tenant-menus` | Body `{ menuId, isAvailable? }`. Tambahkan menu global ke etalase |
+| `PATCH` | `/api/admin/tenant-menus/:id` | Ubah `isAvailable`, `sortOrder` |
 | `DELETE` | `/api/admin/tenant-menus/:id` | Hapus menu dari etalase. Order lama tidak terpengaruh |
 | `GET` | `/api/admin/custom-menus` | Daftar menu custom tenant |
 | `POST` | `/api/admin/custom-menus` | Body `{ name, description?, category?, price, imageUrl?, storeId? }`. Buat menu custom dan etalase otomatis |
@@ -332,7 +333,7 @@ Aturan:
 |---|---|---|
 | `GET` | `/api/admin/orders` | Filter `status`, `from`, `to`, `search`, `page`, `limit` |
 | `GET` | `/api/admin/orders/:id` | Detail order: item, payment, bukti pembelian, assignment, receipt, resi, timeline |
-| `POST` | `/api/admin/orders/:id/payments/:paymentId/verify` | Verifikasi pembayaran. Atomik membuat receipt dan resi |
+| `POST` | `/api/admin/orders/:id/payments/:paymentId/verify` | Verifikasi pembayaran. Atomik membuat receipt gambar (PNG) dan resi |
 | `POST` | `/api/admin/orders/:id/payments/:paymentId/reject` | Body `{ reason }`. Tolak bukti bayar |
 | `POST` | `/api/admin/orders/:id/ready` | `PAYMENT_VERIFIED` ke `READY_TO_PROCESS` |
 | `POST` | `/api/admin/orders/:id/assign` | Body `{ assigneeUserId }`. Assign/reassign manual saat `READY_TO_PROCESS` |
@@ -340,14 +341,14 @@ Aturan:
 | `POST` | `/api/admin/orders/:id/proof-of-purchase` | Multipart bukti pembelian. Hanya untuk assignment `SELF` yang aktif |
 | `POST` | `/api/admin/orders/:id/complete` | `PURCHASE_PROOF_UPLOADED` ke `COMPLETED` |
 | `POST` | `/api/admin/orders/:id/fail` | Body `{ reason }`. Tandai `FAILED_EXPIRED` dari status non-terminal |
-| `GET` | `/api/admin/orders/:id/receipt` | Unduh receipt |
+| `GET` | `/api/admin/orders/:id/receipt` | Unduh receipt gambar (PNG) |
 
 Aturan aksi:
 
 - Verify payment:
   - Order harus `WAITING_PAYMENT`; payment harus `SUBMITTED` milik order.
   - Payment menjadi `VERIFIED`, order menjadi `PAYMENT_VERIFIED`.
-  - Buat `receipts` dan `resi_tracking` unik.
+  - Buat `receipts` (gambar PNG) dan `resi_tracking` unik.
   - Tulis `order_status_history`.
   - Semua dalam satu transaksi. Jika receipt gagal dibuat, batalkan semua.
   - Bila sudah pernah diverifikasi, balas `409`.
@@ -510,6 +511,7 @@ Aturan upload:
 
 - Batas ukuran disepakati, misalnya 5 MB per file.
 - Tipe yang diterima: JPEG, PNG, WebP, atau PDF untuk bukti. QRIS gambar JPEG/PNG.
+  Receipt keluar sebagai PNG, bukan PDF.
 - Validasi MIME dan magic bytes, bukan hanya ekstensi.
 - Nama file acak. Jangan pakai nama asli customer.
 - Jangan pernah menyajikan file privat lewat URL tanpa otorisasi.

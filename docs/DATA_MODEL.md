@@ -90,7 +90,7 @@ Satu tenant adalah satu brand usaha jastip milik Admin Jastiper.
 | `logo_url` | text | Nullable |
 | `primary_color` | text | Nullable, hex warna brand |
 | `contact_whatsapp` | text | Nullable, kontak customer |
-| `default_jastip_fee_per_item` | integer | Wajib, default 0, minimal 0, Rupiah per unit item |
+| `jastip_fee_per_item` | integer | Wajib, default 0, minimal 0, Rupiah flat per unit item. Satu nilai per tenant di MVP |
 | `allow_manual_assign` | boolean | Wajib, default `true` |
 | `allow_pool_claim` | boolean | Wajib, default `true` |
 | `settings` | jsonb | Nullable, preferensi tampilan non-kritis |
@@ -251,7 +251,8 @@ Constraint:
 
 ### 3.7 `tenant_menus`
 
-Etalase menu yang dijual satu tenant, termasuk fee jastip per item.
+Etalase menu yang dijual satu tenant. Fee jastip tidak disimpan per menu;
+fee berasal dari `tenants.jastip_fee_per_item`.
 
 | Kolom | Tipe | Aturan |
 |---|---|---|
@@ -259,7 +260,6 @@ Etalase menu yang dijual satu tenant, termasuk fee jastip per item.
 | `tenant_id` | text FK `tenants.id` | Wajib |
 | `menu_id` | text FK `menus.id` | Wajib |
 | `is_available` | boolean | Default `true` |
-| `fee_override` | integer | Nullable, minimal 0, Rupiah per unit item |
 | `sort_order` | integer | Default 0 |
 | `created_at` | timestamptz | Default now |
 | `updated_at` | timestamptz | Wajib |
@@ -270,8 +270,10 @@ Constraint:
 - `INDEX (menu_id)`.
 - Aturan aplikasi: menu harus `GLOBAL` yang aktif atau `TENANT_CUSTOM` milik
   tenant yang sama.
-- Fee efektif = `COALESCE(fee_override, tenants.default_jastip_fee_per_item)`.
+- Fee efektif = `tenants.jastip_fee_per_item` (flat Rupiah per unit quantity).
 - Harga jual item = `menus.price` (tidak ada override harga; margin hanya fee).
+- UI wajib menampilkan harga menu dan fee jastip secara terpisah, bukan satu
+  harga gabungan.
 - Saat Admin membuat menu custom, sistem membuat baris `tenant_menus` otomatis
   dalam transaksi yang sama.
 - Storefront hanya menampilkan baris dengan `tenant_menus.is_available = true`,
@@ -433,9 +435,9 @@ Receipt otomatis yang dibuat setelah verifikasi pembayaran.
 | `payment_id` | text FK `payments.id` | Wajib, unik |
 | `receipt_number` | text | Wajib, unik global, format `RCP-YYYYMMDD-XXXXXX` |
 | `generated_at` | timestamptz | Default now |
-| `file_url` | text | Wajib setelah file berhasil dibuat |
-| `file_name` | text | Wajib |
-| `mime_type` | text | Wajib, misalnya `application/pdf` |
+| `file_url` | text | Wajib setelah gambar receipt berhasil dibuat |
+| `file_name` | text | Wajib, berekstensi `.png` |
+| `mime_type` | text | Wajib `image/png`. Output berupa gambar, bukan PDF |
 | `payload` | jsonb | Wajib, snapshot data receipt |
 | `created_at` | timestamptz | Default now |
 

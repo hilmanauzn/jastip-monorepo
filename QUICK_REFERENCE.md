@@ -15,7 +15,8 @@
 
 - Bukan marketplace. Tidak ada daftar publik jastiper. Customer tidak memilih jastiper.
 - Setiap Admin Jastiper punya tenant, subdomain platform, dan storefront white-label.
-- Harga = harga menu + fee jastip per item.
+- Harga = harga menu + fee jastip flat Rupiah per unit. Harga menu dan fee jastip
+  selalu ditampilkan terpisah.
 - Pembayaran = QRIS statis milik Admin Jastiper tenant, diverifikasi manual.
 - Verifikasi pembayaran memicu receipt dan satu nomor resi per order.
 - Pelaksana = Admin Jastiper sendiri atau Re-Jastiper (assign manual atau pool klaim).
@@ -33,7 +34,7 @@
 | Super Admin | Operator platform |
 | Customer | Pembeli di storefront tenant |
 | Toko | Merchant sumber menu di katalog global |
-| Receipt | Bukti pembayaran otomatis setelah verifikasi |
+| Receipt | Bukti pembayaran otomatis berupa gambar PNG setelah verifikasi |
 | Resi | Nomor tracking unik yang terbit bersama receipt |
 
 ## Status Order

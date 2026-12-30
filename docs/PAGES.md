@@ -52,8 +52,9 @@ Isi:
 - Pencarian menu.
 - Filter Toko dan kategori bila ada.
 - Grup menu per Toko atau kategori. Menu custom berdiri sendiri tetap tampil.
-- Kartu menu: gambar, nama, deskripsi, harga menu, fee jastip per item, total per
-  item, status ketersediaan.
+- Kartu menu: gambar, nama, deskripsi, harga asli menu dan fee jastip per unit
+  ditampilkan terpisah, status ketersediaan. Jangan menggabungkan keduanya menjadi
+  satu harga.
 - Tombol tambah ke keranjang dengan pemilih jumlah.
 - Bar keranjang sticky: jumlah item dan grand total sementara, tombol ke `/cart`.
 
@@ -68,7 +69,8 @@ State:
 
 Isi:
 
-- Daftar item: nama, Toko, harga satuan, fee per item, jumlah, subtotal baris.
+- Daftar item: nama, Toko, harga satuan menu, fee jastip per unit, jumlah.
+  Harga menu dan fee jastip tampil terpisah.
 - Ubah jumlah atau hapus item.
 - Ringkasan: subtotal menu, total fee jastip, grand total.
 - Tombol ke `/checkout`.
@@ -105,7 +107,8 @@ Halaman pemilik token order. Link ini rahasia dan tidak boleh dibagikan.
 Isi:
 
 - Nomor order, status order, timeline singkat.
-- Daftar item, subtotal, fee jastip, grand total.
+- Daftar item dengan harga menu dan fee jastip terpisah, subtotal menu, total fee
+  jastip, grand total.
 - Saat `WAITING_PAYMENT`:
   - nominal yang harus dibayar;
   - gambar QRIS statis tenant dari snapshot order;
@@ -117,7 +120,7 @@ Isi:
   - tombol **Kirim Ulang Bukti Bayar** bila payment ditolak.
 - Setelah `PAYMENT_VERIFIED` dan seterusnya:
   - nomor resi;
-  - tombol unduh receipt;
+  - tombol unduh receipt gambar (PNG);
   - link unik tracking;
   - status saat ini dan timeline lengkap.
 - Bila `FAILED_EXPIRED`: alasan gagal dari Admin.
@@ -136,7 +139,7 @@ Setelah verifikasi cocok, tampil:
 
 - Nomor order, nomor resi, status saat ini.
 - Timeline status: waktu, status, catatan yang relevan untuk customer.
-- Receipt (unduh).
+- Receipt gambar (PNG, unduh).
 - Bukti pembelian terbaru (sesuai keputusan A-07).
 - Alasan bila `FAILED_EXPIRED`.
 - Tanpa data order lain.
@@ -229,10 +232,11 @@ Kartu ringkasan:
 Bagian:
 
 - Header: nomor order, status, nominal, waktu, QRIS yang dipakai.
-- Item order: nama menu, Toko, harga, fee per item, jumlah, subtotal, catatan.
+- Item order: nama menu, Toko, harga menu, fee jastip per unit, jumlah, subtotal.
+  Harga menu dan fee jastip ditampilkan terpisah.
 - Kontak customer: nama, nomor HP, catatan.
 - Payment: riwayat percobaan, bukti bayar, nama pengirim, status, verifikasi/tolak.
-- Receipt dan resi: nomor, waktu, tombol unduh.
+- Receipt dan resi: nomor, waktu, pratinjau dan tombol unduh receipt gambar (PNG).
 - Assignment: pelaksana aktif, sumber, riwayat assignment.
 - Bukti pembelian: daftar file, pengunggah, waktu.
 - Timeline status.
@@ -271,10 +275,10 @@ Tiga bagian atau tab:
 
 1. **Etalase Tenant**
    - Daftar menu yang dijual di tenant.
-   - Kolom: nama menu, Toko, harga katalog, fee override, fee efektif, total per
-     item, ketersediaan, urutan.
-   - Aksi: ubah ketersediaan, ubah fee override, atur urutan, hapus dari etalase.
-   - Info: fee kosong berarti memakai fee default tenant.
+   - Kolom: nama menu, Toko, harga katalog, fee jastip tenant, ketersediaan,
+     urutan. Harga menu dan fee jastip tampil terpisah.
+   - Aksi: ubah ketersediaan, atur urutan, hapus dari etalase.
+   - Info: fee jastip mengikuti pengaturan tenant di `/admin/settings`.
 2. **Katalog Global**
    - Pencarian menu global dari Super Admin.
    - Filter Toko dan kategori.
@@ -311,7 +315,7 @@ Tiga bagian atau tab:
 
 - Profil dan branding: nama brand, deskripsi, logo, warna utama, kontak WhatsApp.
 - Slug dan subdomain tampil read-only. Perubahan lewat Super Admin.
-- Fee jastip default per item (Rupiah).
+- Fee jastip flat per item (Rupiah). Satu nilai untuk semua menu tenant di MVP.
 - Pengaturan fulfillment: izin assign manual, izin pool klaim.
 - Ringkasan alamat storefront tenant.
 - Simpan per bagian dengan validasi.

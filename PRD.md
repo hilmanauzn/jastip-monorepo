@@ -73,11 +73,11 @@ tidak ada fitur customer memilih jastiper.
 | 4 | QRIS per tenant | Satu QRIS aktif per tenant di MVP. Boleh diganti dengan riwayat tersimpan. Skema siap multi-QRIS. |
 | 5 | Assign order | Assign manual oleh Admin Jastiper dan pool klaim oleh Re-Jastiper. Diatur per tenant. |
 | 6 | Cakupan Re-Jastiper | Satu akun bisa tergabung di beberapa tenant. Pilih tenant aktif setelah login. Isolasi data per tenant aktif. |
-| 7 | Receipt | Sistem generate receipt otomatis setelah Admin Jastiper memverifikasi pembayaran. Package `receipt-generator` dicari dan dievaluasi nanti. |
+| 7 | Receipt | Sistem generate receipt otomatis setelah Admin Jastiper memverifikasi pembayaran. Output gambar (PNG), bukan PDF, memakai generator receipt yang sudah ada di repo. |
 | 8 | Nomor resi | Satu nomor resi per order, dibuat otomatis saat pembayaran diverifikasi. Dipakai untuk tracking customer dan referensi unggah bukti pembelian. |
 | 9 | Customer | Guest checkout plus opsi buat akun. Tracking lewat link unik dan nomor resi dengan verifikasi nomor HP/WhatsApp. Detail teknis diverifikasi saat desain. |
 | 10 | `settlement_accounts` | Disiapkan di skema MVP sebagai fondasi integrasi PJSP. Fitur generate QRIS belum ada di MVP. |
-| 11 | Fee jastip | Dihitung per item. Detail nominal per item dikonfirmasi saat PRD (lihat §11 A-01). |
+| 11 | Fee jastip | Flat Rupiah per unit quantity. Satu nilai per tenant di MVP. Tampilan selalu memisahkan harga menu asli dan fee jastip. |
 | 12 | Relasi toko-menu-tenant | Satu tenant boleh menjual menu dari banyak toko (katalog global). Harga ikut katalog, margin lewat fee jastip per item. Menu custom boleh berdiri sendiri atau terkait toko. |
 | 13 | Gagal/Kadaluarsa | Tidak ada batas waktu otomatis. Admin Jastiper menandai Gagal/Kadaluarsa secara manual. |
 
@@ -119,14 +119,14 @@ yang bisa diamati.
 |---|---|---|
 | C-01 | Sebagai customer, saya buka domain tenant dan melihat brand, logo, deskripsi, serta katalog menu tenant. | Wajib MVP |
 | C-02 | Sebagai customer, saya melihat menu dari beberapa Toko dan menu custom tenant dalam satu storefront. | Wajib MVP |
-| C-03 | Sebagai customer, saya melihat harga menu, fee jastip per item, dan total per item sebelum checkout. | Wajib MVP |
+| C-03 | Sebagai customer, saya melihat harga asli menu dan fee jastip per item secara terpisah sebelum checkout. | Wajib MVP |
 | C-04 | Sebagai customer, saya mengatur jumlah item di keranjang dan melihat subtotal, total fee jastip, dan grand total. | Wajib MVP |
 | C-05 | Sebagai customer tanpa akun, saya checkout sebagai guest dengan nama, nomor HP/WhatsApp, dan catatan. | Wajib MVP |
 | C-06 | Sebagai customer, saya bisa membuat akun tenant dan login untuk melihat riwayat order saya. | Wajib MVP |
 | C-07 | Sebagai customer, setelah checkout saya melihat nomor order, total tagihan, QRIS statis tenant, dan instruksi pembayaran. | Wajib MVP |
 | C-08 | Sebagai customer, saya mengunggah bukti bayar dan mengisi nama pengirim sebelum Admin Jastiper memverifikasi. | Wajib MVP |
 | C-09 | Sebagai customer, saya melihat status order, alasan penolakan bukti bayar, dan bisa mengunggah ulang bukti bayar. | Wajib MVP |
-| C-10 | Sebagai customer, setelah pembayaran diverifikasi saya melihat receipt dan nomor resi saya. | Wajib MVP |
+| C-10 | Sebagai customer, setelah pembayaran diverifikasi saya melihat receipt gambar dan nomor resi saya. | Wajib MVP |
 | C-11 | Sebagai customer, saya melacak order lewat link unik, atau lewat nomor resi dan verifikasi nomor HP/WhatsApp. | Wajib MVP |
 | C-12 | Sebagai customer, saya melihat timeline status order dan bukti pembelian yang diunggah pelaksana. | Wajib MVP |
 | C-13 | Sebagai customer, saya melihat alasan bila order ditandai Gagal/Kadaluarsa. | Wajib MVP |
@@ -138,13 +138,13 @@ yang bisa diamati.
 |---|---|---|
 | AJ-01 | Sebagai Admin Jastiper, saya login ke dashboard tenant dan hanya melihat data tenant saya. | Wajib MVP |
 | AJ-02 | Sebagai Admin Jastiper, saya mengatur nama brand, logo, warna, deskripsi, dan kontak WhatsApp storefront. | Wajib MVP |
-| AJ-03 | Sebagai Admin Jastiper, saya mengatur fee jastip default per item dan override fee untuk menu tertentu. | Wajib MVP |
+| AJ-03 | Sebagai Admin Jastiper, saya mengatur fee jastip flat Rupiah per unit untuk tenant saya. | Wajib MVP |
 | AJ-04 | Sebagai Admin Jastiper, saya memilih menu global dari katalog Super Admin untuk dijual di etalase tenant saya. | Wajib MVP |
 | AJ-05 | Sebagai Admin Jastiper, saya menambah, mengubah, dan menonaktifkan menu custom milik tenant. Menu custom boleh terkait Toko atau berdiri sendiri. | Wajib MVP |
 | AJ-06 | Sebagai Admin Jastiper, saya mengunggah QRIS statis aktif dan menggantinya. QRIS lama tetap tersimpan sebagai riwayat. | Wajib MVP |
 | AJ-07 | Sebagai Admin Jastiper, saya melihat akses daftar order tenant dengan filter status, tanggal, dan pencarian. | Wajib MVP |
 | AJ-08 | Sebagai Admin Jastiper, saya memverifikasi atau menolak bukti bayar customer secara manual. | Wajib MVP |
-| AJ-09 | Sebagai Admin Jastiper, setelah pembayaran diverifikasi sistem membuat receipt dan nomor resi otomatis untuk order. | Wajib MVP |
+| AJ-09 | Sebagai Admin Jastiper, setelah pembayaran diverifikasi sistem membuat receipt gambar dan nomor resi otomatis untuk order. | Wajib MVP |
 | AJ-10 | Sebagai Admin Jastiper, saya menandai order siap diproses setelah pembayaran diverifikasi. | Wajib MVP |
 | AJ-11 | Sebagai Admin Jastiper, saya meng-assign order ke Re-Jastiper di tenant saya atau memproses order sendiri. | Wajib MVP |
 | AJ-12 | Sebagai Admin Jastiper yang memproses sendiri, saya menandai order Diproses dan mengunggah bukti pembelian. | Wajib MVP |
@@ -198,9 +198,9 @@ yang bisa diamati.
 1. Customer membuka `https://<slug>.<PLATFORM_BASE_DOMAIN>`.
    Backend/storefront me-resolve host ke `domains.hostname` lalu ke tenant aktif.
    Jika tenant tidak ada atau tidak aktif, tampil halaman tidak tersedia.
-2. Customer melihat katalog etalase tenant. Harga tiap item adalah `menus.price`
-   ditambah fee jastip efektif per item. Fee efektif berasal dari `fee_override`
-   pada `tenant_menus`, atau fee default tenant bila override kosong.
+2. Customer melihat katalog etalase tenant. UI menampilkan harga asli menu
+   (`menus.price`) dan fee jastip per unit secara terpisah, tidak digabung menjadi
+   satu harga. Fee jastip diambil dari `tenants.jastip_fee_per_item`.
 3. Customer menambah item ke keranjang. Customer bisa checkout sebagai guest atau
    login/membuat akun customer tenant.
 4. Customer mengisi nama, nomor HP/WhatsApp, dan catatan, lalu submit order.
@@ -212,8 +212,8 @@ yang bisa diamati.
 6. Customer membayar lewat QRIS tersebut, lalu mengunggah bukti bayar dan nama
    pengirim. Order tetap **Menunggu Pembayaran** sampai Admin Jastiper memeriksa.
 7. Admin Jastiper memverifikasi pembayaran. Status menjadi **Pembayaran Diverifikasi**.
-   Dalam transaksi yang sama, sistem membuat receipt dan satu nomor resi plus link
-   tracking unik.
+   Dalam transaksi yang sama, sistem membuat receipt gambar (PNG) dan satu nomor
+   resi plus link tracking unik.
 8. Admin Jastiper menandai order **Siap Diproses**.
 9. Pelaksana order (Admin Jastiper sendiri atau Re-Jastiper) mengambil order lalu
    menandai **Diproses**, membeli barang, dan mengunggah bukti pembelian. Status
@@ -233,10 +233,10 @@ yang bisa diamati.
 4. Backend dalam satu transaksi:
    - menandai payment `VERIFIED` dan mengisi `verified_by`, `verified_at`;
    - mengubah status order menjadi **Pembayaran Diverifikasi**;
-   - membuat receipt unik beserta payload snapshot;
+   - membuat receipt gambar (PNG) unik beserta payload snapshot;
    - membuat nomor resi unik dan token tracking;
    - menulis riwayat status.
-5. Jika pembuatan receipt gagal, transaksi dibatalkan dan status order tetap
+5. Jika pembuatan receipt gambar gagal, transaksi dibatalkan dan status order tetap
    Menunggu Pembayaran. Tidak boleh ada order terverifikasi tanpa receipt dan resi.
 
 **Penolakan bukti bayar:**
@@ -382,18 +382,23 @@ Aturan tambahan:
   per tenant. Tabel `domains` siap untuk custom domain.
 - Super Admin: CRUD tenant, aktivasi/suspend, CRUD Toko global, CRUD menu global,
   manajemen akun staff, membership tenant, monitoring read-only.
-- Admin Jastiper: login, pengaturan brand/storefront, fee jastip default dan override
-  per menu, pengelolaan etalase (`tenant_menus`), menu custom, QRIS statis aktif
-  dengan riwayat, verifikasi/tolak pembayaran, receipt dan resi otomatis, status
-  order, assign manual/self, kelola bukti pembelian, tandai selesai atau gagal manual.
+- Admin Jastiper: login, pengaturan brand/storefront, fee jastip flat Rupiah per unit
+  di level tenant, pengelolaan etalase (`tenant_menus`), menu custom, QRIS statis
+  aktif dengan riwayat, verifikasi/tolak pembayaran, receipt gambar dan resi
+  otomatis, status order, assign manual/self, kelola bukti pembelian, tandai selesai
+  atau gagal manual.
 - Re-Jastiper: akun multi-tenant, pilih/pindah tenant aktif, pool klaim jika aktif,
   order assign manual, mulai proses, unggah bukti pembelian.
 - Storefront customer mobile-first: katalog, keranjang, guest checkout, akun
   customer opsional, pembayaran QRIS statis, unggah bukti bayar, tracking lewat
-  link unik atau nomor resi dan verifikasi nomor HP, receipt dan status timeline.
-- Fee jastip per item dihitung server-side. Harga dan fee di-snapshot ke `order_items`.
-- Transaksi atomik untuk verifikasi pembayaran, receipt, resi, klaim pool, dan
-  assignment aktif.
+  link unik atau nomor resi dan verifikasi nomor HP, receipt gambar dan status
+  timeline.
+- Harga asli menu dan fee jastip tampil terpisah di storefront, keranjang, checkout,
+  detail order, receipt, dan tracking. Jangan digabung menjadi satu harga.
+- Fee jastip flat Rupiah per unit quantity dihitung server-side. Harga dan fee
+  di-snapshot ke `order_items`.
+- Transaksi atomik untuk verifikasi pembayaran, receipt gambar, resi, klaim pool,
+  dan assignment aktif.
 - Keputusan 13: Gagal/Kadaluarsa hanya manual oleh Admin Jastiper.
 - Skema siap untuk multi-QRIS, custom domain, multi-admin, `settlement_accounts`.
 - Keamanan dasar: password bcrypt, JWT access 15 menit dan refresh 7 hari, isolasi
@@ -581,10 +586,10 @@ berarti perlu mitigasi teknis atau operasional.
 
 | ID | Jenis | Isi | Rekomendasi / Mitigasi |
 |---|---|---|---|
-| A-01 | ASUMSI | Detail fee jastip per item: flat nominal per unit, persen, atau per baris. Diatur per tenant atau per menu. | Rekomendasi MVP: nominal Rupiah flat **per unit quantity**, default per tenant (`default_jastip_fee_per_item`), plus override opsional per menu (`tenant_menus.fee_override`). Fee dihitung server-side dan di-snapshot ke order item. Contoh: menu 20.000 x2, fee 5.000 per item menghasilkan subtotal 40.000, fee 10.000, total 50.000. |
-| A-02 | ASUMSI | Verifikasi nomor HP/WhatsApp untuk tracking. | Rekomendasi MVP: cocokkan nomor HP lengkap yang dinormalisasi ke format `+62` tanpa OTP. Link unik memakai token acak dan tetap minta nomor HP. Batasi percobaan (rate limit). OTP WhatsApp masuk fitur lanjutan. |
+| A-01 | DIPUTUSKAN BOS | Fee jastip flat Rupiah per unit quantity, satu nilai per tenant (`tenants.jastip_fee_per_item`). Tidak ada override per menu di MVP. | Tampilan wajib memisahkan harga asli menu dan fee jastip. Fee dihitung server-side dan di-snapshot ke `order_items`. Contoh: menu 20.000 x2, fee 5.000 per unit menghasilkan subtotal menu 40.000, fee jastip 10.000, total 50.000. Angka harga dan fee ditampilkan sebagai dua baris terpisah. |
+| A-02 | ASUMSI | Verifikasi nomor HP/WhatsApp untuk tracking. | Maksudnya: customer membuka link unik atau memasukkan nomor resi, lalu diminta memasukkan nomor HP/WA. Sistem mencocokkan nomor (format `+62`) dengan `orders.customer_phone`. Opsi A (rekomendasi MVP): cukup pencocokan nomor, tanpa kode OTP. Opsi B: sistem mengirim kode OTP ke WhatsApp nomor tersebut dan customer wajib memasukkan kode. Opsi A lebih murah dan sederhana; Opsi B lebih kuat tetapi butuh layanan WhatsApp dan biaya. Rate limit wajib. OTP WhatsApp ditunda bila memilih Opsi A. |
 | A-03 | ASUMSI | Bukti bayar customer sebelum verifikasi manual. | Rekomendasi MVP: customer wajib mengunggah bukti bayar (gambar) dan nama pengirim. Admin hanya bisa verifikasi payment berstatus `SUBMITTED`. Admin tetap mencocokkan dengan mutasi QRIS. |
-| A-04 | ASUMSI | Package `receipt-generator`. | Referensi package dicari nanti. Rekomendasi: generator PDF server-side berbasis snapshot data receipt, bukan layanan eksternal. Verifikasi pembayaran harus atomik dengan pembuatan receipt dan resi. Sediakan endpoint/regenerasi idempoten bila file gagal dibuat. |
+| A-04 | DIPUTUSKAN BOS | Output receipt berupa gambar (PNG), bukan PDF. Gunakan generator receipt yang sama dengan yang ada di repo. | Repo saat ini punya komponen receipt HTML (`packages/ui/src/components/PrintReceipt.tsx` dan `apps/pos/src/components/ReceiptPreview.tsx`), belum ada util render gambar. Perlu konfirmasi path generator gambar yang dimaksud saat implementasi. Verifikasi pembayaran harus atomik dengan pembuatan receipt gambar dan resi. Sediakan regenerasi idempoten bila file gagal dibuat. |
 | A-05 | ASUMSI | Akun customer per tenant, bukan global. | Rekomendasi: akun customer disimpan per tenant agar selaras dengan white-label dan isolasi data. Customer tenant lain harus mendaftar ulang di storefront tenant baru. |
 | A-06 | ASUMSI | Siapa yang mengelola akun dan membership Re-Jastiper. | Rekomendasi MVP: Super Admin membuat akun staff dan menambah/menghapus membership tenant. Admin Jastiper hanya melihat daftar Re-Jastiper tenant dan memakai mereka untuk assign. Undangan langsung oleh Admin Jastiper masuk lanjutan. |
 | A-07 | ASUMSI | Apakah customer melihat gambar bukti pembelian di tracking. | Rekomendasi MVP: tampilkan bukti pembelian terbaru di tracking setelah verifikasi nomor HP, dengan peringatan bahwa pelaksana harus mengunggah bukti per order dan tidak membuka data customer lain. Bila privasi dianggap terlalu berisiko, ubah menjadi status saja tanpa gambar. |
@@ -610,19 +615,27 @@ berarti perlu mitigasi teknis atau operasional.
 
 ### 11.1 Pertanyaan Terbuka untuk Bos
 
-1. **A-01 Fee**: setuju nominal flat per unit quantity dengan default tenant plus
-   override per menu? Atau minta persentase/per baris?
-2. **A-02 Tracking**: setuju cocokkan nomor HP lengkap tanpa OTP di MVP, atau minta
-   OTP WhatsApp?
-3. **A-04 Receipt**: boleh memilih package PDF server-side setelah pencarian
-   `receipt-generator`, atau ada package tertentu yang wajib dipakai?
-4. **A-06 Membership**: setuju Super Admin yang mengelola membership Re-Jastiper,
+Sudah dijawab Bos (2026-12-30):
+
+- **A-01 Fee**: flat Rupiah per unit quantity, satu nilai per tenant. Harga menu
+  asli dan fee jastip ditampilkan terpisah.
+- **A-04 Receipt**: gambar (PNG), bukan PDF, memakai generator receipt yang sudah
+  ada di repo.
+
+Masih menunggu jawaban Bos:
+
+1. **A-02 Tracking**: mohon konfirmasi apakah verifikasi nomor HP cukup dengan
+   mencocokkan nomor HP yang diisi customer (tanpa OTP), atau wajib OTP WhatsApp.
+2. **A-04 Generator**: mohon tunjukkan path/nama generator gambar yang dimaksud.
+   Di repo ini yang ditemukan baru komponen receipt HTML (`PrintReceipt`,
+   `ReceiptPreview`), belum ada util render HTML ke gambar.
+3. **A-06 Membership**: setuju Super Admin yang mengelola membership Re-Jastiper,
    atau Admin Jastiper boleh mengundang Re-Jastiper sendiri?
-5. **A-07 Bukti pembelian**: tampilkan gambar ke customer di tracking, atau status
+4. **A-07 Bukti pembelian**: tampilkan gambar ke customer di tracking, atau status
    saja?
 
-Rekomendasi PM/QA: pilih rekomendasi di kolom tengah untuk A-01 sampai A-07 agar
-desain dan skema bisa dilanjutkan.
+Rekomendasi PM/QA: pilih rekomendasi di kolom tengah untuk A-02, A-06, dan A-07
+agar desain dan skema bisa dilanjutkan.
 
 ---
 
@@ -642,9 +655,9 @@ Validasi terhadap stack repo saat ini.
 | Storefront customer | `apps/pos` diganti menjadi `apps/storefront` (Next.js 14 App Router) | **Ganti**. Halaman POS resto dihapus. Storefront mobile-first, resolusi host/domain, publik |
 | Katalog & model lama | `Restaurant`, `JastipRuleGlobal`, `JastipRuleTenant`, `JastipRuleTier`, `Settings`, pos order fields | **Hapus/diganti** oleh model baru |
 | Role lama | `SUPER_ADMIN`, `ADMIN_TENANT`, `STAFF` | **Diganti** menjadi platform `SUPER_ADMIN`, membership `ADMIN_JASTIPER` dan `RE_JASTIPER`, serta customer per tenant |
-| Fee engine lama | Aturan `PER_UNIT`, `PER_MULTIPLE`, `PER_ORDER`, `TIERED` | **Diganti** fee per item yang lebih sederhana |
+| Fee engine lama | Aturan `PER_UNIT`, `PER_MULTIPLE`, `PER_ORDER`, `TIERED` | **Diganti** fee jastip flat Rupiah per unit di level tenant |
 | File storage | Object storage S3-compatible untuk produksi, disk lokal untuk dev | **Baru**, perlu keputusan dependency/penyedia |
-| Receipt generator | Package PDF server-side, dievaluasi dari referensi `receipt-generator` | **Baru**, lihat A-04 |
+| Receipt generator | Output gambar (PNG), reuse generator receipt yang sudah ada di repo | **Tetap/reuse**, lihat A-04. Bukan PDF |
 | Hosting | Backend Render, database Neon, frontend Vercel dengan wildcard subdomain `*.<PLATFORM_BASE_DOMAIN>` | **Tetap**, sesuaikan domain |
 | Harness | `scripts/harness/**` | **Perlu ditulis ulang** untuk kontrak konsep baru; jangan andalkan harness lama |
 | Antrian/worker | Tidak diperlukan di MVP | Hindari dulu; receipt dibuat sinkron dalam request verifikasi |
@@ -667,10 +680,12 @@ setelah PRD disetujui.
 
 - Tenant baru bisa dibuat Super Admin dengan subdomain platform dan diaktifkan.
 - Domain tenant me-resolve ke tenant yang benar. Tenant non-aktif tidak bisa diakses.
-- Storefront menampilkan katalog tenant, harga, fee per item, dan total server-side.
+- Storefront menampilkan katalog tenant dengan harga menu asli dan fee jastip
+  terpisah, serta total yang dihitung server-side.
 - Guest dan customer akun bisa checkout, melihat QRIS, dan mengunggah bukti bayar.
 - Admin Jastiper bisa verifikasi dan menolak pembayaran.
-- Verifikasi pembayaran membuat receipt dan satu nomor resi dalam transaksi atomik.
+- Verifikasi pembayaran membuat receipt gambar (PNG) dan satu nomor resi dalam
+  transaksi atomik.
 - Customer bisa tracking dengan link unik atau nomor resi plus verifikasi nomor HP.
 - Admin Jastiper bisa memproses sendiri, assign manual, dan menandai selesai/gagal.
 - Re-Jastiper multi-tenant bisa memilih tenant aktif, klaim pool, dan unggah bukti.
