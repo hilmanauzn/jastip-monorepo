@@ -1,0 +1,8 @@
+# Project-scoped omp settings for the AI harness. Never put credentials here.
+#
+# Main session (depth 0) -> orchestrator (depth 1) -> specialist workers (depth 2).
+# omp's default maxRecursionDepth is 1, which would stop the orchestrator from
+# spawning implementer / verifier / scout / reviewer.
+task:
+  maxRecursionDepth: 2
+  maxConcurrency: 8
