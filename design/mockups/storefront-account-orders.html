@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Storefront · Riwayat order customer · Mockup NOTA</title>
+  <link rel="stylesheet" href="../../packages/ui/src/design-system/tokens.css">
+  <link rel="stylesheet" href="mockup.css">
+</head>
+<body class="mockup">
+  <header class="mockup-bar">
+    <span class="brand">NOTA · Mockup</span>
+    <span class="route">https://dapurjajan.jastip.example/account/orders</span>
+    <span>Customer</span>
+    <span class="note"><span class="mockup-tag">Data contoh</span><a href="index.html">Katalog mockup</a></span>
+  </header>
+  <div class="mock-frames"><section class="phone-frame" id="account-orders-list">
+        <div class="frame-label">/account/orders · Riwayat order customer</div>
+        <div class="sf-app" data-surface="storefront"><header class="sf-topbar">
+    <div class="row grow" style="gap:6px">
+      <a class="icon-btn" href="storefront-catalog.html" aria-label="Kembali ke katalog"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+      <div class="sf-brandline grow">
+        <div class="grow">
+          <strong>Riwayat Order</strong>
+          <span>Dapur Jajan Bandung</span>
+        </div>
+      </div>
+    </div>
+    <div class="sf-actions">
+      
+      <button class="icon-btn" type="button" aria-label="Ganti mode terang atau gelap" title="Mode terang atau gelap"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/></svg></button>
+    </div>
+  </header>
+      <div class="sf-wrap">
+        <div class="chips mt-3" role="group" aria-label="Filter riwayat">
+          <button class="chip is-active" type="button">Semua</button>
+          <button class="chip" type="button">Aktif</button>
+          <button class="chip" type="button">Selesai</button>
+        </div>
+        <a class="order-card mt-2" href="storefront-account-orders.html#account-order-detail">
+          <div class="order-card-top">
+            <div><h3 class="mono">ORD-20261230-000124</h3><span class="small muted">30 Des 2026, 14.05 WIB</span></div>
+            <span class="status verified"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5L16 9"/></svg><span>Pembayaran Diverifikasi</span></span>
+          </div>
+          <div class="order-card-meta">
+            <span>2 menu · 3 item</span>
+            <span>Total tagihan <strong>Rp80.000</strong></span>
+          </div>
+          <div class="order-card-foot">
+            <span class="small muted">Resi JST-20261230-482913</span>
+            <span class="small" style="color:var(--accent-ink);font-weight:700">Lihat detail</span>
+          </div>
+        </a>
+        <a class="order-card" href="storefront-order-waiting.html">
+          <div class="order-card-top">
+            <div><h3 class="mono">ORD-20261229-000118</h3><span class="small muted">29 Des 2026, 19.40 WIB</span></div>
+            <span class="status waiting"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Menunggu Pembayaran</span></span>
+          </div>
+          <div class="order-card-meta">
+            <span>1 menu · 2 item</span>
+            <span>Total tagihan <strong>Rp50.000</strong></span>
+          </div>
+          <div class="order-card-foot">
+            <span class="small muted">Menunggu pembayaran</span>
+            <span class="small" style="color:var(--accent-ink);font-weight:700">Buka order</span>
+          </div>
+        </a>
+        <a class="order-card" href="storefront-track-detail.html">
+          <div class="order-card-top">
+            <div><h3 class="mono">ORD-20261220-000101</h3><span class="small muted">20 Des 2026, 11.10 WIB</span></div>
+            <span class="status completed"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4.5 4.5L19 7"/></svg><span>Selesai</span></span>
+          </div>
+          <div class="order-card-meta">
+            <span>2 menu · 2 item</span>
+            <span>Total tagihan <strong>Rp60.000</strong></span>
+          </div>
+          <div class="order-card-foot">
+            <span class="small muted">Selesai</span>
+            <span class="small" style="color:var(--accent-ink);font-weight:700">Lihat tracking</span>
+          </div>
+        </a>
+        <p class="small muted mt-3">Order guest sebelum akun dibuat tidak otomatis muncul di riwayat.</p>
+      </div></div>
+      </section><section class="phone-frame" id="account-order-detail">
+        <div class="frame-label">/account/orders/[id] · Detail order customer</div>
+        <div class="sf-app" data-surface="storefront"><header class="sf-topbar">
+    <div class="row grow" style="gap:6px">
+      <a class="icon-btn" href="storefront-account-orders.html" aria-label="Kembali ke riwayat"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+      <div class="sf-brandline grow">
+        <div class="grow">
+          <strong>Detail Order</strong>
+          <span>Dapur Jajan Bandung</span>
+        </div>
+      </div>
+    </div>
+    <div class="sf-actions">
+      
+      <button class="icon-btn" type="button" aria-label="Ganti mode terang atau gelap" title="Mode terang atau gelap"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/></svg></button>
+    </div>
+  </header>
+      <div class="sf-wrap">
+        <div class="between wrap mt-3">
+          <div>
+            <span class="mono">ORD-20261230-000124</span>
+            <h1 class="card-title" style="font-size:20px;margin:4px 0 0">Menunggu proses</h1>
+          </div>
+          <span class="status verified"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5L16 9"/></svg><span>Pembayaran Diverifikasi</span></span>
+        </div>
+        <section class="card mt-4">
+          <h2 class="card-title">Item order</h2>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th scope="col">Menu / Toko</th><th class="num" scope="col">Harga menu</th><th class="num" scope="col">Fee jastip/unit</th><th class="num" scope="col">Qty</th><th class="num" scope="col">Subtotal</th></tr></thead><tbody><tr><td data-label="Menu / Toko"><strong>Seblak Jeletot</strong><br><span class="small muted">Seblak Bu Rini</span></td><td data-label="Harga menu" class="num">Rp20.000</td><td data-label="Fee jastip/unit" class="num">Rp5.000</td><td data-label="Qty" class="num">2</td><td data-label="Subtotal" class="num">Rp50.000</td></tr><tr><td data-label="Menu / Toko"><strong>Batagor Riri Komplit</strong><br><span class="small muted">Batagor Riri</span></td><td data-label="Harga menu" class="num">Rp25.000</td><td data-label="Fee jastip/unit" class="num">Rp5.000</td><td data-label="Qty" class="num">1</td><td data-label="Subtotal" class="num">Rp30.000</td></tr></tbody></table></div>
+          <hr class="divider">
+          <div class="summary">
+    <div class="summary-row"><span>Subtotal menu</span><span>Rp65.000</span></div>
+    <div class="summary-row"><span>Total fee jastip</span><span>Rp15.000</span></div>
+    <div class="summary-row total"><span>Total tagihan</span><span>Rp80.000</span></div>
+  </div>
+        </section>
+        <section class="card mt-4">
+          <h2 class="card-title">Tracking</h2>
+          <p class="small muted">Receipt dan resi sudah terbit. Buka halaman tracking untuk timeline dan bukti pembelian.</p>
+          <a class="btn primary block" href="storefront-track-detail.html">Buka tracking order</a>
+          <a class="btn ghost block mt-2" href="receipt-sample.png" download><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 20h16"/></svg><span>Unduh receipt (PNG)</span></a>
+        </section>
+      </div></div>
+      </section></div>
+</body>
+</html>
