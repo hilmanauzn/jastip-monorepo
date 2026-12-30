@@ -1,23 +1,31 @@
 import { SignJWT, jwtVerify } from 'jose';
 import * as bcrypt from 'bcryptjs';
-import type { User, Tenant } from '@jastip/shared-types';
+import { FORBIDDEN_SLUGS, SLUG_REGEX } from '@jastip/shared-types';
 import type { Request } from 'express';
 
-export type Role = 'SUPER_ADMIN' | 'ADMIN_TENANT' | 'STAFF';
+export type PlatformRole = 'SUPER_ADMIN' | 'MEMBER';
+export type MembershipRole = 'ADMIN_JASTIPER' | 'RE_JASTIPER';
+export type Role = 'SUPER_ADMIN' | 'ADMIN_JASTIPER' | 'RE_JASTIPER';
 
-const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET || 'dev-secret-change-in-production');
 const ACCESS_TOKEN_EXPIRY = '15m';
 const REFRESH_TOKEN_EXPIRY = '7d';
+const SELECT_TOKEN_EXPIRY = '10m';
+const TRACKING_TOKEN_EXPIRY = '30m';
 
-export interface JwtPayload {
-  userId: string;
-  email: string;
-  name: string;
-  role: Role;
-  tenantId: string;
-  tenantSlug?: string;
-  type: 'access' | 'refresh';
+function getJwtSecret(): Uint8Array {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('JWT_SECRET wajib diisi di production');
+    }
+    return new TextEncoder().encode('dev-only-jastip-secret');
+  }
+  return new TextEncoder().encode(secret);
 }
+
+// ============================================
+// PASSWORD
+// ============================================
 
 export async function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, 12);
@@ -27,146 +35,339 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
   return bcrypt.compare(password, hash);
 }
 
-export async function createAccessToken(user: User, tenant: Tenant): Promise<string> {
-  return new SignJWT({
-    userId: user.id,
-    email: user.email,
-    name: user.name,
-    role: user.role,
-    tenantId: user.tenantId,
-    tenantSlug: tenant.slug,
-    type: 'access',
-  })
-    .setProtectedHeader({ alg: 'HS256' })
-    .setIssuedAt()
-    .setExpirationTime(ACCESS_TOKEN_EXPIRY)
-    .sign(JWT_SECRET);
+// ============================================
+// TOKENS
+// ============================================
+
+export interface StaffAccessClaims {
+  kind: 'staff';
+  type: 'access';
+  userId: string;
+  email: string;
+  name: string;
+  platformRole: PlatformRole;
+  activeTenantId: string | null;
+  membershipRole: MembershipRole | null;
+  tenantSlug: string | null;
 }
 
-export async function createRefreshToken(user: User, tenant: Tenant): Promise<string> {
-  return new SignJWT({
-    userId: user.id,
-    email: user.email,
-    name: user.name,
-    role: user.role,
-    tenantId: user.tenantId,
-    tenantSlug: tenant.slug,
-    type: 'refresh',
-  })
-    .setProtectedHeader({ alg: 'HS256' })
-    .setIssuedAt()
-    .setExpirationTime(REFRESH_TOKEN_EXPIRY)
-    .sign(JWT_SECRET);
+export interface StaffRefreshClaims {
+  kind: 'staff';
+  type: 'refresh';
+  userId: string;
+  platformRole: PlatformRole;
+  activeTenantId: string | null;
+  membershipRole: MembershipRole | null;
+  tenantSlug: string | null;
 }
 
-export async function verifyToken(token: string): Promise<JwtPayload> {
+export interface SelectTenantClaims {
+  kind: 'staff';
+  type: 'select';
+  userId: string;
+  platformRole: PlatformRole;
+}
+
+export interface CustomerClaims {
+  kind: 'customer';
+  type: 'access' | 'refresh';
+  customerId: string;
+  tenantId: string;
+}
+
+export interface TrackingClaims {
+  kind: 'tracking';
+  type: 'tracking';
+  orderId: string;
+  tenantId: string;
+}
+
+export type AnyClaims =
+  | StaffAccessClaims
+  | StaffRefreshClaims
+  | SelectTenantClaims
+  | CustomerClaims
+  | TrackingClaims;
+
+export class AuthTokenError extends Error {
+  constructor(message = 'Token tidak valid atau kedaluwarsa') {
+    super(message);
+    this.name = 'AuthTokenError';
+  }
+}
+
+async function signClaims(payload: Record<string, unknown>, expiry: string): Promise<string> {
+  return new SignJWT(payload)
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuedAt()
+    .setExpirationTime(expiry)
+    .sign(getJwtSecret());
+}
+
+export interface StaffUserLike {
+  id: string;
+  email: string;
+  name: string;
+  platformRole: PlatformRole | string;
+}
+
+export interface MembershipLike {
+  tenantId: string;
+  role: MembershipRole | string;
+  tenantSlug?: string | null;
+}
+
+export async function createStaffAccessToken(user: StaffUserLike, membership?: MembershipLike | null): Promise<string> {
+  return signClaims(
+    {
+      kind: 'staff',
+      type: 'access',
+      userId: user.id,
+      email: user.email,
+      name: user.name,
+      platformRole: user.platformRole as PlatformRole,
+      activeTenantId: membership?.tenantId ?? null,
+      membershipRole: (membership?.role ?? null) as MembershipRole | null,
+      tenantSlug: membership?.tenantSlug ?? null,
+    } satisfies StaffAccessClaims,
+    ACCESS_TOKEN_EXPIRY
+  );
+}
+
+export async function createStaffRefreshToken(user: StaffUserLike, membership?: MembershipLike | null): Promise<string> {
+  return signClaims(
+    {
+      kind: 'staff',
+      type: 'refresh',
+      userId: user.id,
+      platformRole: user.platformRole as PlatformRole,
+      activeTenantId: membership?.tenantId ?? null,
+      membershipRole: (membership?.role ?? null) as MembershipRole | null,
+      tenantSlug: membership?.tenantSlug ?? null,
+    } satisfies StaffRefreshClaims,
+    REFRESH_TOKEN_EXPIRY
+  );
+}
+
+export async function createSelectTenantToken(user: StaffUserLike): Promise<string> {
+  return signClaims(
+    {
+      kind: 'staff',
+      type: 'select',
+      userId: user.id,
+      platformRole: user.platformRole as PlatformRole,
+    } satisfies SelectTenantClaims,
+    SELECT_TOKEN_EXPIRY
+  );
+}
+
+export async function createCustomerAccessToken(customer: { id: string; tenantId: string }): Promise<string> {
+  return signClaims(
+    {
+      kind: 'customer',
+      type: 'access',
+      customerId: customer.id,
+      tenantId: customer.tenantId,
+    } satisfies CustomerClaims,
+    ACCESS_TOKEN_EXPIRY
+  );
+}
+
+export async function createCustomerRefreshToken(customer: { id: string; tenantId: string }): Promise<string> {
+  return signClaims(
+    {
+      kind: 'customer',
+      type: 'refresh',
+      customerId: customer.id,
+      tenantId: customer.tenantId,
+    } satisfies CustomerClaims,
+    REFRESH_TOKEN_EXPIRY
+  );
+}
+
+export async function createTrackingToken(orderId: string, tenantId: string): Promise<string> {
+  return signClaims(
+    { kind: 'tracking', type: 'tracking', orderId, tenantId } satisfies TrackingClaims,
+    TRACKING_TOKEN_EXPIRY
+  );
+}
+
+export async function verifyAnyToken(token: string): Promise<AnyClaims> {
   try {
-    const { payload } = await jwtVerify(token, JWT_SECRET);
-    return payload as unknown as JwtPayload;
-  } catch (error) {
-    throw new Error('Invalid or expired token');
+    const { payload } = await jwtVerify(token, getJwtSecret());
+    return payload as unknown as AnyClaims;
+  } catch {
+    throw new AuthTokenError();
   }
 }
 
-export async function verifyAccessToken(token: string): Promise<JwtPayload> {
-  const payload = await verifyToken(token);
-  if (payload.type !== 'access') {
-    throw new Error('Invalid token type');
-  }
-  return payload;
+export async function verifyStaffAccessToken(token: string): Promise<StaffAccessClaims> {
+  const claims = await verifyAnyToken(token);
+  if (claims.kind !== 'staff' || claims.type !== 'access') throw new AuthTokenError('Token staff tidak valid');
+  return claims;
 }
 
-export async function verifyRefreshToken(token: string): Promise<JwtPayload> {
-  const payload = await verifyToken(token);
-  if (payload.type !== 'refresh') {
-    throw new Error('Invalid token type');
-  }
-  return payload;
+export async function verifyStaffRefreshToken(token: string): Promise<StaffRefreshClaims> {
+  const claims = await verifyAnyToken(token);
+  if (claims.kind !== 'staff' || claims.type !== 'refresh') throw new AuthTokenError('Refresh token tidak valid');
+  return claims;
 }
 
-// Role-based access control
+export async function verifySelectTenantToken(token: string): Promise<SelectTenantClaims> {
+  const claims = await verifyAnyToken(token);
+  if (claims.kind !== 'staff' || claims.type !== 'select') throw new AuthTokenError('Token pilih tenant tidak valid');
+  return claims;
+}
+
+export async function verifyCustomerToken(token: string, type: 'access' | 'refresh' = 'access'): Promise<CustomerClaims> {
+  const claims = await verifyAnyToken(token);
+  if (claims.kind !== 'customer' || claims.type !== type) throw new AuthTokenError('Token customer tidak valid');
+  return claims;
+}
+
+export async function verifyTrackingToken(token: string): Promise<TrackingClaims> {
+  const claims = await verifyAnyToken(token);
+  if (claims.kind !== 'tracking' || claims.type !== 'tracking') throw new AuthTokenError('Token tracking tidak valid');
+  return claims;
+}
+
+// ============================================
+// RBAC — per action permissions
+// ============================================
+
 type PermissionsMap = Record<Role, readonly string[]>;
 
-const permissions: PermissionsMap = {
-  SUPER_ADMIN: ['*'],
-  ADMIN_TENANT: [
-    'tenant:read', 'tenant:update',
-    'menu:create', 'menu:read', 'menu:update', 'menu:delete',
-    'order:create', 'order:read', 'order:update', 'order:delete',
-    'rule:read', 'rule:update',
-    'analytics:read',
-    'user:create', 'user:read', 'user:update', 'user:delete',
-    'customer:create', 'customer:read', 'customer:update', 'customer:delete',
-    'restaurant:create', 'restaurant:read', 'restaurant:update', 'restaurant:delete',
-    'settings:read', 'settings:update',
+export const PERMISSIONS: PermissionsMap = {
+  SUPER_ADMIN: [
+    'platform:read',
+    'tenant:manage',
+    'domain:manage',
+    'store:manage',
+    'menu:manage_global',
+    'user:manage',
+    'membership:manage',
+    'monitoring:read',
   ],
-  STAFF: [
+  ADMIN_JASTIPER: [
+    'tenant:read',
+    'tenant:update',
+    'membership:manage',
+    'qris:read',
+    'qris:create',
+    'qris:activate',
     'menu:read',
-    'order:create', 'order:read', 'order:update',
-    'customer:create', 'customer:read',
-    'analytics:read',
-    'restaurant:read',
+    'menu:manage_tenant',
+    'menu:manage_custom',
+    'order:read',
+    'order:verify_payment',
+    'order:reject_payment',
+    'order:ready',
+    'order:assign',
+    'order:start',
+    'order:complete',
+    'order:fail',
+    'proof:upload',
+    'proof:read',
+    'receipt:read',
+  ],
+  RE_JASTIPER: [
+    'pool:read',
+    'pool:claim',
+    'order:read',
+    'order:start',
+    'proof:upload',
+    'proof:read',
+    'receipt:read',
   ],
 };
 
-export function hasPermission(role: Role, permission: string): boolean {
-  const rolePermissions = permissions[role];
-  if (!rolePermissions) return false;
-  if (rolePermissions.includes('*')) return true;
-  return rolePermissions.includes(permission);
+export function hasPermission(role: string | null | undefined, permission: string): boolean {
+  if (!role) return false;
+  const list = PERMISSIONS[role as Role];
+  if (!list) return false;
+  return list.includes(permission);
 }
 
-export function requirePermission(role: Role, permission: string): void {
+export function requirePermission(role: string | null | undefined, permission: string): void {
   if (!hasPermission(role, permission)) {
-    throw new Error(`Insufficient permissions: ${permission} required`);
+    const error = new Error(`Permission ditolak: ${permission}`) as Error & { status?: number; code?: string };
+    error.status = 403;
+    error.code = 'FORBIDDEN';
+    throw error;
   }
 }
 
-// Middleware helpers for Express
+// ============================================
+// REQUEST HELPERS
+// ============================================
+
 export interface AuthenticatedRequest extends Request {
-  user?: JwtPayload;
+  user?: AnyClaims;
+  staff?: StaffAccessClaims;
+  customer?: CustomerClaims;
+  tracking?: TrackingClaims;
   tenantId?: string;
-  tenant?: Tenant;
-  query: Record<string, string | string[] | undefined>;
   params: Record<string, string>;
-  body: any;
+  query: Record<string, string | string[] | undefined>;
 }
 
 export function extractTokenFromHeader(authHeader: string | undefined): string | null {
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return null;
-  }
-  return authHeader.slice(7);
+  if (!authHeader) return null;
+  if (authHeader.toLowerCase().startsWith('bearer ')) return authHeader.slice(7).trim() || null;
+  return null;
 }
 
-export function getHeader(req: AuthenticatedRequest, name: string): string | undefined {
-  // Express headers are lowercase
+export function getHeader(req: Request, name: string): string | undefined {
   const header = req.headers[name.toLowerCase()];
-  return Array.isArray(header) ? header[0] : header;
+  if (Array.isArray(header)) return header[0];
+  return header;
 }
 
-export async function authenticateRequest(req: AuthenticatedRequest): Promise<JwtPayload | null> {
-  const token = extractTokenFromHeader(getHeader(req, 'authorization'));
-  if (!token) return null;
+export function extractBearerToken(req: Request): string | null {
+  return extractTokenFromHeader(getHeader(req, 'authorization'));
+}
 
-  try {
-    const payload = await verifyAccessToken(token);
-    req.user = payload;
-    req.tenantId = payload.tenantId;
-    return payload;
-  } catch {
+// ============================================
+// NORMALIZATION HELPERS
+// ============================================
+
+/** Normalize Indonesian phone number to +62...; null if invalid. */
+export function normalizePhone(input: string | null | undefined): string | null {
+  if (!input) return null;
+  let raw = String(input).trim();
+  const hasPlus = raw.startsWith('+');
+  let digits = raw.replace(/[^\d]/g, '');
+  if (!digits) return null;
+  if (hasPlus && raw.startsWith('+62')) {
+    digits = digits.slice(2);
+  } else if (digits.startsWith('62')) {
+    digits = digits.slice(2);
+  } else if (digits.startsWith('0')) {
+    digits = digits.slice(1);
+  } else if (digits.startsWith('8')) {
+    // local number without leading zero
+  } else {
     return null;
   }
+  if (!digits.startsWith('8')) return null;
+  if (digits.length < 9 || digits.length > 14) return null;
+  return `+62${digits}`;
 }
 
-// Tenant resolution from subdomain or header
-export function resolveTenantFromRequest(req: AuthenticatedRequest): { slug: string | null; isAdmin: boolean; isApi: boolean } {
-  const hostname = getHeader(req, 'host') || '';
-  const slug = hostname.split('.')[0];
+export function normalizeEmail(input: string | null | undefined): string | null {
+  if (!input) return null;
+  const email = String(input).trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null;
+  return email;
+}
 
-  if (slug === 'admin') return { slug: null, isAdmin: true, isApi: false };
-  if (slug === 'api') return { slug: null, isAdmin: false, isApi: true };
-  if (['www', 'localhost'].includes(slug)) return { slug: null, isAdmin: false, isApi: false };
+export function validateTenantSlug(slug: string): string | null {
+  if (!SLUG_REGEX.test(slug)) return 'Slug harus huruf kecil, angka, atau tanda hubung (3-32 karakter)';
+  if ((FORBIDDEN_SLUGS as readonly string[]).includes(slug)) return 'Slug ini tidak boleh dipakai';
+  return null;
+}
 
-  return { slug, isAdmin: false, isApi: false };
+export function normalizeHostname(host: string | undefined | null): string {
+  if (!host) return '';
+  return host.split(',')[0].trim().toLowerCase().replace(/:\d+$/, '');
 }

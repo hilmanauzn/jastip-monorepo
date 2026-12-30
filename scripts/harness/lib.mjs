@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-export const APPS = ['dashboard', 'pos'];
+export const APPS = ['dashboard', 'storefront'];
 
 export const appDir = (app) => path.join(ROOT, 'apps', app);
 

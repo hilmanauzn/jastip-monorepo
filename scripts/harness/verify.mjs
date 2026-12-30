@@ -21,13 +21,13 @@ Options:
   -h, --help                   Show this help
 
 Layers:
-  build   tsc shared packages, backend typecheck, next build dashboard/pos
+  build   tsc shared packages, backend typecheck, next build dashboard/storefront
   links   internal links + middleware matchers vs built route manifests
   web     boot built Next apps, probe every page route and linked target
-  api     boot backend on a throwaway SQLite copy of the Prisma schema,
-          run auth / RBAC / tenant-isolation / CRUD assertions
-  design  docs/version sync, visual mockup SVGs, component inventory vs files,
-          token + CSS WCAG AA contrast, Storybook build
+  api     boot backend on a throwaway SQLite copy of the Prisma schema, seed,
+          run auth / RBAC / multi-tenant / order / payment / receipt /
+          tracking / pool / monitoring assertions
+  design  docs wajib, token CSS WCAG AA, dan design system baru bila sudah ada
 
 Exit code 0 only when no check failed.
 `;

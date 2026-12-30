@@ -2,20 +2,17 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { tokenStore } from '@jastip/api-client';
+import { dashboardForContext, readContext } from '@/components/Bits';
 
-export default function Home() {
+export default function HomePage() {
   const router = useRouter();
-
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const token = localStorage.getItem('access_token');
-      if (token) {
-        router.push('/dashboard');
-      } else {
-        router.push('/login');
-      }
+    if (!tokenStore.getStaffAccess()) {
+      router.replace('/login');
+      return;
     }
+    router.replace(dashboardForContext(readContext()));
   }, [router]);
-
-  return null;
+  return <p className="p-6 text-sm text-muted-foreground">Mengarahkan…</p>;
 }

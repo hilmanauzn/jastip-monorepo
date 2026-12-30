@@ -20,15 +20,28 @@ const REAL_SCHEMA = path.join(SHARED_DIR, 'prisma', 'schema.prisma');
 const TEMP_SCHEMA = path.join(SHARED_DIR, 'prisma', '.harness-schema.prisma');
 const BACKEND_DIR = appDir('backend');
 
-const SUPER_EMAIL = 'admin@demo.com';
-const SUPER_PASSWORD = 'password123';
-const USER_PASSWORD = 'harness123';
+const SUPER_EMAIL = 'superadmin@jastip.test';
+const DEMO_ADMIN_EMAIL = 'admin@demo.com';
+const REJ_EMAIL = 'rejastiper@demo.com';
+const DEMO_PASSWORD = 'password123';
+const HARNESS_PASSWORD = 'harness123';
+
+const PNG_BYTES = Buffer.from([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53,
+  0xde, 0x00, 0x00, 0x00, 0x0c, 0x49, 0x44, 0x41, 0x54, 0x08, 0xd7, 0x63, 0xf8, 0xcf, 0xc0, 0x00,
+  0x00, 0x03, 0x01, 0x01, 0x00, 0x18, 0xdd, 0x8d, 0xb0, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e,
+  0x44, 0xae, 0x42, 0x60, 0x82,
+]);
+
+function pngBlob() {
+  return new Blob([PNG_BYTES], { type: 'image/png' });
+}
 
 function snippet(res) {
   if (!res || res.status === 0) return res?.error ? `(${res.error})` : '';
-  const json = res.json;
-  if (json && typeof json === 'object') {
-    const msg = json.error || json.message;
+  if (res.json && typeof res.json === 'object') {
+    const msg = res.json.error?.message || res.json.error;
     if (msg) return `(${String(msg).slice(0, 140)})`;
   }
   return res.text ? `(${res.text.replace(/\s+/g, ' ').slice(0, 140)})` : '';
@@ -112,10 +125,6 @@ class Backend {
   }
 }
 
-/**
- * Boot the API against a throwaway SQLite copy of the Postgres schema and
- * exercise auth, RBAC, tenant isolation, and core CRUD flows.
- */
 export async function runApi(reporter, { keep = false } = {}) {
   const sharedDist = path.join(SHARED_DIR, 'dist', 'index.js');
   const authDist = path.join(ROOT, 'packages', 'auth', 'dist', 'index.js');
@@ -130,6 +139,7 @@ export async function runApi(reporter, { keep = false } = {}) {
 
   const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'jastip-harness-'));
   const dbUrl = `file:${path.join(tmpDir, 'harness.db')}`;
+  const uploadDir = path.join(tmpDir, 'uploads');
   let tempClientTouched = false;
 
   const cleanup = async () => {
@@ -146,7 +156,6 @@ export async function runApi(reporter, { keep = false } = {}) {
   };
 
   try {
-    // 1. SQLite copy of the single source-of-truth Prisma schema.
     const schema = readFileSync(REAL_SCHEMA, 'utf8');
     if (!/provider\s*=\s*"postgresql"/.test(schema)) {
       reporter.fail('api: prepare harness schema', 'provider = "postgresql" not found in packages/shared-types/prisma/schema.prisma');
@@ -154,7 +163,7 @@ export async function runApi(reporter, { keep = false } = {}) {
     }
     writeFileSync(TEMP_SCHEMA, schema.replace(/provider\s*=\s*"postgresql"/, 'provider = "sqlite"'));
     tempClientTouched = true;
-    const schemaEnv = { DATABASE_URL: dbUrl };
+    const schemaEnv = { DATABASE_URL: dbUrl, PLATFORM_BASE_DOMAIN: 'localhost' };
 
     const push = await run(
       prismaBin,
@@ -182,7 +191,6 @@ export async function runApi(reporter, { keep = false } = {}) {
       return;
     }
 
-    // 2. Start backend.
     const port = await freePort();
     const baseUrl = `http://127.0.0.1:${port}`;
     const backend = new Backend({
@@ -191,407 +199,914 @@ export async function runApi(reporter, { keep = false } = {}) {
       env: {
         DATABASE_URL: dbUrl,
         JWT_SECRET: 'harness-secret-change-me',
-        CORS_ORIGIN: 'http://localhost:3000',
+        CORS_ORIGIN: 'http://localhost:3000,http://localhost:4001',
+        PLATFORM_BASE_DOMAIN: 'localhost',
         PORT: String(port),
         NODE_ENV: 'test',
+        UPLOAD_DIR: uploadDir,
         NEXT_PUBLIC_API_URL: baseUrl,
       },
     });
 
-    const api = (method, pathname, opts = {}) => http(baseUrl + pathname, { method, ...opts });
+    const request = async (method, pathname, opts = {}) => {
+      const headers = { ...(opts.headers || {}) };
+      if (opts.token) headers.Authorization = `Bearer ${opts.token}`;
+      let body;
+      if (opts.form) {
+        body = opts.form;
+      } else if (opts.body !== undefined) {
+        headers['Content-Type'] = 'application/json';
+        body = JSON.stringify(opts.body);
+      }
+      try {
+        const res = await fetch(baseUrl + pathname, {
+          method,
+          headers,
+          body,
+          signal: AbortSignal.timeout(opts.timeout || 8000),
+        });
+        const contentType = res.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+          const json = await res.json().catch(() => undefined);
+          return { status: res.status, json, text: '', contentType };
+        }
+        const buf = Buffer.from(await res.arrayBuffer());
+        return { status: res.status, json: undefined, text: buf.toString('utf8'), buffer: buf, contentType };
+      } catch (error) {
+        return { status: 0, error: error?.message || String(error), text: '', json: undefined };
+      }
+    };
+
     const login = async (email, password) => {
-      const res = await api('POST', '/auth/login', { body: { email, password } });
-      if (res.status !== 200) return { res, data: {} };
+      const res = await request('POST', '/api/auth/login', { body: { email, password } });
       return { res, data: res.json?.data || {} };
     };
 
+    const SF = (slug) => ({ 'X-Tenant-Host': `${slug}.localhost` });
     const ctx = {};
     const tests = [];
     const test = (name, fn) => tests.push({ name, fn });
 
-    // ── health & auth basics ───────────────────────────────────────────
+    // ── health & auth ─────────────────────────────────────────────
     test('health: GET /health → 200 ok', async () => {
-      const res = await api('GET', '/health');
+      const res = await request('GET', '/health');
       const st = expectStatus(res, 200);
       if (!st.ok) return st;
-      return { ok: res.json?.status === 'ok', detail: res.json?.status === 'ok' ? '' : snippet(res) };
+      return { ok: res.json?.status === 'ok' };
     });
 
-    test('auth: login dengan password salah ditolak (401)', async () =>
-      expectStatus(await api('POST', '/auth/login', { body: { email: SUPER_EMAIL, password: 'wrong-password' } }), 401)
-    );
+    test('auth: password salah ditolak 401', async () => {
+      const res = await request('POST', '/api/auth/login', { body: { email: SUPER_EMAIL, password: 'wrong' } });
+      return expectStatus(res, 401);
+    });
 
-    const anonCases = [
-      ['GET', '/api/tenants'],
-      ['GET', '/api/users'],
-      ['GET', '/api/restaurants'],
-      ['GET', '/api/menu'],
-      ['GET', '/api/orders'],
-      ['GET', '/api/customers'],
-      ['GET', '/api/settings'],
-      ['GET', '/api/jastip-rules/tenant'],
-      ['GET', '/api/analytics/sales'],
-      ['POST', '/api/tenants', { name: 'Anon', slug: 'anon-anon' }],
-      ['PATCH', '/api/settings', { tagline: 'x' }],
-    ];
-    for (const [method, p, body] of anonCases) {
-      test(`auth: anonim ${method} ${p} ditolak 401/403`, async () =>
-        expectStatus(await api(method, p, { body }), [401, 403], 'unauthenticated')
-      );
-    }
+    test('auth: route staff anonim ditolak 401/403', async () => {
+      for (const [method, p] of [
+        ['GET', '/api/admin/tenant'],
+        ['GET', '/api/super-admin/tenants'],
+        ['GET', '/api/rejastiper/dashboard/summary'],
+        ['POST', '/api/admin/orders/x/ready'],
+      ]) {
+        const res = await request(method, p);
+        const st = expectStatus(res, [401, 403], p);
+        if (!st.ok) return st;
+      }
+      return { ok: true };
+    });
 
-    test('auth: super admin login → access + refresh token', async () => {
-      const { res, data } = await login(SUPER_EMAIL, SUPER_PASSWORD);
+    test('storefront: host tanpa tenant → 404 TENANT_NOT_FOUND', async () => {
+      const res = await request('GET', '/api/storefront/context');
+      const st = expectStatus(res, 404);
+      if (!st.ok) return st;
+      return { ok: res.json?.error?.code === 'TENANT_NOT_FOUND', detail: snippet(res) };
+    });
+
+    test('auth: super admin login → token platform, tanpa activeTenantId', async () => {
+      const { res, data } = await login(SUPER_EMAIL, DEMO_PASSWORD);
       const st = expectStatus(res, 200);
       if (!st.ok) return st;
       ctx.super = { token: data.accessToken, refresh: data.refreshToken, user: data.user };
-      const ok = Boolean(data.accessToken && data.refreshToken && data.user);
-      return { ok, detail: ok ? '' : 'response missing token/user' };
+      const ok = Boolean(data.accessToken && data.refreshToken) && data.user?.platformRole === 'SUPER_ADMIN' && data.activeContext?.activeTenantId === null;
+      const me = await request('GET', '/api/auth/me', { token: data.accessToken });
+      const stMe = expectStatus(me, 200);
+      if (!stMe.ok) return stMe;
+      const noHash = !JSON.stringify(me.json).includes('passwordHash');
+      return { ok: ok && noHash, detail: ok && noHash ? '' : snippet(me) };
     });
 
-    test('auth: GET /auth/me → super admin, tanpa passwordHash', async () => {
-      const token = need(ctx.super?.token, 'super admin token (login gagal)');
-      const res = await api('GET', '/auth/me', { token });
-      const st = expectStatus(res, 200);
-      if (!st.ok) return st;
-      const u = res.json?.data || {};
-      const ok = u.email === SUPER_EMAIL && u.role === 'SUPER_ADMIN' && !('passwordHash' in u);
-      return { ok, detail: ok ? '' : `got ${JSON.stringify({ email: u.email, role: u.role })}` };
-    });
-
-    test('auth: refresh token menghasilkan access token valid', async () => {
-      const refreshToken = need(ctx.super?.refresh, 'refresh token (login gagal)');
-      const res = await api('POST', '/auth/refresh', { body: { refreshToken } });
+    test('auth: refresh menghasilkan access token valid', async () => {
+      const refresh = need(ctx.super?.refresh, 'super refresh token');
+      const res = await request('POST', '/api/auth/refresh', { body: { refreshToken: refresh } });
       const st = expectStatus(res, 200);
       if (!st.ok) return st;
       const token = res.json?.data?.accessToken;
-      if (!token) return { ok: false, detail: 'response missing accessToken' };
-      return expectStatus(await api('GET', '/auth/me', { token }), 200);
+      if (!token) return { ok: false, detail: 'accessToken hilang' };
+      return expectStatus(await request('GET', '/api/auth/me', { token }), 200);
     });
 
-    // ── tenants & users setup ─────────────────────────────────────────
-    test('tenants: super admin list memuat tenant demo', async () => {
-      const token = need(ctx.super?.token, 'super admin token');
-      const res = await api('GET', '/api/tenants', { token });
+    test('auth: admin demo login → ADMIN_JASTIPER tenant demo', async () => {
+      const { res, data } = await login(DEMO_ADMIN_EMAIL, DEMO_PASSWORD);
       const st = expectStatus(res, 200);
       if (!st.ok) return st;
-      const slugs = (res.json?.data || []).map((t) => t.slug);
-      return { ok: slugs.includes('demo'), detail: slugs.includes('demo') ? '' : `slugs: ${slugs.join(',') || '(empty)'}` };
+      ctx.demoAdmin = { token: data.accessToken, userId: data.user?.id };
+      const ok = data.activeContext?.membershipRole === 'ADMIN_JASTIPER' && data.activeContext?.tenantSlug === 'demo';
+      return { ok, detail: ok ? '' : JSON.stringify(data.activeContext || {}) };
     });
 
-    test('tenants: super admin membuat tenant A & B', async () => {
-      const token = need(ctx.super?.token, 'super admin token');
-      const a = await api('POST', '/api/tenants', { token, body: { name: 'Harness A', slug: 'harness-a' } });
-      const sa = expectStatus(a, 201, 'tenant A');
-      if (!sa.ok) return sa;
-      const b = await api('POST', '/api/tenants', { token, body: { name: 'Harness B', slug: 'harness-b' } });
-      const sb = expectStatus(b, 201, 'tenant B');
-      if (!sb.ok) return sb;
-      ctx.tenantA = a.json?.data?.id;
-      ctx.tenantB = b.json?.data?.id;
-      const ok = Boolean(ctx.tenantA && ctx.tenantB);
-      return { ok, detail: ok ? '' : 'response missing tenant id' };
+    test('auth: re-jastiper multi-tenant → pilih tenant & pindah tenant', async () => {
+      const { res, data } = await login(REJ_EMAIL, DEMO_PASSWORD);
+      const st = expectStatus(res, 200);
+      if (!st.ok) return st;
+      const okReq = data.requiresTenantSelection === true && Boolean(data.selectionToken) && (data.memberships || []).length === 2;
+      if (!okReq) return { ok: false, detail: `requires=${data.requiresTenantSelection}, memberships=${(data.memberships || []).length}` };
+      const demoM = data.memberships.find((m) => m.tenant?.slug === 'demo');
+      const twoM = data.memberships.find((m) => m.tenant?.slug === 'demo-2');
+      const sel = await request('POST', '/api/auth/select-tenant', { token: data.selectionToken, body: { tenantId: demoM.tenantId } });
+      const stSel = expectStatus(sel, 200);
+      if (!stSel.ok) return stSel;
+      ctx.rejDemo = { token: sel.json.data.accessToken, membershipId: demoM.id, userId: demoM.userId };
+      const switchRes = await request('POST', '/api/auth/select-tenant', { token: ctx.rejDemo.token, body: { tenantId: twoM.tenantId } });
+      const stSwitch = expectStatus(switchRes, 200);
+      if (!stSwitch.ok) return stSwitch;
+      ctx.rejTwo = { token: switchRes.json.data.accessToken };
+      const okRole = sel.json.data.activeContext?.membershipRole === 'RE_JASTIPER' && switchRes.json.data.activeContext?.tenantSlug === 'demo-2';
+      return { ok: okRole, detail: okRole ? '' : JSON.stringify(sel.json.data.activeContext) };
     });
 
-    test('users: super admin membuat ADMIN_TENANT & STAFF per tenant', async () => {
-      const token = need(ctx.super?.token, 'super admin token');
-      const tA = need(ctx.tenantA, 'tenant A (create gagal)');
-      const tB = need(ctx.tenantB, 'tenant B (create gagal)');
-      const specs = [
-        ['adminA', { tenantId: tA, role: 'ADMIN_TENANT', email: 'admin-a@harness.test', name: 'Admin A' }],
-        ['staffA', { tenantId: tA, role: 'STAFF', email: 'staff-a@harness.test', name: 'Staff A' }],
-        ['adminB', { tenantId: tB, role: 'ADMIN_TENANT', email: 'admin-b@harness.test', name: 'Admin B' }],
-      ];
-      ctx.users = {};
-      for (const [key, spec] of specs) {
-        const res = await api('POST', '/api/users', { token, body: { ...spec, password: USER_PASSWORD } });
-        const st = expectStatus(res, 201, spec.email);
+    // ── Super Admin tenants/domains ──────────────────────────────
+    test('super-admin: tenant create + domain platform PENDING', async () => {
+      const token = need(ctx.super?.token, 'super token');
+      const a = await request('POST', '/api/super-admin/tenants', { token, body: { name: 'Harness A', slug: 'harness-a', description: 'Tenant uji A' } });
+      const stA = expectStatus(a, 201, 'tenant A');
+      if (!stA.ok) return stA;
+      const b = await request('POST', '/api/super-admin/tenants', { token, body: { name: 'Harness B', slug: 'harness-b' } });
+      const stB = expectStatus(b, 201, 'tenant B');
+      if (!stB.ok) return stB;
+      ctx.tenantA = a.json.data.id;
+      ctx.tenantB = b.json.data.id;
+      const domainA = a.json.data.domains?.[0];
+      const ok = domainA?.hostname === 'harness-a.localhost' && domainA?.status === 'PENDING' && a.json.data.status === 'ONBOARDING' && domainA?.isPrimary === true;
+      return { ok, detail: ok ? '' : JSON.stringify(domainA) };
+    });
+
+    test('super-admin: slug terlarang / invalid / duplikat ditolak', async () => {
+      const token = need(ctx.super?.token, 'super token');
+      const bad1 = await request('POST', '/api/super-admin/tenants', { token, body: { name: 'Admin', slug: 'admin' } });
+      const bad2 = await request('POST', '/api/super-admin/tenants', { token, body: { name: 'Invalid', slug: 'Bad Slug!' } });
+      const bad3 = await request('POST', '/api/super-admin/tenants', { token, body: { name: 'Dup', slug: 'harness-a' } });
+      const st1 = expectStatus(bad1, 400);
+      const st2 = expectStatus(bad2, 400);
+      const st3 = expectStatus(bad3, 409);
+      return st1.ok && st2.ok && st3.ok ? { ok: true } : { ok: false, detail: `${bad1.status}/${bad2.status}/${bad3.status}` };
+    });
+
+    test('storefront: tenant ONBOARDING tidak dilayani (404)', async () => {
+      const res = await request('GET', '/api/storefront/context', { headers: SF('harness-a') });
+      return expectStatus(res, 404);
+    });
+
+    test('super-admin: activate tenant mengaktifkan domain; domain API', async () => {
+      const token = need(ctx.super?.token, 'super token');
+      for (const id of [need(ctx.tenantA, 'tenantA'), need(ctx.tenantB, 'tenantB')]) {
+        const res = await request('POST', `/api/super-admin/tenants/${id}/activate`, { token });
+        const st = expectStatus(res, 200);
         if (!st.ok) return st;
-        ctx.users[key] = res.json?.data;
+        const domain = res.json.data.domains.find((d) => d.isPrimary);
+        if (domain?.status !== 'ACTIVE') return { ok: false, detail: `domain ${domain?.status}` };
       }
-      return { ok: true };
+      const domains = await request('GET', '/api/super-admin/domains', { token });
+      const stD = expectStatus(domains, 200);
+      if (!stD.ok) return stD;
+      const ok = (domains.json.data || []).some((d) => d.hostname === 'harness-a.localhost' && d.status === 'ACTIVE');
+      return { ok, detail: ok ? '' : 'domain harness-a.localhost tidak ada/aktif' };
     });
 
-    test('users: user baru bisa login dengan role yang benar', async () => {
-      ctx.tokens = {};
-      const accounts = [
-        ['adminA', 'admin-a@harness.test', 'ADMIN_TENANT'],
-        ['staffA', 'staff-a@harness.test', 'STAFF'],
-        ['adminB', 'admin-b@harness.test', 'ADMIN_TENANT'],
-      ];
-      for (const [key, email, role] of accounts) {
-        const { res, data } = await login(email, USER_PASSWORD);
-        const st = expectStatus(res, 200, email);
-        if (!st.ok) return st;
-        if (!data.accessToken || data.user?.role !== role) {
-          return { ok: false, detail: `${email}: role ${data.user?.role ?? 'unknown'}` };
-        }
-        ctx.tokens[key] = data.accessToken;
-      }
-      return { ok: true };
+    test('storefront: tenant aktif context 200; suspend → 404 → activate → 200', async () => {
+      const token = need(ctx.super?.token, 'super token');
+      const tB = need(ctx.tenantB, 'tenantB');
+      const okCtx = expectStatus(await request('GET', '/api/storefront/context', { headers: SF('harness-a') }), 200);
+      if (!okCtx.ok) return okCtx;
+      const sus = await request('POST', `/api/super-admin/tenants/${tB}/suspend`, { token });
+      const stS = expectStatus(sus, 200);
+      if (!stS.ok) return stS;
+      const blocked = await request('GET', '/api/storefront/context', { headers: SF('harness-b') });
+      const stB = expectStatus(blocked, 404);
+      if (!stB.ok) return stB;
+      const act = await request('POST', `/api/super-admin/tenants/${tB}/activate`, { token });
+      if (!expectStatus(act, 200).ok) return { ok: false, detail: 'reactivate gagal' };
+      return expectStatus(await request('GET', '/api/storefront/context', { headers: SF('harness-b') }), 200);
     });
 
-    test('users: filter role server-side (role=STAFF)', async () => {
-      const token = need(ctx.super?.token, 'super admin token');
-      const tA = need(ctx.tenantA, 'tenant A');
-      const res = await api('GET', `/api/users?tenantId=${tA}&role=STAFF`, { token });
-      const st = expectStatus(res, 200);
-      if (!st.ok) return st;
-      const list = res.json?.data || [];
-      const ok = list.length > 0 && list.every((u) => u.role === 'STAFF') && list.some((u) => u.email === 'staff-a@harness.test');
-      return { ok, detail: ok ? '' : `roles: ${list.map((u) => `${u.email}:${u.role}`).join(', ') || '(empty)'}` };
-    });
-
-    test('users: response tidak membocorkan passwordHash', async () => {
-      const token = need(ctx.super?.token, 'super admin token');
-      const res = await api('GET', '/api/users', { token });
-      const st = expectStatus(res, 200);
-      if (!st.ok) return st;
-      const leaky = (res.json?.data || []).filter((u) => 'passwordHash' in u);
-      return { ok: leaky.length === 0, detail: leaky.length ? `${leaky.length} user bocor` : '' };
-    });
-
-    // ── RBAC ──────────────────────────────────────────────────────────
-    const forbidden = (name, who, method, pathFn, body) => {
-      test(name, async () => {
-        const token = need(ctx.tokens?.[who], `${who} token (login gagal)`);
-        const p = typeof pathFn === 'function' ? pathFn() : pathFn;
-        return expectStatus(await api(method, p, { token, body }), 403, 'forbidden');
-      });
-    };
-
-    forbidden('rbac: STAFF POST /api/restaurants → 403', 'staffA', 'POST', '/api/restaurants', { name: 'Nope Resto', jastipFee: 1000 });
-    forbidden('rbac: STAFF PATCH /api/restaurants/:id → 403', 'staffA', 'PATCH', '/api/restaurants/whatever', { name: 'Nope Resto' });
-    forbidden('rbac: STAFF DELETE /api/restaurants/:id → 403', 'staffA', 'DELETE', '/api/restaurants/whatever');
-    forbidden('rbac: STAFF POST /api/menu → 403', 'staffA', 'POST', '/api/menu', {
-      restaurantId: 'ck0000000000000000000000',
-      name: 'Nope',
-      price: 1000,
-      category: 'X',
-    });
-    forbidden('rbac: STAFF PATCH /api/menu/:id → 403', 'staffA', 'PATCH', '/api/menu/whatever', { name: 'Nope' });
-    forbidden('rbac: STAFF DELETE /api/menu/:id → 403', 'staffA', 'DELETE', '/api/menu/whatever');
-    forbidden('rbac: STAFF DELETE /api/orders/:id → 403', 'staffA', 'DELETE', '/api/orders/whatever');
-    forbidden('rbac: STAFF PATCH /api/orders/:id/status → 403', 'staffA', 'PATCH', '/api/orders/whatever/status', { status: 'DELIVERED' });
-    forbidden('rbac: STAFF PATCH /api/customers/:id → 403', 'staffA', 'PATCH', '/api/customers/whatever', { name: 'Nope' });
-    forbidden('rbac: STAFF DELETE /api/customers/:id → 403', 'staffA', 'DELETE', '/api/customers/whatever');
-    forbidden('rbac: STAFF GET /api/users → 403', 'staffA', 'GET', '/api/users');
-    forbidden('rbac: STAFF POST /api/users → 403', 'staffA', 'POST', '/api/users', {
-      email: 'nope@harness.test',
-      password: USER_PASSWORD,
-      name: 'Nope',
-      role: 'STAFF',
-    });
-    forbidden('rbac: STAFF GET /api/settings → 403', 'staffA', 'GET', '/api/settings');
-    forbidden('rbac: STAFF PATCH /api/settings → 403', 'staffA', 'PATCH', '/api/settings', { tagline: 'nope' });
-    forbidden('rbac: STAFF GET /api/jastip-rules/tenant → 403', 'staffA', 'GET', '/api/jastip-rules/tenant');
-    forbidden('rbac: STAFF PATCH /api/jastip-rules/tenant → 403', 'staffA', 'PATCH', '/api/jastip-rules/tenant', { fee: 1 });
-    forbidden('rbac: ADMIN_TENANT GET /api/tenants → 403', 'adminA', 'GET', '/api/tenants');
-    forbidden('rbac: ADMIN_TENANT POST /api/tenants → 403', 'adminA', 'POST', '/api/tenants', { name: 'Nope', slug: 'nope-slug' });
-    forbidden('rbac: ADMIN_TENANT PATCH /api/tenants/:id → 403', 'adminA', 'PATCH', () => `/api/tenants/${need(ctx.tenantA, 'tenant A')}`, { name: 'Nope' });
-    forbidden('rbac: ADMIN_TENANT PATCH /api/jastip-rules/global → 403', 'adminA', 'PATCH', '/api/jastip-rules/global', { fee: 1 });
-
-    test('isolation: admin A tidak bisa GET user tenant B (404)', async () => {
-      const token = need(ctx.tokens?.adminA, 'adminA token');
-      const id = need(ctx.users?.adminB?.id, 'user admin B');
-      return expectStatus(await api('GET', `/api/users/${id}`, { token }), 404);
-    });
-
-    test('isolation: admin A tidak bisa PATCH user tenant B (404)', async () => {
-      const token = need(ctx.tokens?.adminA, 'adminA token');
-      const id = need(ctx.users?.adminB?.id, 'user admin B');
-      return expectStatus(await api('PATCH', `/api/users/${id}`, { token, body: { name: 'Hacked User' } }), 404);
-    });
-
-    test('users: admin A tidak bisa membuat SUPER_ADMIN (400)', async () => {
-      const token = need(ctx.tokens?.adminA, 'adminA token');
-      const res = await api('POST', '/api/users', {
+    test('super-admin: user + membership Admin Jastiper tenant A; login admin A', async () => {
+      const token = need(ctx.super?.token, 'super token');
+      const tA = need(ctx.tenantA, 'tenantA');
+      const userRes = await request('POST', '/api/super-admin/users', {
         token,
-        body: { email: 'evil@harness.test', password: USER_PASSWORD, name: 'Evil', role: 'SUPER_ADMIN' },
+        body: { email: 'admin-a@harness.test', password: HARNESS_PASSWORD, name: 'Admin A', phone: '081299990001' },
       });
-      return expectStatus(res, 400);
-    });
-
-    test('users: admin A membuat user selalu di tenant sendiri', async () => {
-      const token = need(ctx.tokens?.adminA, 'adminA token');
-      const tA = need(ctx.tenantA, 'tenant A');
-      const tB = need(ctx.tenantB, 'tenant B');
-      const res = await api('POST', '/api/users', {
+      const stU = expectStatus(userRes, 201);
+      if (!stU.ok) return stU;
+      const userId = userRes.json.data.id;
+      const noHash = !JSON.stringify(userRes.json).includes('passwordHash');
+      const mem = await request('POST', `/api/super-admin/tenants/${tA}/members`, {
         token,
-        body: { email: 'staff-a2@harness.test', password: USER_PASSWORD, name: 'Staff A2', role: 'STAFF', tenantId: tB },
+        body: { userId, role: 'ADMIN_JASTIPER' },
       });
-      const st = expectStatus(res, 201);
-      if (!st.ok) return st;
-      const createdTenant = res.json?.data?.tenantId;
-      return { ok: createdTenant === tA, detail: createdTenant === tA ? '' : `created in ${createdTenant}` };
-    });
-
-    // ── core CRUD & tenant isolation ──────────────────────────────────
-    test('restaurants: admin A membuat restoran di tenant A (201)', async () => {
-      const token = need(ctx.tokens?.adminA, 'adminA token');
-      const res = await api('POST', '/api/restaurants', { token, body: { name: 'Harness Resto A', jastipFee: 10000 } });
-      const st = expectStatus(res, 201);
-      if (!st.ok) return st;
-      ctx.restA = res.json?.data?.id;
-      return { ok: Boolean(ctx.restA), detail: ctx.restA ? '' : 'response missing id' };
-    });
-
-    test('menu: admin A membuat menu item di restoran A (201)', async () => {
-      const token = need(ctx.tokens?.adminA, 'adminA token');
-      const restA = need(ctx.restA, 'restoran A (create gagal)');
-      const res = await api('POST', '/api/menu', {
+      const stM = expectStatus(mem, 201);
+      if (!stM.ok) return stM;
+      const secondAdminUser = await request('POST', '/api/super-admin/users', {
         token,
-        body: { restaurantId: restA, name: 'Nasi Harness', price: 20000, category: 'Makanan' },
+        body: { email: 'admin-a2@harness.test', password: HARNESS_PASSWORD, name: 'Admin A2' },
       });
-      const st = expectStatus(res, 201);
-      if (!st.ok) return st;
-      ctx.menuA = res.json?.data?.id;
-      return { ok: Boolean(ctx.menuA), detail: ctx.menuA ? '' : 'response missing id' };
-    });
-
-    test('menu: list memuat menu item yang dibuat', async () => {
-      const token = need(ctx.tokens?.adminA, 'adminA token');
-      const restA = need(ctx.restA, 'restoran A (create gagal)');
-      const res = await api('GET', `/api/menu?restaurantId=${restA}&isAvailable=true`, { token });
-      const st = expectStatus(res, 200);
-      if (!st.ok) return st;
-      const items = res.json?.data || [];
-      const found = items.some((i) => i.id === ctx.menuA);
-      return { ok: found, detail: found ? '' : `got ${items.length} item` };
-    });
-
-    test('isolation: admin B tidak bisa GET restoran tenant A (404)', async () => {
-      const token = need(ctx.tokens?.adminB, 'adminB token');
-      const restA = need(ctx.restA, 'restoran A (create gagal)');
-      return expectStatus(await api('GET', `/api/restaurants/${restA}`, { token }), 404);
-    });
-
-    test('isolation: admin B tidak bisa PATCH restoran tenant A (404)', async () => {
-      const token = need(ctx.tokens?.adminB, 'adminB token');
-      const restA = need(ctx.restA, 'restoran A (create gagal)');
-      return expectStatus(await api('PATCH', `/api/restaurants/${restA}`, { token, body: { name: 'Nope' } }), 404);
-    });
-
-    test('customers: STAFF membuat customer di tenant sendiri (201)', async () => {
-      const token = need(ctx.tokens?.staffA, 'staffA token');
-      const res = await api('POST', '/api/customers', { token, body: { name: 'Harness Customer', phone: '081200000000' } });
-      const st = expectStatus(res, 201);
-      if (!st.ok) return st;
-      ctx.customerA = res.json?.data?.id;
-      return { ok: Boolean(ctx.customerA), detail: ctx.customerA ? '' : 'response missing id' };
-    });
-
-    test('rbac: STAFF boleh GET menu/restaurants/orders (200)', async () => {
-      const token = need(ctx.tokens?.staffA, 'staffA token');
-      for (const p of ['/api/menu', '/api/restaurants', '/api/orders']) {
-        const st = expectStatus(await api('GET', p, { token }), 200, p);
-        if (!st.ok) return st;
-      }
-      return { ok: true };
-    });
-
-    test('orders: preview menghitung jastip dari rule global (15000)', async () => {
-      const token = need(ctx.tokens?.staffA, 'staffA token');
-      const menuA = need(ctx.menuA, 'menu A (create gagal)');
-      const items = [{ menuItemId: menuA, name: 'Nasi Harness', price: 20000, category: 'Makanan', includeJastip: true, quantity: 1 }];
-      const res = await api('POST', '/api/orders/preview', { token, body: { items, ongkir: 5000 } });
-      const st = expectStatus(res, 200);
-      if (!st.ok) return st;
-      const d = res.json?.data || {};
-      const ok = d.subtotal === 20000 && d.jastipFeeTotal === 15000 && d.grandTotal === 40000;
-      return { ok, detail: ok ? '' : `subtotal=${d.subtotal}, jastip=${d.jastipFeeTotal}, grand=${d.grandTotal}` };
-    });
-
-    test('orders: STAFF membuat order dengan total benar (201)', async () => {
-      const token = need(ctx.tokens?.staffA, 'staffA token');
-      const menuA = need(ctx.menuA, 'menu A (create gagal)');
-      const items = [{ menuItemId: menuA, name: 'Nasi Harness', price: 20000, category: 'Makanan', includeJastip: true, quantity: 1 }];
-      const body = { customerName: 'Harness Customer', customerId: ctx.customerA ?? null, items, ongkir: 5000 };
-      const res = await api('POST', '/api/orders', { token, body, timeout: 8000 });
-      const st = expectStatus(res, 201);
-      if (!st.ok) return st;
-      const d = res.json?.data || {};
-      ctx.orderA = d.id;
-      const ok = d.grandTotal === 40000 && d.items?.length === 1;
-      return { ok, detail: ok ? '' : `grandTotal=${d.grandTotal}, items=${d.items?.length}` };
-    });
-
-    test('orders: STAFF update status order (200)', async () => {
-      const token = need(ctx.tokens?.staffA, 'staffA token');
-      const id = need(ctx.orderA, 'order A (create gagal)');
-      const res = await api('PATCH', `/api/orders/${id}/status`, { token, body: { status: 'DELIVERED' } });
-      const st = expectStatus(res, 200);
-      if (!st.ok) return st;
-      const status = res.json?.data?.status;
-      return { ok: status === 'DELIVERED', detail: status === 'DELIVERED' ? '' : `status=${status}` };
-    });
-
-    test('isolation: admin B tidak bisa GET order tenant A (404)', async () => {
-      const token = need(ctx.tokens?.adminB, 'adminB token');
-      const id = need(ctx.orderA, 'order A (create gagal)');
-      return expectStatus(await api('GET', `/api/orders/${id}`, { token }), 404);
-    });
-
-    test('settings: admin A GET settings sendiri (200)', async () => {
-      const token = need(ctx.tokens?.adminA, 'adminA token');
-      const res = await api('GET', '/api/settings', { token });
-      const st = expectStatus(res, 200);
-      if (!st.ok) return st;
-      const ok = res.json?.data?.shopName === 'Harness A' && res.json?.data?.tenantId === ctx.tenantA;
+      if (!expectStatus(secondAdminUser, 201).ok) return { ok: false, detail: 'create admin A2 gagal' };
+      const conflictAdmin = await request('POST', `/api/super-admin/tenants/${tA}/members`, {
+        token,
+        body: { userId: secondAdminUser.json.data.id, role: 'ADMIN_JASTIPER' },
+      });
+      const stConflict = expectStatus(conflictAdmin, 409);
+      if (!stConflict.ok) return stConflict;
+      const { res, data } = await login('admin-a@harness.test', HARNESS_PASSWORD);
+      const stL = expectStatus(res, 200);
+      if (!stL.ok) return stL;
+      ctx.tenantAdmin = { token: data.accessToken };
+      const ok = noHash && data.activeContext?.membershipRole === 'ADMIN_JASTIPER' && data.activeContext?.tenantSlug === 'harness-a';
       return { ok, detail: ok ? '' : snippet(res) };
     });
 
-    test('settings: admin A PATCH settings & tersimpan', async () => {
-      const token = need(ctx.tokens?.adminA, 'adminA token');
-      const upd = await api('PATCH', '/api/settings', { token, body: { tagline: 'Harness Tagline' } });
-      const st = expectStatus(upd, 200);
+    // ── Super Admin stores/menus + admin catalog/QRIS ─────────────
+    test('super-admin: buat Toko & menu global; menu global read-only bagi Admin Jastiper', async () => {
+      const token = need(ctx.super?.token, 'super token');
+      const store = await request('POST', '/api/super-admin/stores', {
+        token,
+        body: { name: 'Harness Store', slug: 'harness-store', address: 'Jl. Uji' },
+      });
+      const stS = expectStatus(store, 201);
+      if (!stS.ok) return stS;
+      ctx.storeId = store.json.data.id;
+      const dup = await request('POST', '/api/super-admin/stores', { token, body: { name: 'Dup', slug: 'harness-store' } });
+      const stDup = expectStatus(dup, 409);
+      if (!stDup.ok) return stDup;
+      const menu = await request('POST', '/api/super-admin/menus', {
+        token,
+        body: { storeId: ctx.storeId, name: 'Nasi Harness', category: 'Makanan', price: 20000 },
+      });
+      const stM = expectStatus(menu, 201);
+      if (!stM.ok) return stM;
+      ctx.globalMenuA = menu.json.data.id;
+      const adminTries = await request('PATCH', `/api/super-admin/menus/${ctx.globalMenuA}`, {
+        token: ctx.tenantAdmin?.token,
+        body: { price: 1 },
+      });
+      return expectStatus(adminTries, 403);
+    });
+
+    test('admin: atur fee tenant & tolak fee negatif', async () => {
+      const token = need(ctx.tenantAdmin?.token, 'admin A token');
+      const bad = await request('PATCH', '/api/admin/tenant', { token, body: { jastipFeePerItem: -1 } });
+      const stBad = expectStatus(bad, 400);
+      if (!stBad.ok) return stBad;
+      const res = await request('PATCH', '/api/admin/tenant', { token, body: { jastipFeePerItem: 1500 } });
+      const st = expectStatus(res, 200);
       if (!st.ok) return st;
-      const get = await api('GET', '/api/settings', { token });
-      const st2 = expectStatus(get, 200);
+      const ok = res.json.data.jastipFeePerItem === 1500;
+      return { ok, detail: ok ? '' : snippet(res) };
+    });
+
+    test('admin: tambah menu global ke etalase & duplikat 409', async () => {
+      const token = need(ctx.tenantAdmin?.token, 'admin A token');
+      const res = await request('POST', '/api/admin/tenant-menus', { token, body: { menuId: need(ctx.globalMenuA, 'menuA') } });
+      const st = expectStatus(res, 201);
+      if (!st.ok) return st;
+      ctx.tenantMenuId = res.json.data.id;
+      const dup = await request('POST', '/api/admin/tenant-menus', { token, body: { menuId: ctx.globalMenuA } });
+      return expectStatus(dup, 409);
+    });
+
+    test('admin: upload QRIS multipart → aktif, ganti QRIS simpan riwayat, aktifkan kembali', async () => {
+      const token = need(ctx.tenantAdmin?.token, 'admin A token');
+      const makeForm = (label) => {
+        const form = new FormData();
+        form.append('qris', pngBlob(), 'qris.png');
+        form.append('label', label);
+        form.append('merchantName', 'Merchant Harness');
+        return form;
+      };
+      const first = await request('POST', '/api/admin/qris-accounts', { token, form: makeForm('QRIS Awal') });
+      const st1 = expectStatus(first, 201);
+      if (!st1.ok) return st1;
+      const second = await request('POST', '/api/admin/qris-accounts', { token, form: makeForm('QRIS Baru') });
+      const st2 = expectStatus(second, 201);
       if (!st2.ok) return st2;
-      return { ok: get.json?.data?.tagline === 'Harness Tagline', detail: get.json?.data?.tagline === 'Harness Tagline' ? '' : snippet(get) };
+      const list = await request('GET', '/api/admin/qris-accounts', { token });
+      if (!expectStatus(list, 200).ok) return { ok: false, detail: 'list qris gagal' };
+      const active = list.json.data.filter((q) => q.isActive);
+      const okActive = active.length === 1 && active[0].id === second.json.data.id && list.json.data.length === 2;
+      const react = await request('POST', `/api/admin/qris-accounts/${first.json.data.id}/activate`, { token });
+      const st3 = expectStatus(react, 200);
+      if (!st3.ok) return st3;
+      const list2 = await request('GET', '/api/admin/qris-accounts', { token });
+      const active2 = list2.json.data.filter((q) => q.isActive);
+      return { ok: okActive && active2.length === 1 && active2[0].id === first.json.data.id, detail: okActive ? '' : 'state QRIS aktif salah' };
     });
 
-    test('rules: admin B PATCH rule tenant sendiri (200)', async () => {
-      const token = need(ctx.tokens?.adminB, 'adminB token');
-      const res = await api('PATCH', '/api/jastip-rules/tenant', {
+    test('admin: buat menu custom + otomatis masuk etalase', async () => {
+      const token = need(ctx.tenantAdmin?.token, 'admin A token');
+      const res = await request('POST', '/api/admin/custom-menus', {
         token,
-        body: { type: 'PER_UNIT', fee: 5000, multiple: 2, useGlobalRule: false },
+        body: { name: 'Custom Harness', price: 30000, category: 'Paket' },
+      });
+      const st = expectStatus(res, 201);
+      if (!st.ok) return st;
+      ctx.customMenuA = res.json.data.id;
+      const list = await request('GET', '/api/admin/tenant-menus', { token });
+      const ok = (list.json?.data || []).some((row) => row.menuId === ctx.customMenuA);
+      return { ok, detail: ok ? '' : 'custom menu tidak muncul di etalase' };
+    });
+
+    test('storefront: katalog tenant A memisahkan harga menu & fee jastip', async () => {
+      const res = await request('GET', '/api/storefront/catalog', { headers: SF('harness-a') });
+      const st = expectStatus(res, 200);
+      if (!st.ok) return st;
+      const globalItem = (res.json.data || []).find((item) => item.menuId === ctx.globalMenuA);
+      const customItem = (res.json.data || []).find((item) => item.menuId === ctx.customMenuA);
+      const ok =
+        globalItem?.price === 20000 &&
+        globalItem?.jastipFeePerItem === 1500 &&
+        customItem?.price === 30000 &&
+        customItem?.jastipFeePerItem === 1500 &&
+        !('totalPrice' in (globalItem || {}));
+      return { ok, detail: ok ? '' : JSON.stringify(globalItem) };
+    });
+
+    test('storefront: katalog demo tidak menampilkan menu tenant A', async () => {
+      const res = await request('GET', '/api/storefront/catalog', { headers: SF('demo') });
+      const st = expectStatus(res, 200);
+      if (!st.ok) return st;
+      const ids = (res.json.data || []).map((i) => i.menuId);
+      const ok = !ids.includes(ctx.globalMenuA);
+      const menu = (res.json.data || []).find((i) => i.name === 'Nasi Ayam Sambal Ijo');
+      if (!menu) return { ok: false, detail: 'Nasi Ayam Sambal Ijo tidak ada di katalog demo' };
+      ctx.demoMenuId = menu.menuId;
+      const ok2 = menu.price === 20000 && menu.jastipFeePerItem === 5000;
+      return { ok: ok && ok2, detail: ok && ok2 ? '' : JSON.stringify(menu) };
+    });
+
+    // ── Demo order & payment flow ────────────────────────────────
+    test('storefront: checkout menghitung ulang total server-side (harga client diabaikan)', async () => {
+      const res = await request('POST', '/api/storefront/orders', {
+        headers: SF('demo'),
+        body: {
+          items: [{ menuId: need(ctx.demoMenuId, 'menu demo'), quantity: 2, notes: 'tanpa sambal', price: 1 }],
+          customer: { name: 'Harness Customer', phone: '081234567890', note: 'tes order' },
+        },
+      });
+      const st = expectStatus(res, 201);
+      if (!st.ok) return st;
+      ctx.order1 = res.json.data;
+      const ok =
+        res.json.data.subtotal === 40000 &&
+        res.json.data.jastipTotal === 10000 &&
+        res.json.data.grandTotal === 50000 &&
+        Boolean(res.json.data.accessToken) &&
+        /^ORD-\d{8}-[A-F0-9]{6}$/.test(res.json.data.orderNumber || '');
+      return { ok, detail: ok ? '' : JSON.stringify(res.json.data) };
+    });
+
+    test('storefront: item tidak tersedia / HP invalid ditolak 400', async () => {
+      const badItem = await request('POST', '/api/storefront/orders', {
+        headers: SF('demo'),
+        body: { items: [{ menuId: 'tidak-ada', quantity: 1 }], customer: { name: 'Nope', phone: '081234567890' } },
+      });
+      const st1 = expectStatus(badItem, 400);
+      if (!st1.ok) return st1;
+      const badPhone = await request('POST', '/api/storefront/orders', {
+        headers: SF('demo'),
+        body: { items: [{ menuId: need(ctx.demoMenuId, 'menu demo'), quantity: 1 }], customer: { name: 'Nope', phone: 'abc' } },
+      });
+      return expectStatus(badPhone, 400);
+    });
+
+    test('storefront: get order by access token (HP dinormalisasi +62, QRIS snapshot)', async () => {
+      const res = await request('GET', `/api/storefront/orders/${need(ctx.order1?.accessToken, 'accessToken order1')}`, {
+        headers: SF('demo'),
       });
       const st = expectStatus(res, 200);
       if (!st.ok) return st;
-      return { ok: res.json?.data?.fee === 5000, detail: res.json?.data?.fee === 5000 ? '' : snippet(res) };
+      const d = res.json.data;
+      const ok = d.customer.phone === '+6281234567890' && d.status === 'WAITING_PAYMENT' && d.qris?.merchantName === 'Jastip Viral Bandung' && d.items.length === 1;
+      return { ok, detail: ok ? '' : JSON.stringify({ phone: d.customer?.phone, status: d.status }) };
     });
 
-    test('rules: GET rule tenant B mengembalikan nilai baru', async () => {
-      const token = need(ctx.tokens?.adminB, 'adminB token');
-      const res = await api('GET', '/api/jastip-rules/tenant', { token });
+    test('storefront: upload bukti bayar validasi tipe, lalu SUBMITTED; upload kedua 409', async () => {
+      const token = need(ctx.order1?.accessToken, 'accessToken order1');
+      const badForm = new FormData();
+      badForm.append('proof', new Blob([Buffer.from('bukan gambar')], { type: 'text/plain' }), 'fake.txt');
+      badForm.append('senderName', 'Budi');
+      const bad = await request('POST', `/api/storefront/orders/${token}/payments`, { headers: SF('demo'), form: badForm });
+      const stBad = expectStatus(bad, 400);
+      if (!stBad.ok) return stBad;
+
+      const form = new FormData();
+      form.append('proof', pngBlob(), 'bukti.png');
+      form.append('senderName', 'Budi Santoso');
+      form.append('note', 'transfer QRIS');
+      const okRes = await request('POST', `/api/storefront/orders/${token}/payments`, { headers: SF('demo'), form });
+      const stOk = expectStatus(okRes, 201);
+      if (!stOk.ok) return stOk;
+      ctx.order1PaymentId = okRes.json.data.id;
+      const okStatus = okRes.json.data.status === 'SUBMITTED' && okRes.json.data.amount === 50000;
+      const dupForm = new FormData();
+      dupForm.append('proof', pngBlob(), 'bukti2.png');
+      dupForm.append('senderName', 'Budi');
+      const dup = await request('POST', `/api/storefront/orders/${token}/payments`, { headers: SF('demo'), form: dupForm });
+      const stDup = expectStatus(dup, 409);
+      return { ok: okStatus && stDup.ok, detail: okStatus && stDup.ok ? '' : `status=${okRes.status}, dup=${dup.status}` };
+    });
+
+    test('admin: list & detail order memuat payment proof URL privat yang bisa diakses', async () => {
+      const token = need(ctx.demoAdmin?.token, 'demo admin token');
+      const list = await request('GET', '/api/admin/orders?search=Harness', { token });
+      const stL = expectStatus(list, 200);
+      if (!stL.ok) return stL;
+      const found = (list.json.data || []).some((o) => o.id === ctx.order1.orderId);
+      const detail = await request('GET', `/api/admin/orders/${ctx.order1.orderId}`, { token });
+      const stD = expectStatus(detail, 200);
+      if (!stD.ok) return stD;
+      const payment = detail.json.data.payments.find((p) => p.id === ctx.order1PaymentId);
+      const proofPath = payment?.proofUrl || '';
+      if (!proofPath.startsWith('/api/files/private/')) return { ok: false, detail: `proofUrl tidak privat: ${proofPath}` };
+      const fileRes = await request('GET', proofPath);
+      const stFile = expectStatus(fileRes, 200);
+      if (!stFile.ok) return stFile;
+      const isPng = fileRes.contentType.includes('image/png') && fileRes.buffer?.subarray(0, 4).toString('hex') === '89504e47';
+      const tampered = await request('GET', `${proofPath.slice(0, -1)}0`);
+      const stTamper = expectStatus(tampered, 403);
+      return { ok: found && isPng && stTamper.ok, detail: found && isPng && stTamper.ok ? '' : 'proof privat gagal' };
+    });
+
+    test('isolasi: admin A tidak bisa akses order demo (404), admin demo ditolak route super-admin (403)', async () => {
+      const adminToken = need(ctx.tenantAdmin?.token, 'admin A token');
+      const demoAdmin = need(ctx.demoAdmin?.token, 'demo admin token');
+      const adminCross = await request('GET', `/api/admin/orders/${need(ctx.order1?.orderId, 'order1')}`, { token: adminToken });
+      const st1 = expectStatus(adminCross, 404);
+      if (!st1.ok) return st1;
+      const superDenied = await request('GET', '/api/super-admin/tenants', { token: demoAdmin });
+      const st2 = expectStatus(superDenied, 403);
+      if (!st2.ok) return st2;
+      const superToAdmin = await request('GET', '/api/admin/tenant', { token: need(ctx.super?.token, 'super token') });
+      return expectStatus(superToAdmin, 403);
+    });
+
+    test('admin: verifikasi pembayaran → PAYMENT_VERIFIED, receipt PNG + resi + tracking token', async () => {
+      const token = need(ctx.demoAdmin?.token, 'demo admin token');
+      const res = await request('POST', `/api/admin/orders/${need(ctx.order1?.orderId, 'order1')}/payments/${need(ctx.order1PaymentId, 'payment1')}/verify`, { token });
       const st = expectStatus(res, 200);
       if (!st.ok) return st;
-      const ok = res.json?.data?.fee === 5000 && res.json?.data?.useGlobalRule === false;
-      return { ok, detail: ok ? '' : snippet(res) };
+      const d = res.json.data;
+      ctx.verify1 = d;
+      const okShape =
+        d.order?.status === 'PAYMENT_VERIFIED' &&
+        /^RCP-\d{8}-[A-F0-9]{6}$/.test(d.receiptNumber || '') &&
+        /^JST-\d{8}-[A-F0-9]{6}$/.test(d.resiNumber || '') &&
+        typeof d.trackingToken === 'string' &&
+        d.trackingToken.length > 20;
+      ctx.receiptNumber1 = d.receiptNumber;
+      ctx.resiNumber1 = d.resiNumber;
+      ctx.trackingToken1 = d.trackingToken;
+      const receipt = await request('GET', `/api/admin/orders/${need(ctx.order1?.orderId, 'order1')}/receipt`, { token });
+      const stR = expectStatus(receipt, 200);
+      if (!stR.ok) return stR;
+      const isPng = receipt.contentType.includes('image/png') && receipt.buffer?.subarray(0, 8).toString('hex') === '89504e470d0a1a0a';
+      const again = await request('POST', `/api/admin/orders/${ctx.order1.orderId}/payments/${ctx.order1PaymentId}/verify`, { token });
+      const stAgain = expectStatus(again, 409);
+      return { ok: okShape && isPng && stAgain.ok, detail: okShape && isPng && stAgain.ok ? '' : JSON.stringify({ shape: okShape, png: isPng, again: again.status }) };
     });
 
-    test('analytics: admin A GET /api/analytics/sales (200)', async () => {
-      const token = need(ctx.tokens?.adminA, 'adminA token');
-      const res = await api('GET', '/api/analytics/sales', { token });
-      return expectStatus(res, 200);
+    test('tracking: verifikasi resi + HP; salah HP 404 generik; token terikat tenant', async () => {
+      const wrong = await request('POST', '/api/storefront/tracking/verify', {
+        headers: SF('demo'),
+        body: { resiNumber: need(ctx.resiNumber1, 'resi1'), phone: '089999999999' },
+      });
+      const stWrong = expectStatus(wrong, 404);
+      if (!stWrong.ok) return stWrong;
+      const generic = !JSON.stringify(wrong.json).includes('Harness Customer');
+      const okRes = await request('POST', '/api/storefront/tracking/verify', {
+        headers: SF('demo'),
+        body: { resiNumber: ctx.resiNumber1, phone: '081234567890' },
+      });
+      const stOk = expectStatus(okRes, 200);
+      if (!stOk.ok) return stOk;
+      const trackingAccess = okRes.json.data.trackingAccessToken;
+      ctx.trackingAccess1 = trackingAccess;
+      const order = await request('GET', '/api/storefront/tracking/order', { headers: SF('demo'), token: trackingAccess });
+      const stO = expectStatus(order, 200);
+      if (!stO.ok) return stO;
+      const okData = order.json.data.status === 'PAYMENT_VERIFIED' && order.json.data.resi?.resiNumber === ctx.resiNumber1 && order.json.data.receipt?.receiptNumber === ctx.receiptNumber1;
+      const receipt = await request('GET', '/api/storefront/tracking/receipt', { headers: SF('demo'), token: trackingAccess });
+      const stR = expectStatus(receipt, 200);
+      const wrongTenant = await request('GET', '/api/storefront/tracking/order', { headers: SF('demo-2'), token: trackingAccess });
+      const stT = expectStatus(wrongTenant, 404);
+      const staffTokenDenied = await request('GET', '/api/storefront/tracking/order', { headers: SF('demo'), token: need(ctx.demoAdmin?.token, 'admin token') });
+      const stS = expectStatus(staffTokenDenied, 401);
+      return { ok: generic && okData && stR.ok && stT.ok && stS.ok, detail: generic && okData && stR.ok && stT.ok && stS.ok ? '' : 'tracking gagal' };
     });
 
-    test('analytics: STAFF boleh baca analytics (200)', async () => {
-      const token = need(ctx.tokens?.staffA, 'staffA token');
-      const res = await api('GET', '/api/analytics/sales', { token });
-      return expectStatus(res, 200);
+    test('admin: tandai siap diproses; duplikat 409', async () => {
+      const token = need(ctx.demoAdmin?.token, 'demo admin token');
+      const res = await request('POST', `/api/admin/orders/${need(ctx.order1?.orderId, 'order1')}/ready`, { token });
+      const st = expectStatus(res, 200);
+      if (!st.ok) return st;
+      const ok = res.json.data.status === 'READY_TO_PROCESS';
+      const again = await request('POST', `/api/admin/orders/${ctx.order1.orderId}/ready`, { token });
+      const stAgain = expectStatus(again, 409);
+      return { ok: ok && stAgain.ok, detail: ok && stAgain.ok ? '' : `again=${again.status}` };
     });
 
-    test('tenants: super admin GET stats tenant A (200)', async () => {
-      const token = need(ctx.super?.token, 'super admin token');
-      const tA = need(ctx.tenantA, 'tenant A');
-      const res = await api('GET', `/api/tenants/${tA}/stats`, { token });
-      return expectStatus(res, 200);
+    test('admin: assign manual ke Re-Jastiper + Re-Jastiper hanya lihat order miliknya', async () => {
+      const token = need(ctx.demoAdmin?.token, 'demo admin token');
+      const members = await request('GET', '/api/admin/members?role=RE_JASTIPER', { token });
+      const stM = expectStatus(members, 200);
+      if (!stM.ok) return stM;
+      const rej = (members.json.data || []).find((m) => m.user?.email === REJ_EMAIL);
+      if (!rej) return { ok: false, detail: 'Re-Jastiper demo tidak ada di list members' };
+      ctx.rejDemoMembershipId = rej.id;
+      const assign = await request('POST', `/api/admin/orders/${ctx.order1.orderId}/assign`, { token, body: { assigneeUserId: rej.userId } });
+      const stA = expectStatus(assign, 200);
+      if (!stA.ok) return stA;
+      const active = (assign.json.data.assignments || []).find((a) => a.status === 'ACTIVE');
+      const okAssign = active?.source === 'MANUAL_ASSIGN' && active?.assignee?.email === REJ_EMAIL;
+      const rejOrders = await request('GET', '/api/rejastiper/orders', { token: need(ctx.rejDemo?.token, 'rejDemo token') });
+      const stO = expectStatus(rejOrders, 200);
+      if (!stO.ok) return stO;
+      const listed = (rejOrders.json.data || []).some((o) => o.id === ctx.order1.orderId);
+      const otherTenant = await request('GET', `/api/rejastiper/orders/${ctx.order1.orderId}`, { token: need(ctx.rejTwo?.token, 'rejTwo token') });
+      const stOther = expectStatus(otherTenant, 404);
+      const rejAdminDenied = await request('GET', '/api/admin/tenant', { token: need(ctx.rejDemo?.token, 'rejDemo token') });
+      const stDenied = expectStatus(rejAdminDenied, 403);
+      return { ok: okAssign && listed && stOther.ok && stDenied.ok, detail: okAssign && listed && stOther.ok && stDenied.ok ? '' : 'assign/rejastiper gagal' };
     });
 
-    // 3. Execute tests, restarting the backend after crashes.
+    test('re-jastiper: start → IN_PROCESS; upload bukti pembelian → PURCHASE_PROOF_UPLOADED', async () => {
+      const token = need(ctx.rejDemo?.token, 'rejDemo token');
+      const orderId = need(ctx.order1?.orderId, 'order1');
+      const start = await request('POST', `/api/rejastiper/orders/${orderId}/start`, { token });
+      const stStart = expectStatus(start, 200);
+      if (!stStart.ok) return stStart;
+      const okStart = start.json.data.status === 'IN_PROCESS';
+      const again = await request('POST', `/api/rejastiper/orders/${orderId}/start`, { token });
+      const stAgain = expectStatus(again, 409);
+      const form = new FormData();
+      form.append('proof', pngBlob(), 'struk.png');
+      form.append('note', 'Struk pembelian');
+      const proof = await request('POST', `/api/rejastiper/orders/${orderId}/proof-of-purchase`, { token, form });
+      const stProof = expectStatus(proof, 201);
+      if (!stProof.ok) return stProof;
+      const okProof = proof.json.data.status === 'PURCHASE_PROOF_UPLOADED' && proof.json.data.proofs?.length === 1;
+      const proofUrl = proof.json.data.proofs?.[0]?.fileUrl;
+      ctx.proofUrl = proofUrl;
+      return { ok: okStart && stAgain.ok && okProof, detail: okStart && stAgain.ok && okProof ? '' : `start=${start.status}, proof=${proof.status}` };
+    });
+
+    test('admin: complete dari PURCHASE_PROOF_UPLOADED; assignment COMPLETED; terminal 409', async () => {
+      const token = need(ctx.demoAdmin?.token, 'demo admin token');
+      const orderId = need(ctx.order1?.orderId, 'order1');
+      const res = await request('POST', `/api/admin/orders/${orderId}/complete`, { token });
+      const st = expectStatus(res, 200);
+      if (!st.ok) return st;
+      const ok =
+        res.json.data.status === 'COMPLETED' &&
+        (res.json.data.assignments || []).some((a) => a.status === 'COMPLETED');
+      const again = await request('POST', `/api/admin/orders/${orderId}/complete`, { token });
+      const stAgain = expectStatus(again, 409);
+      const failTerminal = await request('POST', `/api/admin/orders/${orderId}/fail`, { token, body: { reason: 'coba gagalkan' } });
+      const stFail = expectStatus(failTerminal, 409);
+      return { ok: ok && stAgain.ok && stFail.ok, detail: ok && stAgain.ok && stFail.ok ? '' : `complete=${res.status}` };
+    });
+
+    test('tracking: bukti pembelian tampil dengan peringatan privasi + verifikasi token link', async () => {
+      const okRes = await request('POST', '/api/storefront/tracking/verify', {
+        headers: SF('demo'),
+        body: { trackingToken: need(ctx.trackingToken1, 'tracking token'), phone: '081234567890' },
+      });
+      const st = expectStatus(okRes, 200);
+      if (!st.ok) return st;
+      const token = okRes.json.data.trackingAccessToken;
+      const order = await request('GET', '/api/storefront/tracking/order', { headers: SF('demo'), token });
+      const stO = expectStatus(order, 200);
+      if (!stO.ok) return stO;
+      const d = order.json.data;
+      const ok = d.status === 'COMPLETED' && d.proofs?.length >= 1 && typeof d.proofPrivacyWarning === 'string' && d.proofPrivacyWarning.length > 10;
+      const img = await request('GET', d.proofs?.[0]?.fileUrl || '');
+      const stImg = expectStatus(img, 200);
+      return { ok: ok && stImg.ok, detail: ok && stImg.ok ? '' : 'proof tracking gagal' };
+    });
+
+    test('tracking: rate limit percobaan verify → 429', async () => {
+      let got429 = false;
+      for (let i = 0; i < 14; i++) {
+        const res = await request('POST', '/api/storefront/tracking/verify', {
+          headers: SF('demo'),
+          body: { resiNumber: need(ctx.resiNumber1, 'resi1'), phone: '080000000000' },
+        });
+        if (res.status === 429) {
+          got429 = true;
+          break;
+        }
+      }
+      return { ok: got429, detail: got429 ? '' : 'tidak pernah menerima 429' };
+    });
+
+    test('flow: reject payment (alasan wajib) lalu customer unggah ulang & verifikasi', async () => {
+      const adminToken = need(ctx.demoAdmin?.token, 'demo admin token');
+      const created = await request('POST', '/api/storefront/orders', {
+        headers: SF('demo'),
+        body: {
+          items: [{ menuId: need(ctx.demoMenuId, 'menu demo'), quantity: 1, price: 1 }],
+          customer: { name: 'Order Dua', phone: '081211112222' },
+        },
+      });
+      const stC = expectStatus(created, 201);
+      if (!stC.ok) return stC;
+      ctx.order2 = created.json.data;
+      if (created.json.data.grandTotal !== 25000) return { ok: false, detail: `total server salah: ${created.json.data.grandTotal}` };
+      const form = new FormData();
+      form.append('proof', pngBlob(), 'bukti.png');
+      form.append('senderName', 'Pengirim Dua');
+      const pay = await request('POST', `/api/storefront/orders/${ctx.order2.accessToken}/payments`, { headers: SF('demo'), form });
+      const stP = expectStatus(pay, 201);
+      if (!stP.ok) return stP;
+      ctx.order2PaymentId = pay.json.data.id;
+      const shortReason = await request('POST', `/api/admin/orders/${ctx.order2.orderId}/payments/${ctx.order2PaymentId}/reject`, { token: adminToken, body: { reason: 'x' } });
+      const stShort = expectStatus(shortReason, 400);
+      if (!stShort.ok) return stShort;
+      const reject = await request('POST', `/api/admin/orders/${ctx.order2.orderId}/payments/${ctx.order2PaymentId}/reject`, { token: adminToken, body: { reason: 'Nominal tidak cocok' } });
+      const stRej = expectStatus(reject, 200);
+      if (!stRej.ok) return stRej;
+      const okRej = reject.json.data.status === 'WAITING_PAYMENT' && reject.json.data.payments?.[0]?.status === 'REJECTED';
+      const form2 = new FormData();
+      form2.append('proof', pngBlob(), 'bukti2.png');
+      form2.append('senderName', 'Pengirim Dua');
+      const pay2 = await request('POST', `/api/storefront/orders/${ctx.order2.accessToken}/payments`, { headers: SF('demo'), form: form2 });
+      const stP2 = expectStatus(pay2, 201);
+      if (!stP2.ok) return stP2;
+      ctx.order2Payment2Id = pay2.json.data.id;
+      const verify = await request('POST', `/api/admin/orders/${ctx.order2.orderId}/payments/${ctx.order2Payment2Id}/verify`, { token: adminToken });
+      const stV = expectStatus(verify, 200);
+      if (!stV.ok) return stV;
+      const okUnique = verify.json.data.receiptNumber !== ctx.receiptNumber1 && verify.json.data.resiNumber !== ctx.resiNumber1;
+      return { ok: okRej && okUnique, detail: okRej && okUnique ? '' : `rej=${reject.status}, unique=${okUnique}` };
+    });
+
+    test('flow admin self: ready → start SELF → upload proof → complete', async () => {
+      const token = need(ctx.demoAdmin?.token, 'demo admin token');
+      const orderId = need(ctx.order2?.orderId, 'order2');
+      const ready = await request('POST', `/api/admin/orders/${orderId}/ready`, { token });
+      if (!expectStatus(ready, 200).ok) return { ok: false, detail: 'ready gagal' };
+      const start = await request('POST', `/api/admin/orders/${orderId}/start`, { token });
+      const stS = expectStatus(start, 200);
+      if (!stS.ok) return stS;
+      const selfAssign = (start.json.data.assignments || []).find((a) => a.status === 'ACTIVE');
+      const okStart = start.json.data.status === 'IN_PROCESS' && selfAssign?.source === 'SELF';
+      const form = new FormData();
+      form.append('proof', pngBlob(), 'self-proof.png');
+      const proof = await request('POST', `/api/admin/orders/${orderId}/proof-of-purchase`, { token, form });
+      const stP = expectStatus(proof, 201);
+      if (!stP.ok) return stP;
+      const complete = await request('POST', `/api/admin/orders/${orderId}/complete`, { token });
+      const stC = expectStatus(complete, 200);
+      if (!stC.ok) return stC;
+      return { ok: okStart && complete.json.data.status === 'COMPLETED', detail: okStart ? '' : 'assignment SELF salah' };
+    });
+
+    test('flow gagal manual: start ditolak saat ada assignment, fail melepas assignment', async () => {
+      const adminToken = need(ctx.demoAdmin?.token, 'demo admin token');
+      const created = await request('POST', '/api/storefront/orders', {
+        headers: SF('demo'),
+        body: { items: [{ menuId: need(ctx.demoMenuId, 'menu demo'), quantity: 1 }], customer: { name: 'Order Tiga', phone: '081233334444' } },
+      });
+      if (!expectStatus(created, 201).ok) return { ok: false, detail: 'create order3 gagal' };
+      ctx.order3 = created.json.data;
+      const form = new FormData();
+      form.append('proof', pngBlob(), 'b3.png');
+      form.append('senderName', 'Pengirim Tiga');
+      const pay = await request('POST', `/api/storefront/orders/${ctx.order3.accessToken}/payments`, { headers: SF('demo'), form });
+      if (!expectStatus(pay, 201).ok) return { ok: false, detail: 'pay order3 gagal' };
+      const verify = await request('POST', `/api/admin/orders/${ctx.order3.orderId}/payments/${pay.json.data.id}/verify`, { token: adminToken });
+      if (!expectStatus(verify, 200).ok) return { ok: false, detail: 'verify order3 gagal' };
+      const ready = await request('POST', `/api/admin/orders/${ctx.order3.orderId}/ready`, { token: adminToken });
+      if (!expectStatus(ready, 200).ok) return { ok: false, detail: 'ready order3 gagal' };
+      const members = await request('GET', '/api/admin/members?role=RE_JASTIPER', { token: adminToken });
+      const rejUserId = (members.json?.data || []).find((m) => m.user?.email === REJ_EMAIL)?.userId;
+      const assign = await request('POST', `/api/admin/orders/${ctx.order3.orderId}/assign`, { token: adminToken, body: { assigneeUserId: rejUserId } });
+      if (!expectStatus(assign, 200).ok) return { ok: false, detail: 'assign order3 gagal' };
+      const startSelf = await request('POST', `/api/admin/orders/${ctx.order3.orderId}/start`, { token: adminToken });
+      const stStart = expectStatus(startSelf, 409);
+      if (!stStart.ok) return stStart;
+      const failRes = await request('POST', `/api/admin/orders/${ctx.order3.orderId}/fail`, { token: adminToken, body: { reason: 'Customer minta batal' } });
+      const stFail = expectStatus(failRes, 200);
+      if (!stFail.ok) return stFail;
+      const okFail =
+        failRes.json.data.status === 'FAILED_EXPIRED' &&
+        failRes.json.data.failureReason === 'Customer minta batal' &&
+        (failRes.json.data.assignments || []).every((a) => a.status !== 'ACTIVE');
+      const rejAccess = await request('GET', `/api/rejastiper/orders/${ctx.order3.orderId}`, { token: need(ctx.rejDemo?.token, 'rejDemo token') });
+      const stRej = expectStatus(rejAccess, 404);
+      return { ok: okFail && stRej.ok, detail: okFail && stRej.ok ? '' : 'fail flow gagal' };
+    });
+
+    test('flow pool: klaim atomik, dua Re-Jastiper satu 201 satu 409, data customer tersembunyi sebelum klaim', async () => {
+      const adminToken = need(ctx.demoAdmin?.token, 'demo admin token');
+      const created = await request('POST', '/api/storefront/orders', {
+        headers: SF('demo'),
+        body: { items: [{ menuId: need(ctx.demoMenuId, 'menu demo'), quantity: 1 }], customer: { name: 'Order Pool', phone: '081255556666' } },
+      });
+      if (!expectStatus(created, 201).ok) return { ok: false, detail: 'create order4 gagal' };
+      ctx.order4 = created.json.data;
+      const form = new FormData();
+      form.append('proof', pngBlob(), 'b4.png');
+      form.append('senderName', 'Pengirim Empat');
+      const pay = await request('POST', `/api/storefront/orders/${ctx.order4.accessToken}/payments`, { headers: SF('demo'), form });
+      if (!expectStatus(pay, 201).ok) return { ok: false, detail: 'pay order4 gagal' };
+      const verify = await request('POST', `/api/admin/orders/${ctx.order4.orderId}/payments/${pay.json.data.id}/verify`, { token: adminToken });
+      if (!expectStatus(verify, 200).ok) return { ok: false, detail: 'verify order4 gagal' };
+      const ready = await request('POST', `/api/admin/orders/${ctx.order4.orderId}/ready`, { token: adminToken });
+      if (!expectStatus(ready, 200).ok) return { ok: false, detail: 'ready order4 gagal' };
+
+      const pool = await request('GET', '/api/rejastiper/pool', { token: need(ctx.rejDemo?.token, 'rejDemo token') });
+      const stP = expectStatus(pool, 200);
+      if (!stP.ok) return stP;
+      const item = (pool.json.data || []).find((o) => o.id === ctx.order4.orderId);
+      if (!item) return { ok: false, detail: 'order pool tidak muncul' };
+      const privacy = !('customerName' in item) && !('customerPhone' in item);
+
+      const claim1 = await request('POST', `/api/rejastiper/pool/${ctx.order4.orderId}/claim`, { token: need(ctx.rejDemo?.token, 'rejDemo token') });
+      const stC1 = expectStatus(claim1, 201);
+      if (!stC1.ok) return stC1;
+      const okClaim = claim1.json.data.assignments?.some((a) => a.status === 'ACTIVE' && a.source === 'POOL_CLAIM');
+
+      const addUser = await request('POST', '/api/admin/rejastipers', {
+        token: adminToken,
+        body: { email: 're-b@harness.test', name: 'Re B', password: HARNESS_PASSWORD },
+      });
+      const stAdd = expectStatus(addUser, 201);
+      if (!stAdd.ok) return stAdd;
+      const dupMember = await request('POST', '/api/admin/rejastipers', { token: adminToken, body: { email: 're-b@harness.test' } });
+      if (!expectStatus(dupMember, 409).ok) return { ok: false, detail: 'duplikat membership tidak 409' };
+      const superAsRej = await request('POST', '/api/admin/rejastipers', { token: adminToken, body: { email: SUPER_EMAIL, name: 'Super X', password: HARNESS_PASSWORD } });
+      if (!expectStatus(superAsRej, 409).ok) return { ok: false, detail: 'super admin sebagai rejastiper tidak 409' };
+
+      const loginB = await login('re-b@harness.test', HARNESS_PASSWORD);
+      if (!expectStatus(loginB.res, 200).ok) return { ok: false, detail: 'login re-b gagal' };
+      const claim2 = await request('POST', `/api/rejastiper/pool/${ctx.order4.orderId}/claim`, { token: loginB.data.accessToken });
+      const stC2 = expectStatus(claim2, 409);
+      if (!stC2.ok) return stC2;
+      const codeOk = claim2.json?.error?.code === 'ORDER_ALREADY_CLAIMED';
+
+      const suspendActive = await request('PATCH', `/api/admin/members/${need(ctx.rejDemoMembershipId, 'membership rejDemo')}`, {
+        token: adminToken,
+        body: { status: 'SUSPENDED' },
+      });
+      const stSuspend = expectStatus(suspendActive, 409);
+      if (!stSuspend.ok) return stSuspend;
+
+      const disablePool = await request('PATCH', '/api/admin/tenant', { token: adminToken, body: { allowPoolClaim: false } });
+      if (!expectStatus(disablePool, 200).ok) return { ok: false, detail: 'disable pool gagal' };
+      const poolDisabled = await request('GET', '/api/rejastiper/pool', { token: need(ctx.rejDemo?.token, 'rejDemo token') });
+      const stDisabled = expectStatus(poolDisabled, 403);
+      await request('PATCH', '/api/admin/tenant', { token: adminToken, body: { allowPoolClaim: true } });
+      if (!stDisabled.ok) return stDisabled;
+
+      return { ok: privacy && okClaim && codeOk, detail: privacy && okClaim && codeOk ? '' : `privacy=${privacy}, claim=${claim1.status}` };
+    });
+
+    test('customer: register/login per tenant, isolasi tenant, order link akun', async () => {
+      const reg = await request('POST', '/api/storefront/auth/register', {
+        headers: SF('demo'),
+        body: { name: 'Customer Harness', phone: '081200001111', email: 'cust@harness.test', password: 'secret123' },
+      });
+      const stReg = expectStatus(reg, 201);
+      if (!stReg.ok) return stReg;
+      const custToken = reg.json.data.accessToken;
+      ctx.customerToken = custToken;
+      const dupPhone = await request('POST', '/api/storefront/auth/register', {
+        headers: SF('demo'),
+        body: { name: 'Dup', phone: '081200001111', password: 'secret123' },
+      });
+      const stDup = expectStatus(dupPhone, 409);
+      if (!stDup.ok) return stDup;
+      const loginPhone = await request('POST', '/api/storefront/auth/login', {
+        headers: SF('demo'),
+        body: { identifier: '081200001111', password: 'secret123' },
+      });
+      const stLp = expectStatus(loginPhone, 200);
+      if (!stLp.ok) return stLp;
+      const loginEmail = await request('POST', '/api/storefront/auth/login', {
+        headers: SF('demo'),
+        body: { identifier: 'cust@harness.test', password: 'secret123' },
+      });
+      const stLe = expectStatus(loginEmail, 200);
+      if (!stLe.ok) return stLe;
+      const wrongPass = await request('POST', '/api/storefront/auth/login', {
+        headers: SF('demo'),
+        body: { identifier: 'cust@harness.test', password: 'salah' },
+      });
+      const stWrong = expectStatus(wrongPass, 401);
+      if (!stWrong.ok) return stWrong;
+      const me = await request('GET', '/api/storefront/auth/me', { headers: SF('demo'), token: custToken });
+      const stMe = expectStatus(me, 200);
+      if (!stMe.ok) return stMe;
+      const crossTenantMe = await request('GET', '/api/storefront/auth/me', { headers: SF('demo-2'), token: custToken });
+      const stCross = expectStatus(crossTenantMe, 404);
+      if (!stCross.ok) return stCross;
+      const toStaff = await request('GET', '/api/admin/tenant', { token: custToken });
+      const stStaff = expectStatus(toStaff, [401, 403]);
+      if (!stStaff.ok) return stStaff;
+
+      const ordersBefore = await request('GET', '/api/storefront/me/orders', { headers: SF('demo'), token: custToken });
+      const stBefore = expectStatus(ordersBefore, 200);
+      if (!stBefore.ok) return stBefore;
+      const guestNotLinked = (ordersBefore.json.data || []).length === 0;
+
+      const created = await request('POST', '/api/storefront/orders', {
+        headers: { ...SF('demo'), Authorization: `Bearer ${custToken}` },
+        body: { items: [{ menuId: need(ctx.demoMenuId, 'menu demo'), quantity: 1 }], customer: { name: 'Customer Harness', phone: '081200001111' } },
+      });
+      const stC = expectStatus(created, 201);
+      if (!stC.ok) return stC;
+      const ordersAfter = await request('GET', '/api/storefront/me/orders', { headers: SF('demo'), token: custToken });
+      const stAfter = expectStatus(ordersAfter, 200);
+      if (!stAfter.ok) return stAfter;
+      const linked = (ordersAfter.json.data || []).some((o) => o.id === created.json.data.orderId);
+      const detail = await request('GET', `/api/storefront/me/orders/${created.json.data.orderId}`, { headers: SF('demo'), token: custToken });
+      const stDetail = expectStatus(detail, 200);
+      if (!stDetail.ok) return stDetail;
+      const otherCustomer = await request('GET', `/api/storefront/orders/${created.json.data.accessToken}`, { headers: SF('demo') });
+      const stPublic = expectStatus(otherCustomer, 200);
+      return { ok: guestNotLinked && linked && stPublic.ok, detail: guestNotLinked && linked ? '' : `before=${guestNotLinked}, linked=${linked}` };
+    });
+
+    test('super-admin: monitoring read-only, custom domain 501, tanpa bukti file', async () => {
+      const token = need(ctx.super?.token, 'super token');
+      const summary = await request('GET', '/api/super-admin/monitoring/summary', { token });
+      const stSum = expectStatus(summary, 200);
+      if (!stSum.ok) return stSum;
+      const orders = await request('GET', '/api/super-admin/monitoring/orders', { token });
+      const stList = expectStatus(orders, 200);
+      if (!stList.ok) return stList;
+      const found = (orders.json.data || []).some((o) => o.id === ctx.order1.orderId);
+      const detail = await request('GET', `/api/super-admin/monitoring/orders/${ctx.order1.orderId}`, { token });
+      const stD = expectStatus(detail, 200);
+      if (!stD.ok) return stD;
+      const detailText = JSON.stringify(detail.json.data || {});
+      const noProofFile = !detailText.includes('proofUrl') && !detailText.includes('fileUrl') && !('proofs' in (detail.json.data || {}));
+      const customDomain = await request('POST', `/api/super-admin/tenants/${need(ctx.tenantA, 'tenantA')}/domains`, {
+        token,
+        body: { hostname: 'custom.example.id', type: 'CUSTOM' },
+      });
+      const stCd = expectStatus(customDomain, 501);
+      const superWrite = await request('POST', `/api/admin/orders/${ctx.order1.orderId}/ready`, { token });
+      const stWrite = expectStatus(superWrite, 403);
+      return { ok: found && noProofFile && stCd.ok && stWrite.ok, detail: found && noProofFile && stCd.ok && stWrite.ok ? '' : 'monitoring gagal' };
+    });
+
+    test('admin: nonaktifkan menu custom menghilangkan dari katalog; super admin nonaktifkan Toko', async () => {
+      const adminToken = need(ctx.tenantAdmin?.token, 'admin A token');
+      const superToken = need(ctx.super?.token, 'super token');
+      const delCustom = await request('DELETE', `/api/admin/custom-menus/${need(ctx.customMenuA, 'customMenuA')}`, { token: adminToken });
+      const stDel = expectStatus(delCustom, 200);
+      if (!stDel.ok) return stDel;
+      const cat1 = await request('GET', '/api/storefront/catalog', { headers: SF('harness-a') });
+      const hiddenCustom = !(cat1.json?.data || []).some((i) => i.menuId === ctx.customMenuA);
+      const stillGlobal = (cat1.json?.data || []).some((i) => i.menuId === ctx.globalMenuA);
+      const delStore = await request('DELETE', `/api/super-admin/stores/${need(ctx.storeId, 'storeId')}`, { token: superToken });
+      if (!expectStatus(delStore, 200).ok) return { ok: false, detail: 'delete store gagal' };
+      const cat2 = await request('GET', '/api/storefront/catalog', { headers: SF('harness-a') });
+      const hiddenStoreMenu = (cat2.json?.data || []).length === 0;
+      const reactivate = await request('PATCH', `/api/super-admin/stores/${ctx.storeId}`, { token: superToken, body: { isActive: true } });
+      if (!expectStatus(reactivate, 200).ok) return { ok: false, detail: 'reactivate store gagal' };
+      const cat3 = await request('GET', '/api/storefront/catalog', { headers: SF('harness-a') });
+      const back = (cat3.json?.data || []).some((i) => i.menuId === ctx.globalMenuA);
+      return { ok: hiddenCustom && stillGlobal && hiddenStoreMenu && back, detail: hiddenCustom && stillGlobal && hiddenStoreMenu && back ? '' : 'filter katalog gagal' };
+    });
+
+    test('keamanan: response user/member/tenant tidak membocorkan passwordHash', async () => {
+      const superToken = need(ctx.super?.token, 'super token');
+      const adminToken = need(ctx.demoAdmin?.token, 'demo admin token');
+      const responses = await Promise.all([
+        request('GET', '/api/super-admin/users', { token: superToken }),
+        request('GET', `/api/super-admin/tenants/${need(ctx.tenantA, 'tenantA')}`, { token: superToken }),
+        request('GET', '/api/admin/members?role=RE_JASTIPER', { token: adminToken }),
+        request('GET', '/api/auth/me', { token: adminToken }),
+      ]);
+      const leaky = responses.filter((res) => JSON.stringify(res.json || '').includes('passwordHash'));
+      return { ok: leaky.length === 0, detail: leaky.length ? `${leaky.length} response bocor` : '' };
+    });
+
+    test('storefront: access token tidak valid → 404', async () => {
+      const res = await request('GET', '/api/storefront/orders/token-tidak-valid', { headers: SF('demo') });
+      return expectStatus(res, 404);
+    });
+
     if (!(await backend.start())) {
       reporter.fail('api: backend boots', backend.crashLine());
       return;
@@ -610,19 +1125,17 @@ export async function runApi(reporter, { keep = false } = {}) {
             continue;
           }
         }
-
         let outcome;
         try {
           outcome = await t.fn();
         } catch (error) {
           outcome = { ok: false, detail: String(error?.message || error) };
         }
-        await delay(200);
+        await delay(120);
         if (!backend.alive) {
           const prefix = outcome.detail ? `${outcome.detail}; ` : '';
           outcome = { ok: false, detail: `${prefix}server crashed: ${backend.crashLine()}` };
         }
-
         if (outcome.ok) reporter.pass(t.name, outcome.detail || '');
         else reporter.fail(t.name, outcome.detail || '');
       }

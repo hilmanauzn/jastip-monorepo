@@ -1,0 +1,166 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+    /* Light Mode — Warm & Friendly */
+    --background: 45 100% 98%;           /* cream-50 #fefcf7 */
+    --foreground: 222 47% 11%;           /* slate-900 #0f172a */
+    --card: 0 0% 100%;                   /* white */
+    --card-foreground: 222 47% 11%;      /* slate-900 */
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+    --primary: 175 77% 26%;              /* primary-700 #0f766e — WCAG AA with white */
+    --primary-foreground: 0 0% 100%;     /* white */
+    --primary-hover: 176 69% 22%;        /* primary-800 #115e59 */
+    --secondary: 40 60% 97%;             /* cream-100 #fdf8f0 */
+    --secondary-foreground: 222 47% 11%; /* slate-900 */
+    --muted: 40 60% 97%;                 /* cream-100 */
+    --muted-foreground: 215 16% 47%;     /* slate-500 #64748b — WCAG AA on cream */
+    --accent: 30 100% 92%;               /* accent-100 #ffedd5 */
+    --accent-foreground: 222 47% 11%;    /* slate-900 */
+    --accent-hover: 25 95% 48%;          /* accent-500 #f97316 — pairs with slate-900 text */
+    --destructive: 0 72% 51%;            /* error-600 #dc2626 — WCAG AA with white */
+    --destructive-foreground: 0 0% 100%;
+    --border: 38 50% 92%;                /* cream-200 #f5ebe0 */
+    --input: 38 50% 92%;                 /* cream-200 */
+    --ring: 174 83% 31%;                 /* primary teal-600 */
+    --radius: 0.625rem;                  /* 10px — friendlier base radius */
+
+    /* Status colors */
+    --success: 142 72% 29%;              /* success-700 #15803d — WCAG AA on white */
+    --success-foreground: 0 0% 100%;
+    --success-bg: 142 69% 89%;           /* success-100 #dcfce7 */
+    --warning: 26 90% 37%;               /* warning-700 #b45309 — WCAG AA on white */
+    --warning-foreground: 0 0% 100%;
+    --warning-bg: 48 96% 89%;            /* warning-100 #fef3c7 */
+    --info: 221 83% 53%;                 /* info-600 #2563eb */
+    --info-foreground: 0 0% 100%;
+    --info-bg: 221 83% 91%;              /* info-100 #dbeafe */
+  }
+
+  .dark {
+    /* Dark Mode — Warm Dark (not pure black) */
+    --background: 222 47% 6%;            /* slate-950 #020617 warmed */
+    --foreground: 40 60% 97%;            /* cream-100 */
+    --card: 222 47% 8%;                  /* slate-900 warmed */
+    --card-foreground: 40 60% 97%;
+    --popover: 222 47% 8%;
+    --popover-foreground: 40 60% 97%;
+    --primary: 174 70% 45%;              /* teal-500 lighter for dark */
+    --primary-foreground: 222 47% 6%;
+    --secondary: 222 47% 12%;
+    --secondary-foreground: 40 60% 97%;
+    --muted: 222 47% 12%;
+    --muted-foreground: 215 16% 65%;
+    --accent: 30 80% 25%;                /* warm dark accent */
+    --accent-foreground: 40 60% 97%;
+    --destructive: 0 70% 50%;
+    --destructive-foreground: 40 60% 97%;
+    --border: 222 47% 15%;
+    --input: 222 47% 15%;
+    --ring: 174 70% 45%;
+    
+    /* Status dark */
+    --success: 142 70% 45%;
+    --success-foreground: 222 47% 6%;
+    --success-bg: 142 30% 15%;
+    --warning: 38 85% 55%;
+    --warning-foreground: 222 47% 6%;
+    --warning-bg: 38 30% 15%;
+    --info: 221 80% 60%;
+    --info-foreground: 222 47% 6%;
+    --info-bg: 221 30% 15%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+  
+  /* Smooth scrolling */
+  html {
+    scroll-behavior: smooth;
+  }
+  
+  /* Focus visible — warm ring */
+  *:focus-visible {
+    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+  
+  /* Selection — warm */
+  ::selection {
+    @apply bg-primary/20 text-primary;
+  }
+}
+
+@layer components {
+  /* Spring transition utility */
+  .transition-spring {
+    transition-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  
+  /* Press feedback */
+  .press-scale:active {
+    transform: scale(0.98);
+  }
+  
+  /* Card hover lift */
+  .card-hover {
+    @apply transition-spring duration-200;
+  }
+  .card-hover:hover {
+    @apply shadow-warm-md -translate-y-0.5;
+  }
+  
+  /* Friendly scrollbar */
+  .scrollbar-friendly {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--muted)) transparent;
+  }
+  .scrollbar-friendly::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .scrollbar-friendly::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .scrollbar-friendly::-webkit-scrollbar-thumb {
+    background-color: hsl(var(--muted));
+    border-radius: 4px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  
+  /* Touch target enforcement */
+  .touch-target {
+    @apply min-h-[48px] min-w-[48px];
+  }
+  .touch-target-comfortable {
+    @apply min-h-[56px] min-w-[56px];
+  }
+}
+
+@layer utilities {
+  /* Text balance for headings */
+  .text-balance {
+    text-wrap: balance;
+  }
+  
+  /* Tabular numbers for currency/IDs — allowed for numbers only */
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+    font-family: var(--font-mono), monospace; /* taste-skill-ignore: monospace allowed for tabular figures */
+  }
+}

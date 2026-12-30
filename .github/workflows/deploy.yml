@@ -76,8 +76,8 @@ jobs:
           vercel-args: '--prod'
         working-directory: ./apps/dashboard
 
-  # Deploy POS to Vercel
-  deploy-pos:
+  # Deploy Storefront to Vercel
+  deploy-storefront:
     needs: build-shared
     runs-on: ubuntu-latest
     steps:
@@ -99,9 +99,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build POS
-        run: pnpm --filter @jastip/pos build
-        working-directory: ./apps/pos
+      - name: Build Storefront
+        run: pnpm --filter @jastip/storefront build
+        working-directory: ./apps/storefront
         env:
           NEXT_PUBLIC_API_URL: ${{ secrets.NEXT_PUBLIC_API_URL }}
 
@@ -110,6 +110,6 @@ jobs:
         with:
           vercel-token: ${{ secrets.VERCEL_TOKEN }}
           vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
-          vercel-project-id: ${{ secrets.VERCEL_POS_PROJECT_ID }}
+          vercel-project-id: ${{ secrets.VERCEL_STOREFRONT_PROJECT_ID }}
           vercel-args: '--prod'
-        working-directory: ./apps/pos
+        working-directory: ./apps/storefront

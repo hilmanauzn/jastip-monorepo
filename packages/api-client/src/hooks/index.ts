@@ -1,523 +1,491 @@
-import { useQuery, useMutation, useQueryClient, type UseQueryOptions, type UseMutationOptions } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  authApi,
-  tenantApi,
-  userApi,
-  restaurantApi,
-  menuApi,
-  orderApi,
-  customerApi,
-  jastipRuleApi,
-  settingsApi,
-  analyticsApi,
+  adminApi,
+  rejastiperApi,
+  staffAuthApi,
+  storefrontApi,
+  superAdminApi,
+  tokenStore,
 } from '../client';
-import type { PaginatedResponse } from '@jastip/shared-types';
+import type { StaffLoginResult } from '../client';
 
-// Auth hooks
-export function useLogin() {
+function useInvalidate(keys: string[][]) {
   const queryClient = useQueryClient();
-  const mutation = useMutation({
-    mutationFn: ({ email, password }: { email: string; password: string }) => authApi.login(email, password),
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
-    },
-  });
-
-  const login = (
-    variables: { email: string; password: string },
-    options?: {
-      onSuccess?: (data: any) => void;
-      onError?: (err: any) => void;
-    }
-  ) => {
-    mutation.mutate(variables, {
-      ...options,
-      onSuccess: (data: any) => {
-        // Always save token to localStorage + cookies (runs BEFORE caller's onSuccess)
-        // Backend wraps response as { success: true, data: { ... } } but authApi.login unwraps it.
-        // Be defensive: handle both wrapped and unwrapped shapes.
-        const payload = data?.data?.accessToken ? data.data : data;
-        if (typeof window !== 'undefined' && payload?.accessToken) {
-          localStorage.setItem('access_token', payload.accessToken);
-          localStorage.setItem('refresh_token', payload.refreshToken);
-          localStorage.setItem('user', JSON.stringify(payload.user));
-          const cookieOptions = 'path=/; max-age=604800; SameSite=Lax';
-          document.cookie = `access_token=${payload.accessToken}; ${cookieOptions}`;
-          document.cookie = `refresh_token=${payload.refreshToken}; ${cookieOptions}`;
-        }
-        options?.onSuccess?.(data);
-      },
-      onError: options?.onError,
-    });
-  };
-
-  return {
-    ...mutation,
-    mutate: login,
-    login,
+  return () => {
+    for (const key of keys) queryClient.invalidateQueries({ queryKey: key });
   };
 }
 
-export function useLogout() {
+export function useStaffLogin() {
+  return useMutation({
+    mutationFn: ({ email, password }: { email: string; password: string }) => staffAuthApi.login(email, password),
+    onSuccess: (data: StaffLoginResult) => {
+      if (data.accessToken && data.refreshToken) {
+        tokenStore.setStaffTokens(data.accessToken, data.refreshToken);
+        tokenStore.setActiveContext(data.activeContext ?? {});
+      }
+    },
+  });
+}
+
+export function useSelectTenant() {
+  return useMutation({
+    mutationFn: ({ tenantId, token }: { tenantId: string; token: string }) =>
+      staffAuthApi.selectTenant(tenantId, token),
+    onSuccess: (data: StaffLoginResult) => {
+      if (data.accessToken && data.refreshToken) {
+        tokenStore.setStaffTokens(data.accessToken, data.refreshToken);
+        tokenStore.setActiveContext(data.activeContext ?? {});
+      }
+    },
+  });
+}
+
+export function useStaffLogout() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: authApi.logout,
+    mutationFn: () => staffAuthApi.logout(),
     onSuccess: () => {
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem('access_token');
-        localStorage.removeItem('refresh_token');
-        localStorage.removeItem('user');
-        localStorage.removeItem('tenant_slug');
-        
-        // Clear cookies
-        document.cookie = 'access_token=; path=/; max-age=0';
-        document.cookie = 'refresh_token=; path=/; max-age=0';
-      }
+      tokenStore.clearStaffTokens();
       queryClient.clear();
     },
   });
 }
 
-export function useMe(options?: UseQueryOptions<any>) {
+export function useStaffMe(enabled = true) {
   return useQuery({
-    queryKey: ['auth', 'me'],
-    queryFn: authApi.me,
+    queryKey: ['staff', 'me'],
+    queryFn: () => staffAuthApi.me(),
+    enabled,
     retry: false,
-    staleTime: 5 * 60 * 1000,
-    ...options,
   });
 }
 
-// Tenant hooks (Super Admin)
-export function useTenants(params?: { page?: number; limit?: number; search?: string; isActive?: boolean }, options?: Partial<UseQueryOptions<any>>) {
+// ── Storefront ──────────────────────────────────────────────
+
+export function useStorefrontContext() {
+  return useQuery({ queryKey: ['storefront', 'context'], queryFn: () => storefrontApi.context(), retry: 1 });
+}
+
+export function useStorefrontCatalog(params: { q?: string; storeId?: string; category?: string } = {}) {
   return useQuery({
-    queryKey: ['tenants', params],
-    queryFn: () => tenantApi.list(params),
-    ...options,
+    queryKey: ['storefront', 'catalog', params],
+    queryFn: () => storefrontApi.catalog(params),
   });
 }
 
-export function useTenant(id: string, options?: UseQueryOptions<any>) {
+export function useStorefrontOrder(accessToken: string) {
   return useQuery({
-    queryKey: ['tenant', id],
-    queryFn: () => tenantApi.get(id),
-    enabled: !!id,
-    ...options,
+    queryKey: ['storefront', 'order', accessToken],
+    queryFn: () => storefrontApi.getOrder(accessToken),
+    enabled: Boolean(accessToken),
   });
 }
 
-export function useCreateTenant() {
+export function useCreateStorefrontOrder() {
+  return useMutation({
+    mutationFn: (payload: Parameters<typeof storefrontApi.createOrder>[0]) => storefrontApi.createOrder(payload),
+  });
+}
+
+export function useUploadPaymentProof() {
+  const invalidate = useInvalidate([['storefront', 'order']]);
+  return useMutation({
+    mutationFn: ({ accessToken, file, senderName, note }: { accessToken: string; file: File; senderName: string; note: string }) =>
+      storefrontApi.uploadPayment(accessToken, file, senderName, note),
+    onSuccess: invalidate,
+  });
+}
+
+export function useTrackingVerify() {
+  return useMutation({
+    mutationFn: (payload: { resiNumber?: string; trackingToken?: string; phone: string }) =>
+      storefrontApi.trackingVerify(payload),
+  });
+}
+
+export function useTrackingOrder(token: string | null) {
+  return useQuery({
+    queryKey: ['storefront', 'tracking', token],
+    queryFn: () => storefrontApi.trackingOrder(token as string),
+    enabled: Boolean(token),
+    retry: false,
+  });
+}
+
+export function useCustomerLogin() {
+  return useMutation({
+    mutationFn: (payload: { identifier: string; password: string }) => storefrontApi.customerLogin(payload),
+    onSuccess: (data) => tokenStore.setCustomerTokens(data.accessToken, data.refreshToken),
+  });
+}
+
+export function useCustomerRegister() {
+  return useMutation({
+    mutationFn: (payload: { name: string; phone: string; email?: string; password: string }) =>
+      storefrontApi.customerRegister(payload),
+    onSuccess: (data) => tokenStore.setCustomerTokens(data.accessToken, data.refreshToken),
+  });
+}
+
+export function useCustomerLogout() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: tenantApi.create,
+    mutationFn: () => storefrontApi.customerLogout(),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['tenants'] });
+      tokenStore.clearCustomerTokens();
+      queryClient.clear();
     },
   });
 }
 
-export function useUpdateTenant() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: any }) => tenantApi.update(id, data),
-    onSuccess: (_, { id }) => {
-      queryClient.invalidateQueries({ queryKey: ['tenants'] });
-      queryClient.invalidateQueries({ queryKey: ['tenant', id] });
-    },
-  });
-}
-
-export function useDeleteTenant() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: tenantApi.delete,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['tenants'] });
-    },
-  });
-}
-
-// User hooks (Admin Tenant)
-export function useUsers(params?: { page?: number; limit?: number; search?: string; role?: string }) {
+export function useCustomerMe(enabled = true) {
   return useQuery({
-    queryKey: ['users', params],
-    queryFn: () => userApi.list(params),
+    queryKey: ['storefront', 'customer', 'me'],
+    queryFn: () => storefrontApi.customerMe(),
+    enabled: enabled && Boolean(tokenStore.getCustomerAccess()),
+    retry: false,
   });
 }
 
-export function useUser(id: string, options?: UseQueryOptions<any>) {
+export function useCustomerOrders() {
   return useQuery({
-    queryKey: ['user', id],
-    queryFn: () => userApi.get(id),
-    enabled: !!id,
-    ...options,
+    queryKey: ['storefront', 'customer', 'orders'],
+    queryFn: () => storefrontApi.meOrders(),
+    enabled: Boolean(tokenStore.getCustomerAccess()),
   });
 }
 
-export function useCreateUser() {
-  const queryClient = useQueryClient();
+// ── Admin Jastiper ─────────────────────────────────────────
+
+export function useAdminSummary() {
+  return useQuery({ queryKey: ['admin', 'summary'], queryFn: () => adminApi.dashboardSummary() });
+}
+
+export function useAdminTenant() {
+  return useQuery({ queryKey: ['admin', 'tenant'], queryFn: () => adminApi.getTenant() });
+}
+
+export function useUpdateAdminTenant() {
+  const invalidate = useInvalidate([['admin', 'tenant'], ['admin', 'summary']]);
   return useMutation({
-    mutationFn: userApi.create,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['users'] });
-    },
+    mutationFn: (data: Parameters<typeof adminApi.updateTenant>[0]) => adminApi.updateTenant(data),
+    onSuccess: invalidate,
   });
 }
 
-export function useUpdateUser() {
-  const queryClient = useQueryClient();
+export function useAdminMembers(role = 'RE_JASTIPER') {
+  return useQuery({ queryKey: ['admin', 'members', role], queryFn: () => adminApi.listMembers(role) });
+}
+
+export function useAddRejastiper() {
+  const invalidate = useInvalidate([['admin', 'members']]);
   return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: any }) => userApi.update(id, data),
-    onSuccess: (_, { id }) => {
-      queryClient.invalidateQueries({ queryKey: ['users'] });
-      queryClient.invalidateQueries({ queryKey: ['user', id] });
-    },
+    mutationFn: (data: Parameters<typeof adminApi.addRejastiper>[0]) => adminApi.addRejastiper(data),
+    onSuccess: invalidate,
   });
 }
 
-export function useDeleteUser() {
-  const queryClient = useQueryClient();
+export function useUpdateMember() {
+  const invalidate = useInvalidate([['admin', 'members']]);
   return useMutation({
-    mutationFn: userApi.delete,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['users'] });
-    },
+    mutationFn: ({ membershipId, status }: { membershipId: string; status: 'ACTIVE' | 'SUSPENDED' | 'REMOVED' }) =>
+      adminApi.updateMember(membershipId, status),
+    onSuccess: invalidate,
   });
 }
 
-// Restaurant hooks
-export function useRestaurants(params?: { page?: number; limit?: number; search?: string; isActive?: boolean }, options?: Partial<UseQueryOptions<any>>) {
+export function useAdminQris() {
+  return useQuery({ queryKey: ['admin', 'qris'], queryFn: () => adminApi.listQris() });
+}
+
+export function useUploadQris() {
+  const invalidate = useInvalidate([['admin', 'qris'], ['admin', 'summary']]);
+  return useMutation({
+    mutationFn: ({ file, label, merchantName }: { file: File; label: string; merchantName: string }) =>
+      adminApi.uploadQris(file, label, merchantName),
+    onSuccess: invalidate,
+  });
+}
+
+export function useActivateQris() {
+  const invalidate = useInvalidate([['admin', 'qris']]);
+  return useMutation({ mutationFn: (id: string) => adminApi.activateQris(id), onSuccess: invalidate });
+}
+
+export function useAdminTenantMenus() {
+  return useQuery({ queryKey: ['admin', 'tenant-menus'], queryFn: () => adminApi.listTenantMenus() });
+}
+
+export function useAdminGlobalMenus(params: { search?: string; storeId?: string } = {}) {
   return useQuery({
-    queryKey: ['restaurants', params],
-    queryFn: () => restaurantApi.list(params),
-    ...options,
+    queryKey: ['admin', 'global-menus', params],
+    queryFn: () => adminApi.listGlobalMenus(params),
   });
 }
 
-export function useRestaurant(id: string, options?: UseQueryOptions<any>) {
+export function useAdminCustomMenus() {
+  return useQuery({ queryKey: ['admin', 'custom-menus'], queryFn: () => adminApi.listCustomMenus() });
+}
+
+export function useAddTenantMenu() {
+  const invalidate = useInvalidate([['admin', 'tenant-menus']]);
+  return useMutation({ mutationFn: (menuId: string) => adminApi.addTenantMenu(menuId), onSuccess: invalidate });
+}
+
+export function useUpdateTenantMenu() {
+  const invalidate = useInvalidate([['admin', 'tenant-menus']]);
+  return useMutation({
+    mutationFn: ({ id, data }: { id: string; data: { isAvailable?: boolean; sortOrder?: number } }) =>
+      adminApi.updateTenantMenu(id, data),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteTenantMenu() {
+  const invalidate = useInvalidate([['admin', 'tenant-menus']]);
+  return useMutation({ mutationFn: (id: string) => adminApi.deleteTenantMenu(id), onSuccess: invalidate });
+}
+
+export function useCreateCustomMenu() {
+  const invalidate = useInvalidate([['admin', 'custom-menus'], ['admin', 'tenant-menus']]);
+  return useMutation({
+    mutationFn: (data: Parameters<typeof adminApi.createCustomMenu>[0]) => adminApi.createCustomMenu(data),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateCustomMenu() {
+  const invalidate = useInvalidate([['admin', 'custom-menus']]);
+  return useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Parameters<typeof adminApi.updateCustomMenu>[1] }) =>
+      adminApi.updateCustomMenu(id, data),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteCustomMenu() {
+  const invalidate = useInvalidate([['admin', 'custom-menus'], ['admin', 'tenant-menus']]);
+  return useMutation({ mutationFn: (id: string) => adminApi.deleteCustomMenu(id), onSuccess: invalidate });
+}
+
+export function useAdminOrders(params: { status?: string; search?: string; page?: number; limit?: number } = {}) {
   return useQuery({
-    queryKey: ['restaurant', id],
-    queryFn: () => restaurantApi.get(id),
-    enabled: !!id,
-    ...options,
+    queryKey: ['admin', 'orders', params],
+    queryFn: async () => (await adminApi.listOrders(params)).data,
   });
 }
 
-export function useCreateRestaurant() {
-  const queryClient = useQueryClient();
+export function useAdminOrder(id: string) {
+  return useQuery({ queryKey: ['admin', 'order', id], queryFn: () => adminApi.getOrder(id), enabled: Boolean(id) });
+}
+
+export function useAdminOrderAction() {
+  const invalidate = useInvalidate([['admin', 'order'], ['admin', 'orders'], ['admin', 'summary']]);
   return useMutation({
-    mutationFn: restaurantApi.create,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['restaurants'] });
+    mutationFn: (action: { orderId: string } & ({ type: 'ready' } | { type: 'start' } | { type: 'complete' } | { type: 'assign'; assigneeUserId: string } | { type: 'fail'; reason: string } | { type: 'reject'; paymentId: string; reason: string })) => {
+      const { orderId } = action;
+      switch (action.type) {
+        case 'ready':
+          return adminApi.markReady(orderId);
+        case 'start':
+          return adminApi.startOrder(orderId);
+        case 'complete':
+          return adminApi.completeOrder(orderId);
+        case 'assign':
+          return adminApi.assignOrder(orderId, action.assigneeUserId);
+        case 'fail':
+          return adminApi.failOrder(orderId, action.reason);
+        case 'reject':
+          return adminApi.rejectPayment(orderId, action.paymentId, action.reason);
+      }
     },
+    onSuccess: invalidate,
   });
 }
 
-export function useUpdateRestaurant() {
-  const queryClient = useQueryClient();
+export function useAdminVerifyPayment() {
+  const invalidate = useInvalidate([['admin', 'order'], ['admin', 'orders'], ['admin', 'summary']]);
   return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: any }) => restaurantApi.update(id, data),
-    onSuccess: (_, { id }) => {
-      queryClient.invalidateQueries({ queryKey: ['restaurants'] });
-      queryClient.invalidateQueries({ queryKey: ['restaurant', id] });
-    },
+    mutationFn: ({ orderId, paymentId }: { orderId: string; paymentId: string }) =>
+      adminApi.verifyPayment(orderId, paymentId),
+    onSuccess: invalidate,
   });
 }
 
-export function useDeleteRestaurant() {
-  const queryClient = useQueryClient();
+export function useAdminUploadProof() {
+  const invalidate = useInvalidate([['admin', 'order'], ['admin', 'orders'], ['admin', 'summary']]);
   return useMutation({
-    mutationFn: restaurantApi.delete,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['restaurants'] });
-    },
+    mutationFn: ({ orderId, file, note }: { orderId: string; file: File; note: string }) =>
+      adminApi.uploadProof(orderId, file, note),
+    onSuccess: invalidate,
   });
 }
 
-export function useSetJastipOverride() {
-  const queryClient = useQueryClient();
+// ── Re-Jastiper ────────────────────────────────────────────
+
+export function useRejastiperSummary() {
+  return useQuery({ queryKey: ['rejastiper', 'summary'], queryFn: () => rejastiperApi.summary() });
+}
+
+export function useRejastiperPool() {
+  return useQuery({ queryKey: ['rejastiper', 'pool'], queryFn: () => rejastiperApi.pool(), retry: false });
+}
+
+export function useClaimPoolOrder() {
+  const invalidate = useInvalidate([['rejastiper']]);
+  return useMutation({ mutationFn: (orderId: string) => rejastiperApi.claim(orderId), onSuccess: invalidate });
+}
+
+export function useRejastiperOrders(status?: string) {
+  return useQuery({ queryKey: ['rejastiper', 'orders', status], queryFn: () => rejastiperApi.listOrders(status) });
+}
+
+export function useRejastiperOrder(id: string) {
+  return useQuery({ queryKey: ['rejastiper', 'order', id], queryFn: () => rejastiperApi.getOrder(id), enabled: Boolean(id) });
+}
+
+export function useRejastiperOrderAction() {
+  const invalidate = useInvalidate([['rejastiper']]);
   return useMutation({
-    mutationFn: ({ id, fee, createdBy }: { id: string; fee: number; createdBy?: string }) =>
-      restaurantApi.setJastipOverride(id, fee, createdBy),
-    onSuccess: (_, { id }) => {
-      queryClient.invalidateQueries({ queryKey: ['restaurant', id] });
-      queryClient.invalidateQueries({ queryKey: ['restaurants'] });
-    },
+    mutationFn: ({ orderId, type, file, note }: { orderId: string; type: 'start' | 'proof'; file?: File; note?: string }) =>
+      type === 'start'
+        ? rejastiperApi.startOrder(orderId)
+        : rejastiperApi.uploadProof(orderId, file as File, note || ''),
+    onSuccess: invalidate,
   });
 }
 
-export function useRemoveJastipOverride() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: restaurantApi.removeJastipOverride,
-    onSuccess: (_, id) => {
-      queryClient.invalidateQueries({ queryKey: ['restaurant', id] });
-      queryClient.invalidateQueries({ queryKey: ['restaurants'] });
-    },
-  });
+// ── Super Admin ────────────────────────────────────────────
+
+export function useSuperSummary() {
+  return useQuery({ queryKey: ['super', 'summary'], queryFn: () => superAdminApi.monitoringSummary() });
 }
 
-// Menu hooks
-export function useMenus(params?: { page?: number; limit?: number; search?: string; category?: string; restaurantId?: string; isAvailable?: boolean }) {
+export function useSuperTenants(params: { search?: string; status?: string; page?: number; limit?: number } = {}) {
   return useQuery({
-    queryKey: ['menus', params],
-    queryFn: () => menuApi.list(params),
+    queryKey: ['super', 'tenants', params],
+    queryFn: async () => (await superAdminApi.listTenants(params)).data,
   });
 }
 
-export function useMenuCategories(restaurantId?: string) {
+export function useSuperTenant(id: string) {
+  return useQuery({ queryKey: ['super', 'tenant', id], queryFn: () => superAdminApi.getTenant(id), enabled: Boolean(id) });
+}
+
+export function useSuperTenantAction() {
+  const invalidate = useInvalidate([['super']]);
+  return useMutation({
+    mutationFn: (
+      action:
+        | { type: 'create'; data: { name: string; slug: string; description?: string } }
+        | { type: 'activate'; id: string }
+        | { type: 'suspend'; id: string }
+        | { type: 'update'; id: string; data: { name?: string; description?: string | null; slug?: string } }
+    ) => {
+      if (action.type === 'create') return superAdminApi.createTenant(action.data);
+      if (action.type === 'activate') return superAdminApi.activateTenant(action.id);
+      if (action.type === 'suspend') return superAdminApi.suspendTenant(action.id);
+      return superAdminApi.updateTenant(action.id, action.data);
+    },
+    onSuccess: invalidate,
+  });
+}
+
+export function useSuperDomains() {
+  return useQuery({ queryKey: ['super', 'domains'], queryFn: () => superAdminApi.listDomains() });
+}
+
+export function useSuperTenantMembers(tenantId: string) {
   return useQuery({
-    queryKey: ['menu-categories', restaurantId],
-    queryFn: () => menuApi.categories(restaurantId),
+    queryKey: ['super', 'members', tenantId],
+    queryFn: () => superAdminApi.listMembers(tenantId),
+    enabled: Boolean(tenantId),
   });
 }
 
-export function useMenu(id: string, options?: UseQueryOptions<any>) {
+export function useSuperMemberActions(tenantId: string) {
+  const invalidate = useInvalidate([['super', 'members', tenantId], ['super', 'tenant', tenantId]]);
+  return useMutation({
+    mutationFn: (action: { type: 'add'; userId: string; role: 'ADMIN_JASTIPER' | 'RE_JASTIPER' } | { type: 'update'; membershipId: string; status: 'ACTIVE' | 'SUSPENDED' | 'REMOVED' }) =>
+      action.type === 'add'
+        ? superAdminApi.addMember(tenantId, action.userId, action.role)
+        : superAdminApi.updateMember(tenantId, action.membershipId, action.status),
+    onSuccess: invalidate,
+  });
+}
+
+export function useSuperStores() {
+  return useQuery({ queryKey: ['super', 'stores'], queryFn: () => superAdminApi.listStores() });
+}
+
+export function useSuperStoreAction() {
+  const invalidate = useInvalidate([['super', 'stores']]);
+  return useMutation({
+    mutationFn: async (
+      action:
+        | { type: 'create'; data: Parameters<typeof superAdminApi.createStore>[0] }
+        | { type: 'update'; id: string; data: Parameters<typeof superAdminApi.updateStore>[1] }
+        | { type: 'deactivate'; id: string }
+    ): Promise<unknown> => {
+      if (action.type === 'create') return superAdminApi.createStore(action.data);
+      if (action.type === 'deactivate') return superAdminApi.deactivateStore(action.id);
+      return superAdminApi.updateStore(action.id, action.data);
+    },
+    onSuccess: invalidate,
+  });
+}
+
+export function useSuperMenus(params: { search?: string; storeId?: string } = {}) {
+  return useQuery({ queryKey: ['super', 'menus', params], queryFn: () => superAdminApi.listMenus(params) });
+}
+
+export function useSuperMenuAction() {
+  const invalidate = useInvalidate([['super', 'menus']]);
+  return useMutation({
+    mutationFn: async (
+      action:
+        | { type: 'create'; data: Parameters<typeof superAdminApi.createMenu>[0] }
+        | { type: 'update'; id: string; data: Parameters<typeof superAdminApi.updateMenu>[1] }
+        | { type: 'deactivate'; id: string }
+    ): Promise<unknown> => {
+      if (action.type === 'create') return superAdminApi.createMenu(action.data);
+      if (action.type === 'deactivate') return superAdminApi.deactivateMenu(action.id);
+      return superAdminApi.updateMenu(action.id, action.data);
+    },
+    onSuccess: invalidate,
+  });
+}
+
+export function useSuperUsers(params: { search?: string; status?: string; limit?: number } = {}) {
   return useQuery({
-    queryKey: ['menu', id],
-    queryFn: () => menuApi.get(id),
-    enabled: !!id,
-    ...options,
+    queryKey: ['super', 'users', params],
+    queryFn: async () => (await superAdminApi.listUsers(params)).data,
   });
 }
 
-export function useCreateMenu() {
-  const queryClient = useQueryClient();
+export function useSuperUserAction() {
+  const invalidate = useInvalidate([['super', 'users']]);
   return useMutation({
-    mutationFn: menuApi.create,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['menus'] });
-    },
+    mutationFn: (action: { type: 'create'; data: Parameters<typeof superAdminApi.createUser>[0] } | { type: 'update'; id: string; data: Parameters<typeof superAdminApi.updateUser>[1] }) =>
+      action.type === 'create'
+        ? superAdminApi.createUser(action.data)
+        : superAdminApi.updateUser(action.id, action.data),
+    onSuccess: invalidate,
   });
 }
 
-export function useUpdateMenu() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: any }) => menuApi.update(id, data),
-    onSuccess: (_, { id }) => {
-      queryClient.invalidateQueries({ queryKey: ['menus'] });
-      queryClient.invalidateQueries({ queryKey: ['menu', id] });
-    },
-  });
-}
-
-export function useDeleteMenu() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: menuApi.delete,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['menus'] });
-    },
-  });
-}
-
-export function useBulkCreateMenu() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: menuApi.bulk,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['menus'] });
-    },
-  });
-}
-
-// Order hooks
-export function useOrders(params?: { page?: number; limit?: number; status?: string; customerId?: string; dateFrom?: string; dateTo?: string }, options?: Partial<UseQueryOptions<any>>) {
+export function useSuperMonitoringOrders(params: { tenantId?: string; status?: string; search?: string; page?: number } = {}) {
   return useQuery({
-    queryKey: ['orders', params],
-    queryFn: () => orderApi.list(params),
-    ...options,
+    queryKey: ['super', 'monitoring', params],
+    queryFn: async () => (await superAdminApi.monitoringOrders(params)).data,
   });
 }
 
-export function useOrder(id: string, options?: UseQueryOptions<any>) {
+export function useSuperMonitoringOrder(id: string) {
   return useQuery({
-    queryKey: ['order', id],
-    queryFn: () => orderApi.get(id),
-    enabled: !!id,
-    ...options,
-  });
-}
-
-export function useCreateOrder() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: orderApi.create,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['orders'] });
-    },
-  });
-}
-
-export function usePreviewOrder() {
-  return useMutation({
-    mutationFn: orderApi.preview,
-  });
-}
-
-export function useUpdateOrderStatus() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, status }: { id: string; status: string }) => orderApi.updateStatus(id, status),
-    onSuccess: (_, { id }) => {
-      queryClient.invalidateQueries({ queryKey: ['orders'] });
-      queryClient.invalidateQueries({ queryKey: ['order', id] });
-    },
-  });
-}
-
-export function useUpdateOrderPayment() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, paymentStatus }: { id: string; paymentStatus: string }) => orderApi.updatePayment(id, paymentStatus),
-    onSuccess: (_, { id }) => {
-      queryClient.invalidateQueries({ queryKey: ['orders'] });
-      queryClient.invalidateQueries({ queryKey: ['order', id] });
-    },
-  });
-}
-
-export function useDeleteOrder() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: orderApi.delete,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['orders'] });
-    },
-  });
-}
-
-// Customer hooks
-export function useCustomers(params?: { page?: number; limit?: number; search?: string }) {
-  return useQuery({
-    queryKey: ['customers', params],
-    queryFn: () => customerApi.list(params),
-  });
-}
-
-export function useCustomer(id: string, options?: UseQueryOptions<any>) {
-  return useQuery({
-    queryKey: ['customer', id],
-    queryFn: () => customerApi.get(id),
-    enabled: !!id,
-    ...options,
-  });
-}
-
-export function useCreateCustomer() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: customerApi.create,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['customers'] });
-    },
-  });
-}
-
-export function useUpdateCustomer() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: any }) => customerApi.update(id, data),
-    onSuccess: (_, { id }) => {
-      queryClient.invalidateQueries({ queryKey: ['customers'] });
-      queryClient.invalidateQueries({ queryKey: ['customer', id] });
-    },
-  });
-}
-
-export function useDeleteCustomer() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: customerApi.delete,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['customers'] });
-    },
-  });
-}
-
-// Jastip Rules hooks
-export function useGlobalJastipRule() {
-  return useQuery({
-    queryKey: ['jastip-rule', 'global'],
-    queryFn: jastipRuleApi.getGlobal,
-  });
-}
-
-export function useUpdateGlobalJastipRule() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: jastipRuleApi.updateGlobal,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['jastip-rule', 'global'] });
-    },
-  });
-}
-
-export function useTenantJastipRule() {
-  return useQuery({
-    queryKey: ['jastip-rule', 'tenant'],
-    queryFn: jastipRuleApi.getTenant,
-  });
-}
-
-export function useUpdateTenantJastipRule() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: jastipRuleApi.updateTenant,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['jastip-rule', 'tenant'] });
-    },
-  });
-}
-
-// Settings hooks
-export function useSettings() {
-  return useQuery({
-    queryKey: ['settings'],
-    queryFn: settingsApi.get,
-  });
-}
-
-export function useUpdateSettings() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: settingsApi.update,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['settings'] });
-    },
-  });
-}
-
-// Analytics hooks
-export function useSalesAnalytics(params?: { period?: 'daily' | 'weekly' | 'monthly'; dateFrom?: string; dateTo?: string }, options?: Partial<UseQueryOptions<any>>) {
-  return useQuery({
-    queryKey: ['analytics', 'sales', params],
-    queryFn: () => analyticsApi.sales(params),
-    ...options,
-  });
-}
-
-export function useTopItemsAnalytics(params?: { limit?: number; dateFrom?: string; dateTo?: string }, options?: Partial<UseQueryOptions<any>>) {
-  return useQuery({
-    queryKey: ['analytics', 'top-items', params],
-    queryFn: () => analyticsApi.topItems(params),
-    ...options,
-  });
-}
-
-export function useCategoryAnalytics(params?: { dateFrom?: string; dateTo?: string }, options?: Partial<UseQueryOptions<any>>) {
-  return useQuery({
-    queryKey: ['analytics', 'by-category', params],
-    queryFn: () => analyticsApi.byCategory(params),
-    ...options,
-  });
-}
-
-export function useRevenueByRestaurant(params?: { dateFrom?: string; dateTo?: string }, options?: Partial<UseQueryOptions<any>>) {
-  return useQuery({
-    queryKey: ['analytics', 'revenue-by-restaurant', params],
-    queryFn: () => analyticsApi.revenueByRestaurant(params),
-    ...options,
+    queryKey: ['super', 'monitoring', 'order', id],
+    queryFn: () => superAdminApi.monitoringOrder(id),
+    enabled: Boolean(id),
   });
 }

@@ -19,5 +19,5 @@
     "db:migrate": {},
     "db:studio": {}
   },
-  "globalEnv": ["DATABASE_URL", "JWT_SECRET", "CORS_ORIGIN", "NEXT_PUBLIC_API_URL"]
+  "globalEnv": ["DATABASE_URL", "JWT_SECRET", "CORS_ORIGIN", "NEXT_PUBLIC_API_URL", "PLATFORM_BASE_DOMAIN"]
 }
