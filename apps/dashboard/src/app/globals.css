@@ -16,15 +16,17 @@
     --card-foreground: 222 47% 11%;      /* slate-900 */
     --popover: 0 0% 100%;
     --popover-foreground: 222 47% 11%;
-    --primary: 174 83% 31%;              /* teal-600 #0d9488 */
+    --primary: 175 77% 26%;              /* primary-700 #0f766e — WCAG AA with white */
     --primary-foreground: 0 0% 100%;     /* white */
+    --primary-hover: 176 69% 22%;        /* primary-800 #115e59 */
     --secondary: 40 60% 97%;             /* cream-100 #fdf8f0 */
     --secondary-foreground: 222 47% 11%; /* slate-900 */
     --muted: 40 60% 97%;                 /* cream-100 */
-    --muted-foreground: 215 16% 65%;     /* slate-400 #94a3b8 */
+    --muted-foreground: 215 16% 47%;     /* slate-500 #64748b — WCAG AA on cream */
     --accent: 30 100% 92%;               /* accent-100 #ffedd5 */
     --accent-foreground: 222 47% 11%;    /* slate-900 */
-    --destructive: 0 84% 60%;            /* error-600 #dc2626 */
+    --accent-hover: 25 95% 48%;          /* accent-500 #f97316 — pairs with slate-900 text */
+    --destructive: 0 72% 51%;            /* error-600 #dc2626 — WCAG AA with white */
     --destructive-foreground: 0 0% 100%;
     --border: 38 50% 92%;                /* cream-200 #f5ebe0 */
     --input: 38 50% 92%;                 /* cream-200 */
@@ -32,10 +34,10 @@
     --radius: 0.625rem;                  /* 10px — friendlier base radius */
 
     /* Status colors */
-    --success: 142 58% 28%;              /* success-700 #15803d — WCAG AA on white */
+    --success: 142 72% 29%;              /* success-700 #15803d — WCAG AA on white */
     --success-foreground: 0 0% 100%;
     --success-bg: 142 69% 89%;           /* success-100 #dcfce7 */
-    --warning: 30 72% 35%;               /* warning-700 #b45309 — WCAG AA on white */
+    --warning: 26 90% 37%;               /* warning-700 #b45309 — WCAG AA on white */
     --warning-foreground: 0 0% 100%;
     --warning-bg: 48 96% 89%;            /* warning-100 #fef3c7 */
     --info: 221 83% 53%;                 /* info-600 #2563eb */

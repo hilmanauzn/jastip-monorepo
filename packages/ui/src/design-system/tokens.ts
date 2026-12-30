@@ -1,10 +1,15 @@
 /**
- * Jastip Design System Tokens v1.1
- * 
+ * Jastip Design System Tokens v2.1
+ * Last Updated: 2026-12-30
+ *
  * Theme: Shopping Friendly • Casual • Easy to Use • Not Stiff
- * 
+ *
  * Warm, inviting, retail-native — feels like a modern POS/shop app
  * Not cold corporate software
+ *
+ * Accessibility: action/text pairings in `semanticColors` use WCAG AA
+ * (>= 4.5:1) palette steps: primary[700], accent[700], success[700],
+ * warning[700], muted text slate[500]. Verify with `pnpm harness --only=design`.
  */
 
 // ============================================
@@ -266,18 +271,18 @@ export const semanticColors = {
   // Text
   'text-primary': 'colors.slate[900]',
   'text-secondary': 'colors.slate[600]',
-  'text-muted': 'colors.slate[400]',
+  'text-muted': 'colors.slate[500]',
   'text-inverse': '#ffffff',
   
-  // Actions
-  'btn-primary-bg': 'colors.primary[600]',
-  'btn-primary-hover': 'colors.primary[700]',
+  // Actions — AA contrast with white text
+  'btn-primary-bg': 'colors.primary[700]',
+  'btn-primary-hover': 'colors.primary[800]',
   'btn-primary-text': '#ffffff',
   'btn-secondary-bg': 'colors.cream[100]',
   'btn-secondary-hover': 'colors.cream[200]',
   'btn-secondary-text': 'colors.slate[900]',
-  'btn-accent-bg': 'colors.accent[500]',
-  'btn-accent-hover': 'colors.accent[600]',
+  'btn-accent-bg': 'colors.accent[700]',
+  'btn-accent-hover': 'colors.accent[800]',
   'btn-accent-text': '#ffffff',
   'btn-ghost-hover': 'colors.cream[100]',
   'btn-destructive-bg': 'colors.error[600]',

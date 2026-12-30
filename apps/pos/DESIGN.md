@@ -3,7 +3,8 @@
 **Theme**: **Shopping Friendly • Casual • Easy to Use • Not Stiff**  
 **App**: POS (toko-*.jastip.com) — multi-tenant via subdomain  
 **Audience**: Kasir, Staff toko — high-speed order taking  
-**Version**: 1.0 (App-specific from root DESIGN.md v2.0)
+**Version**: 2.1 (App-specific from root DESIGN.md v2.1)  
+**Last Updated**: 2026-12-30
 
 ---
 
@@ -215,7 +216,7 @@
 | Background | `--background` (cream) | Page ground |
 | Cards/Surfaces | `--card` (white) | Menu cards, panels |
 
-> **Critical**: Orange (`#f97316`) appears **ONLY** on Jastip fee, order totals, and change amount. Never on badges, icons, borders elsewhere.
+> **Critical**: Orange appears **ONLY** on Jastip fee, order totals, and change amount. Never on badges, icons, borders elsewhere. Use accent-700 `#c2410c` when orange sits behind white text (AA 5.18:1); reserve `#f97316` for surfaces/highlights paired with dark slate text.
 
 ---
 
@@ -423,4 +424,4 @@ const tenantSlug = headers().get('host')?.split('.')[0]?.replace('toko-', '');
 
 ---
 
-*Last updated: 2025-01-15 | Based on root DESIGN.md v2.0 | For POS (toko-*.jastip.com)*
+*Last updated: 2026-12-30 | Based on root DESIGN.md v2.1 | For POS (toko-*.jastip.com)*

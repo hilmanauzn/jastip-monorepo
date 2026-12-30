@@ -1,9 +1,9 @@
 # @jastip/ui — UI Rules & Design System Guidelines
 
-**Version**: 1.1  
-**Last Updated**: 2025-10-28  
+**Version**: 2.1  
+**Last Updated**: 2026-12-30  
 **Theme Direction**: **Shopping Friendly • Casual • Easy to Use • Not Stiff**  
-**Source of Truth**: This file + `design-system/tokens.ts` + `DESIGN.md` (root)
+**Source of Truth**: This file + `design-system/tokens.ts` + `DESIGN.md` (root) + visual mockups in `design/mockups/`
 
 ---
 
@@ -18,11 +18,11 @@
 | **Not Stiff** | No rigid enterprise patterns, no unnecessary density, personality in micro-interactions |
 
 ### Visual Language
-- **Colors**: Warm primary (blue-teal), sunny accent (orange), cream backgrounds — not cold corporate blue/gray
-- **Shapes**: Rounded-2xl cards, pill buttons, soft avatar rings — approachable geometry
+- **Colors**: Warm teal primary (`primary-700` #0f766e for white-text actions), sunny accent (orange), cream backgrounds — not cold corporate blue/gray
+- **Shapes**: Rounded-xl/2xl cards, pill buttons, soft avatar rings — approachable geometry
 - **Space**: Generous padding (scale 6-8 base), room to breathe — not cramped
 - **Motion**: Gentle spring (200-300ms), bouncy press feedback, no mechanical linear easing
-- **Typography**: Inter with slightly relaxed line-height, sentence case everywhere, friendly weights
+- **Typography**: IBM Plex Sans with relaxed line-height (1.6), sentence case everywhere, friendly weights
 - **Illustrations**: Hand-drawn style for empty states, friendly icons — not sterile outlines
 
 ### Interaction Principles
@@ -52,9 +52,11 @@ import { colors, borderRadius, spacing, shadows, typography, transitions, breakp
 
 | Category | Token | Hex | Usage |
 |----------|-------|-----|-------|
-| **Primary** | `colors.primary[600]` | `#0d9488` (teal-600) | **One primary action per screen** — warm, retail-friendly |
+| **Primary** | `colors.primary[700]` | `#0f766e` (teal-700) | **One primary action per screen** — warm, retail-friendly; AA with white text (5.47:1) |
+| **Primary Ring / Decor** | `colors.primary[600]` | `#0d9488` (teal-600) | Focus ring and decorative teal (not behind white body text) |
 | **Primary Light** | `colors.primary[100]` | `#ccfbf1` | Primary backgrounds, hover states |
-| **Accent** | `colors.accent[500]` | `#f97316` (orange-500) | **Cart/order total, jastip fee** — sunny, appetite-stimulating |
+| **Accent Text/Action** | `colors.accent[700]` | `#c2410c` (orange-700) | **Jastip fee text, cart/order total, white-text accent buttons** — AA with white (5.18:1) |
+| **Accent Surface** | `colors.accent[500]` | `#f97316` (orange-500) | Highlight/surface pair with dark `accent-foreground` (never white text) |
 | **Accent Light** | `colors.accent[100]` | `#ffedd5` | Accent backgrounds, badges |
 | **Background** | `colors.cream[50]` | `#fefcf7` | Page background — warm cream, not cold gray |
 | **Surface** | `colors.cream[100]` | `#fdf8f0` | Secondary backgrounds, cards in lists |
@@ -63,22 +65,22 @@ import { colors, borderRadius, spacing, shadows, typography, transitions, breakp
 | **Border Strong** | `colors.cream[300]` | `#e8dcc8` | Focus rings, active states |
 | **Text Primary** | `colors.slate[900]` | `#0f172a` | Main text — soft black, not harsh |
 | **Text Secondary** | `colors.slate[600]` | `#475569` | Body text |
-| **Text Muted** | `colors.slate[400]` | `#94a3b8` | Helper text, labels, placeholders |
-| **Success** | `colors.success[600]` | `#16a34a` | Success states, paid, delivered |
+| **Text Muted** | `colors.slate[500]` | `#64748b` | Helper text, labels, placeholders — AA on cream (4.64:1); `slate[400]` only for non-essential decoration |
+| **Success** | `colors.success[700]` | `#15803d` | Success states, paid, delivered — AA with white (5.02:1) |
 | **Success Light** | `colors.success[100]` | `#dcfce7` | Success backgrounds |
-| **Warning** | `colors.warning[600]` | `#d97706` | Warning, pending |
+| **Warning** | `colors.warning[700]` | `#b45309` | Warning, pending — AA with white (5.02:1) |
 | **Warning Light** | `colors.warning[100]` | `#fef3c7` | Warning backgrounds |
-| **Error** | `colors.error[600]` | `#dc2626` | Errors, destructive |
+| **Error** | `colors.error[600]` | `#dc2626` | Errors, destructive — AA with white (4.83:1) |
 | **Error Light** | `colors.error[100]` | `#fef2f2` | Error backgrounds |
 
-> **Migration from v1.0**: Blue-600 → Teal-600 (warmer), Gray-50 → Cream-50 (warmer), Neutral → Slate (softer text)
+> **Migration from v1.0**: Blue-600 → Teal-700 action (warmer, accessible), Gray-50 → Cream-50 (warmer), Neutral → Slate (softer text). v2.1 raises action/text contrast to WCAG AA: primary-700, accent-700 on white, success-700, warning-700, muted slate-500. Verified by `pnpm harness --only=design`.
 
 ### 1.2 Color Rules (Hard)
 
 | Rule | Description |
 |------|-------------|
 | **C-01** | Primary button: **max 1 per screen**. Not every button is primary. |
-| **C-02** | Accent orange: **only for cart/jastip/order total**. Not for badges, icons, borders everywhere. |
+| **C-02** | Accent orange: **only for cart/jastip/order total**. White text on orange requires accent-700 `#c2410c`; `#f97316` is a surface paired with dark text. Not for badges, icons, borders everywhere. |
 | **C-03** | No default gradients (blue-purple, purple-pink, etc.). Gradients only with brand justification. |
 | **C-04** | No glassmorphism/backdrop-blur as default style. Solid backgrounds + 1px warm borders. |
 | **C-05** | Dark mode: not default. Only if brand requires. Use `ThemeProvider` for toggle. |
@@ -121,7 +123,7 @@ import { colors, borderRadius, spacing, shadows, typography, transitions, breakp
 
 | Token | Value |
 |-------|-------|
-| Font Sans | `Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif` |
+| Font Sans | `IBM Plex Sans, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif` |
 | Font Mono | `JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace` |
 | Line Height | tight: 1.3, normal: 1.6, relaxed: 1.8 — **more relaxed** |
 | Weights | normal: 400, medium: 500, semibold: 600, bold: 700 |
@@ -217,65 +219,73 @@ interface ComponentProps extends React.HTMLAttributes<HTMLDivElement>, VariantPr
 
 ## 3. Component Inventory
 
-### 3.1 Existing (Stable — Need Theme Update)
+### 3.1 Existing (Stable — Theme v2.1)
 
-| Component | File | Theme Updates Needed |
-|-----------|------|---------------------|
-| `Button` | `Button.tsx` | Radius md→lg, spring transition, press scale |
-| `Input` | `Input.tsx` | Radius md→lg, warm focus ring, generous padding |
-| `Select` | `Select.tsx` | Radius md→lg, warm focus, friendlier dropdown |
-| `Textarea` | `Textarea.tsx` | Same as Input |
-| `Card` | `Card.tsx` | Radius lg→xl, softer shadow, hover lift |
-| `Table` | `Table.tsx` | Rounded corners, warmer borders, card view mobile |
-| `Badge` | `Badge.tsx` | Radius full, warmer variants, pulse on `new` |
-| `Tabs` | `Tabs.tsx` | Softer indicator, warmer active state |
-| `Modal` | `Modal.tsx` | Radius xl→2xl, spring enter, warm backdrop |
-| `Alert` | `Alert.tsx` | Radius lg, friendly icons, actionable |
-| `Avatar` | `Avatar.tsx` | Ring: warm border, fallback initials friendly |
-| `Skeleton` | `Skeleton.tsx` | Warm cream pulse, rounded |
-| `StatCard` | `StatCard.tsx` | Radius xl, warm accent border-top |
-| `Chart` | `Chart.tsx` | Warm color palette, friendly tooltips |
-| `EmptyState` | `EmptyState.tsx` | **Hand-drawn illustrations**, encouraging copy |
-| `QuickAction` | `QuickAction.tsx` | Radius xl, hover lift, friendly icon |
-| `Progress` | `Progress.tsx` | Rounded, warm colors, smooth |
-| `ThemeProvider` | `ThemeProvider.tsx` | Cream light mode default |
+Semua komponen di bawah ada di `packages/ui/src/components/` dan diekspor dari
+`packages/ui/src/index.ts`. Storybook kolom `✓` berarti ada `*.stories.tsx`
+(katalog hidup: `pnpm storybook:ui`).
 
-### 3.2 Missing (Needed by PRDs) — **Build Priority**
+| Component | File | Storybook | Status |
+|-----------|------|-----------|--------|
+| `Alert` | `Alert.tsx` | — | Stable |
+| `Avatar` | `Avatar.tsx` | — | Stable |
+| `Badge` | `Badge.tsx` | ✓ | Stable |
+| `Button` | `Button.tsx` | ✓ | Stable |
+| `Card` | `Card.tsx` | ✓ | Stable |
+| `CartSidebar` | `CartSidebar.tsx` | — | Stable |
+| `CategoryTabs` | `CategoryTabs.tsx` | ✓ | Baru (v2.1) |
+| `Chart` | `Chart.tsx` | — | Stable |
+| `ColorPicker` | `ColorPicker.tsx` | ✓ | Baru (v2.1) |
+| `CurrencyInput` | `CurrencyInput.tsx` | ✓ | Baru (v2.1) |
+| `CustomerSearchSelect` | `CustomerSearchSelect.tsx` | ✓ | Baru (v2.1) |
+| `DataTable` | `DataTable.tsx` | — | Stable |
+| `DateRangePicker` | `DateRangePicker.tsx` | ✓ | Baru (v2.1) |
+| `EmptyState` | `EmptyState.tsx` | — | Stable |
+| `FeePreviewCalculator` | `FeePreviewCalculator.tsx` | ✓ | Baru (v2.1) |
+| `FileUpload` | `FileUpload.tsx` | ✓ | Baru (v2.1) |
+| `Input` | `Input.tsx` | ✓ | Stable |
+| `Interactive` | `Interactive.tsx` | — | Stable |
+| `MenuCard` | `MenuCard.tsx` | — | Stable |
+| `Modal` | `Modal.tsx` | ✓ | Stable |
+| `OrderItemRepeater` | `OrderItemRepeater.tsx` | ✓ | Baru (v2.1) |
+| `OrderPreview` | `OrderPreview.tsx` | ✓ | Baru (v2.1) |
+| `OverrideTable` | `OverrideTable.tsx` | ✓ | Baru (v2.1) |
+| `PageHeader` | `PageHeader.tsx` | — | Stable |
+| `PasswordInput` | `PasswordInput.tsx` | ✓ | Baru (v2.1) |
+| `PeriodSelector` | `PeriodSelector.tsx` | ✓ | Baru (v2.1) |
+| `PrinterTest` | `PrinterTest.tsx` | ✓ | Baru (v2.1) |
+| `PrintReceipt` | `PrintReceipt.tsx` | ✓ | Baru (v2.1) |
+| `Progress` | `Progress.tsx` | — | Stable |
+| `QtyControl` | `QtyControl.tsx` | ✓ | Baru (v2.1) |
+| `QuickAction` | `QuickAction.tsx` | — | Stable |
+| `RuleTypeSelector` | `RuleTypeSelector.tsx` | ✓ | Baru (v2.1) |
+| `Select` | `Select.tsx` | ✓ | Stable |
+| `SettingsLayout` | `SettingsLayout.tsx` | ✓ | Baru (v2.1) |
+| `Skeleton` | `Skeleton.tsx` | — | Stable |
+| `StatCard` | `StatCard.tsx` | — | Stable |
+| `StatusTransitionSelect` | `StatusTransitionSelect.tsx` | ✓ | Baru (v2.1) |
+| `Table` | `Table.tsx` | ✓ | Stable |
+| `Tabs` | `Tabs.tsx` | — | Stable |
+| `TagsInput` | `TagsInput.tsx` | ✓ | Baru (v2.1) |
+| `TenantSwitcher` | `TenantSwitcher.tsx` | — | Stable |
+| `Textarea` | `Textarea.tsx` | — | Stable |
+| `ThemeProvider` | `ThemeProvider.tsx` | ✓ | Stable |
+| `TierEditor` | `TierEditor.tsx` | ✓ | Baru (v2.1) |
 
-#### Critical (Blockers)
-| Component | PRD | Spec (Shopping Friendly) |
-|-----------|-----|--------------------------|
-| `DataTable` | 02,03,05,06 | Server-side, sortable, filterable, **card view mobile**, row hover lift, friendly empty state |
-| `CartSidebar` | 07 | **Sticky right / bottom sheet**, large totals, thumb-friendly qty, **swipe to close mobile** |
-| `MenuCard` | 07 | **Large tap target**, image placeholder friendly, **press animation**, jastip badge subtle |
+Backlog Storybook: 16 komponen lama belum punya `*.stories.tsx` (lihat kolom
+`—`); semuanya sudah terimplementasi dan diekspor.
 
-#### High
-| Component | PRD | Spec |
-|-----------|-----|------|
-| `CurrencyInput` | 03,05,08 | IDR format on blur, **large touch target**, clear button, prefix "Rp" |
-| `TagsInput` | 03,08 | Pill tags, **removable with X**, enter to add, max friendly warning |
-| `DateRangePicker` | 06 | **Preset pills** (7d, 30d, 90d), calendar friendly, range highlight |
-| `PeriodSelector` | 06 | **Segmented control pills**, active = primary bg, others ghost |
-| `RuleTypeSelector` | 04 | **Card-based radio**: each option a card with icon + description |
-| `TierEditor` | 04 | **Inline rows**, add/remove friendly, validation inline |
-| `FeePreviewCalculator` | 04 | **Live update**, visual fee breakdown, **celebration on save** |
-| `CategoryTabs` | 07 | **Horizontal scroll**, snap points, active indicator pill |
-| `QtyControl` | 07 | **Large -/+**, haptic feedback (web vibration API), direct input |
-| `OrderPreview` | 07 | **Per-restaurant cards**, expandable, fee highlighted warm |
-| `CustomerSearchSelect` | 05,07 | **Search + create inline**, recent first, phone→name lookup |
-| `StatusTransitionSelect` | 05 | **Only valid next**, friendly labels, confirm destructive |
-| `PrintReceipt` | 07,08 | **Thermal 58mm**, `@media print`, friendly formatting |
+### 3.2 PRD Components — Completed in v2.1
 
-#### Medium
-| Component | PRD | Spec |
-|-----------|-----|------|
-| `OverrideTable` | 04 | Restaurant cards, override inline, effective fee highlighted |
-| `OrderItemRepeater` | 05 | **Draggable rows**, restaurant grouped, menu search friendly |
-| `SettingsLayout` | 08 | **Sidebar tabs**, sticky save, **unsaved = warm warning toast** |
-| `ColorPicker` | 08 | **Visual grid + hex**, preset brand colors, copy button |
-| `FileUpload` | 08 | **Drag-drop zone**, preview, progress, **friendly error** |
-| `PasswordInput` | 08 | **Show/hide**, strength meter (friendly labels), requirements inline |
-| `PrinterTest` | 08 | **One-tap test**, preview modal, success confetti |
+Semua komponen prioritas High dan Medium dari PRD sudah diimplementasikan
+sebagai bagian dari rilis token v2.1 dan tercantum di tabel 3.1:
+
+- **High (13):** `CurrencyInput`, `TagsInput`, `DateRangePicker`, `PeriodSelector`, `RuleTypeSelector`, `TierEditor`, `FeePreviewCalculator`, `CategoryTabs`, `QtyControl`, `OrderPreview`, `CustomerSearchSelect`, `StatusTransitionSelect`, `PrintReceipt`.
+- **Medium (7):** `OverrideTable`, `OrderItemRepeater`, `SettingsLayout`, `ColorPicker`, `FileUpload`, `PasswordInput`, `PrinterTest`.
+- **Critical (3):** `DataTable`, `CartSidebar`, `MenuCard` (sudah tersedia sebelumnya).
+
+Tidak ada komponen PRD yang tersisa di backlog. Kontrak API tiap komponen
+dapat dibaca langsung dari file + story masing-masing.
 
 ---
 
@@ -406,11 +416,12 @@ interface ComponentProps extends React.HTMLAttributes<HTMLDivElement>, VariantPr
 
 ```tsx
 <StatCard
-  label="Pesanan Hari Ini"
+  title="Pesanan Hari Ini"
   value={127}
-  trend={{ value: '+12%', up: true, label: 'vs kemarin' }}
+  change="+12%"
+  changeType="positive"
   icon={<ShoppingCart className="h-6 w-6 text-primary" />}
-  accentBorder="primary"  // top border accent
+  accentColor="primary"  // top border accent
 />
 ```
 
@@ -542,34 +553,21 @@ interface ComponentProps extends React.HTMLAttributes<HTMLDivElement>, VariantPr
 ```
 packages/ui/
 ├── design-system/
-│   └── tokens.ts          # All design tokens (source of truth) — UPDATED FOR THEME
+│   └── tokens.ts          # Design tokens v2.1 (source of truth, AA action pairs)
 ├── components/
-│   ├── Button.tsx         # Radius lg, spring, press scale
-│   ├── Input.tsx          # h-12, warm focus, generous
-│   ├── Select.tsx         # h-12, searchable, friendly
-│   ├── Textarea.tsx       # Same as Input
-│   ├── Card.tsx           # Radius xl, soft shadow, hover lift
-│   ├── Table.tsx          # Rounded, card view mobile
-│   ├── Badge.tsx          # Full radius, warm variants, pulse
-│   ├── Tabs.tsx           # Soft indicator, pill active
-│   ├── Modal.tsx          # Radius 2xl, spring, warm backdrop
-│   ├── Alert.tsx          # Radius lg, friendly icons
-│   ├── Avatar.tsx         # Warm ring, friendly fallback
-│   ├── Skeleton.tsx       # Warm cream pulse
-│   ├── StatCard.tsx       # Radius xl, accent border-top
-│   ├── Chart.tsx          # Warm palette, friendly tooltips
-│   ├── EmptyState.tsx     # **Hand-drawn illustrations**
-│   ├── QuickAction.tsx    # Radius xl, hover lift
-│   ├── Progress.tsx       # Rounded, warm colors
-│   ├── ThemeProvider.tsx  # Cream light default
-│   ├── Interactive.tsx
-│   └── [NEW_COMPONENTS]/  # DataTable, CartSidebar, MenuCard, etc.
-├── hooks/
-│   └── useTheme.ts
+│   ├── ui/                # shadcn-style primitives (Radix wrappers)
+│   ├── *.tsx              # 44 components — daftar lengkap + status di Section 3.1
+│   ├── *.stories.tsx      # 28 cerita Storybook (semua komponen baru v2.1 punya)
+│   └── ...
 ├── utils/
 │   └── cn.ts              # cn(), formatters (Indonesian locale)
+├── .storybook/            # Config Storybook UI (port 6006)
 ├── UI_RULES.md            # This file
-└── index.ts               # Barrel export
+└── index.ts               # Barrel export semua komponen
+
+design/                      # (repo root) mockup visual SVG + README
+├── README.md
+└── mockups/*.svg            # POS, dashboard overview, daftar toko, login
 ```
 
 ---
@@ -577,13 +575,14 @@ packages/ui/
 ## 15. Adding New Components (Theme-Aware)
 
 1. **Create** `components/NewComponent.tsx` following pattern (Section 2.1)
-2. **Use updated tokens** from `design-system/tokens.ts` (warm, generous)
+2. **Use updated tokens** from `design-system/tokens.ts` (warm, generous, AA pairs)
 3. **Add personality**: spring transitions, press feedback, friendly copy
 4. **Accessibility**: focus-visible (warm ring), ARIA, semantic HTML, 48px touch targets
 5. **Responsive**: Mobile-first, card view `< md`, bottom sheets mobile
 6. **Export** in `index.ts`
-7. **Document** in this file (Section 3.2)
-8. **Test**: 3 breakpoints + dark mode + touch device
+7. **Document** in this file (Section 3.1 — file, story status, status)
+8. **Add a story** `NewComponent.stories.tsx` (CSF3, realistic Indonesian data)
+9. **Test**: 3 breakpoints + dark mode + touch device; run `pnpm harness --only=design`
 
 ---
 
@@ -618,11 +617,13 @@ packages/ui/
 ## 18. References
 
 - `DESIGN.md` (root) — Brand identity, palette, app-screen rules
+- `design/README.md` + `design/mockups/*.svg` — Visual mockups for POS, dashboard, tenants, login
 - `antislop` skills — Anti-slop filters (UI, copy, human, layout, code)
 - `design-taste-frontend` — Art direction for pages
-- `tokens.ts` — Design tokens (this package, **updated for theme**)
+- `tokens.ts` — Design tokens (this package, v2.1, accessible action pairings)
 - `tailwind.config.ts` — Token mapping to Tailwind
+- `Storybook` — Live component catalog (`pnpm storybook:ui`, port 6006)
 
 ---
 
-*End of UI Rules v1.1 — Shopping Friendly & Casual*
+*End of UI Rules v2.1 — Shopping Friendly & Casual*

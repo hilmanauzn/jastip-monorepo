@@ -3,7 +3,8 @@
 **Theme**: **Shopping Friendly • Casual • Easy to Use • Not Stiff**  
 **App**: Dashboard (admin.jastip.com)  
 **Audience**: Super Admin, Tenant Admin — internal operations  
-**Version**: 1.0 (App-specific from root DESIGN.md v2.0)
+**Version**: 2.1 (App-specific from root DESIGN.md v2.1)  
+**Last Updated**: 2026-12-30
 
 ---
 
@@ -243,7 +244,7 @@ Run: `pnpm run storybook:dashboard` (port 6007)
 | ❌ Jangan | ✅ Friendly Alternative |
 |-----------|------------------------|
 | Dense admin tables (36px rows) | **56px comfortable rows**, hover lift |
-| Cold blue headers | **Warm teal primary**, cream bg |
+| Cold blue headers | **Warm teal primary** (`primary-700` #0f766e for white-text actions), cream bg |
 | Generic "Submit" buttons | **"Simpan Menu", "Buat Tenant", "Proses Pesanan"** |
 | Fake stats on empty dashboard | **Honest empty state** + illustration + CTA |
 | Z-index wars | **Consistent layers**: base(0), sticky(10), modal(50), toast(100) |
@@ -252,4 +253,4 @@ Run: `pnpm run storybook:dashboard` (port 6007)
 
 ---
 
-*Last updated: 2025-01-15 | Based on root DESIGN.md v2.0 | For Dashboard (admin.jastip.com)*
+*Last updated: 2026-12-30 | Based on root DESIGN.md v2.1 | For Dashboard (admin.jastip.com)*
