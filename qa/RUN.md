@@ -29,18 +29,37 @@ di `packages/shared-types/prisma/migrations/` untuk deployment nanti (butuh izin
 ```bash
 # dari root repo
 cd packages/shared-types
-# schema SQLite: ganti provider + Json -> String (Prisma 5 SQLite tidak punya Json)
-node -e "const fs=require('fs');let s=fs.readFileSync('prisma/schema.prisma','utf8');s=s.replace(/provider\\s*=\\s*\"postgresql\"/,'provider = \"sqlite\"').replace(/\\bJson\\?/g,'String?').replace(/\\bJson\\b/g,'String');fs.writeFileSync('prisma/.harness-schema.prisma',s)"
-export DATABASE_URL="file:/tmp/jastip-qa.db"
-pnpm exec prisma db push --schema prisma/.harness-schema.prisma --force-reset --skip-generate --accept-data-loss
-pnpm exec prisma generate --schema prisma/.harness-schema.prisma
+# Prisma 5 tidak mendukung Json di SQLite.
+node <<'NODE'
+const fs = require('node:fs');
+const schema = fs.readFileSync('prisma/schema.prisma', 'utf8')
+  .replace(/provider\s*=\s*"postgresql"/, 'provider = "sqlite"')
+  .replace(/\bJson\?/g, 'String?')
+  .replace(/\bJson\b/g, 'String');
+if (!/provider\s*=\s*"sqlite"/.test(schema) || /\bJson\b/.test(schema)) {
+  throw new Error('Konversi skema SQLite gagal');
+}
+fs.writeFileSync('prisma/.harness-schema.prisma', schema);
+NODE
+```
+
+Jika konversi berhasil, buat database baru. Salin nilai `DATABASE_URL` untuk terminal backend.
+
+```bash
+qa_dir=$(mktemp -d) && export DATABASE_URL="file:$qa_dir/jastip-qa.db" &&
+echo "$DATABASE_URL" &&
+pnpm exec prisma validate --schema prisma/.harness-schema.prisma &&
+pnpm exec prisma db push --schema prisma/.harness-schema.prisma --skip-generate &&
+pnpm exec prisma generate --schema prisma/.harness-schema.prisma &&
 PLATFORM_BASE_DOMAIN=localhost pnpm exec tsx prisma/seed.ts
 ```
 
 Setelah selesai QA dengan SQLite, kembalikan Prisma client Postgres:
 
 ```bash
-cd packages/shared-types && pnpm db:generate
+# dari root repo
+cd packages/shared-types &&
+DATABASE_URL=postgresql://localhost:5432/jastip_qa pnpm db:generate &&
 rm -f prisma/.harness-schema.prisma
 ```
 
@@ -72,7 +91,7 @@ Catatan:
   `X-Tenant-Host: demo.localhost` (tenant demo). `http://demo.localhost:4001` juga
   bekerja; tidak perlu edit `/etc/hosts` di Chromium.
 - Backend dev menerima `X-Tenant-Host` dan (NODE_ENV != production) `?tenant=<slug>`.
-- Untuk SQLite sementara, pakai `DATABASE_URL=file:/tmp/jastip-qa.db` di backend.
+- Untuk SQLite, gunakan nilai `DATABASE_URL` dari opsi B di terminal backend.
 - Data upload (QRIS/bukti/receipt) default di `apps/backend/uploads` (atau `UPLOAD_DIR`).
   Storage R2/S3 hanya aktif bila `STORAGE_DRIVER=s3|r2` + env `S3_*` diisi.
 
@@ -129,9 +148,8 @@ QA_CUSTOMER_PASSWORD=password123
 # QA_POOL_ORDER=ORD-20261230-A1B2C3  # ganti dengan nomor order uji yang belum diklaim
 ```
 
-Catatan: `qa/e2e/.env.example` memakai port default storefront `3000` / backoffice
-`3001`; stack repo ini memakai dashboard `3000` dan storefront `4001`, jadi wajib
-override `QA_STOREFRONT_URL` / `QA_BACKOFFICE_URL` seperti di atas.
+Port bawaan QA sama dengan port aplikasi: storefront `4001`, dashboard `3000`, API `8080`.
+Jika kamu memakai port lain, ubah URL terkait di `qa/e2e/.env`.
 
 Jalankan dari root repo:
 
@@ -150,10 +168,8 @@ folder `qa/reports/` sudah di-ignore lewat `qa/.gitignore` — jangan commit.
 Temuan awal sebelum menjalankan E2E (produk tidak diubah pada task merge QA ini;
 perlu penyesuaian script QA atau keputusan lanjutan):
 
-1. **Format nomor order/resi/receipt**: implementasi saat ini memakai 6 karakter
-   heksadesimal huruf besar (`ORD-YYYYMMDD-A1B2C3`, `JST-...`, `RCP-...`). Regex
-   spec `03` mengharapkan 6 digit angka `\d{8}-\d{6}`; test bisa gagal acak bila
-   hasil mengandung A–F. Perlu diselaraskan (produk atau test).
+1. **Format nomor order/resi/receipt**: spec `03` memeriksa tanggal dan 6 karakter
+   heksadesimal (`\d{8}-[A-F0-9]{6}`) setelah awalan `ORD-`, `JST-`, atau `RCP-`.
 2. **Pilih tenant**: halaman `/select-tenant` menampilkan kartu berisi nama tenant
    dan tombol `Pilih Tenant`. Helper QA mencari teks nama tenant lalu klik; klik
    pada teks `<p>` tidak memilih tenant — sesuaikan helper agar klik tombol

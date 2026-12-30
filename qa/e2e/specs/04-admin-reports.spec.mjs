@@ -1,5 +1,5 @@
 import { test, expect } from 'playwright/test';
-import { hasAdmin, url } from '../lib/env.mjs';
+import { env, hasAdmin, url } from '../lib/env.mjs';
 import { attachScreenshot, loginAdmin } from '../lib/helpers.mjs';
 
 test.describe('Admin Jastiper: laporan, route utama, QRIS', () => {
@@ -19,7 +19,7 @@ test.describe('Admin Jastiper: laporan, route utama, QRIS', () => {
       '/admin/settings',
     ];
     for (const path of routes) {
-      const response = await page.goto(url(envBackoffice(), path), {
+      const response = await page.goto(url(env.backofficeUrl, path), {
         waitUntil: 'domcontentloaded',
       });
       expect(response, `Route ${path} tidak merespons`).toBeTruthy();
@@ -29,7 +29,7 @@ test.describe('Admin Jastiper: laporan, route utama, QRIS', () => {
       expect(/404|not found/i.test(body) && !/laporan|order|menu/i.test(body), `Route ${path} tampak 404`).toBe(false);
     }
 
-    await page.goto(url(envBackoffice(), '/admin/dashboard'), {
+    await page.goto(url(env.backofficeUrl, '/admin/dashboard'), {
       waitUntil: 'domcontentloaded',
     });
     const reportNav = page
@@ -44,7 +44,7 @@ test.describe('Admin Jastiper: laporan, route utama, QRIS', () => {
   }, testInfo) => {
     test.skip(!hasAdmin(), 'Isi QA_ADMIN_EMAIL dan QA_ADMIN_PASSWORD');
     await loginAdmin(page);
-    const response = await page.goto(url(envBackoffice(), '/admin/reports'), {
+    const response = await page.goto(url(env.backofficeUrl, '/admin/reports'), {
       waitUntil: 'domcontentloaded',
     });
     expect(response.status(), 'Halaman laporan status').toBeLessThan(400);
@@ -96,7 +96,7 @@ test.describe('Admin Jastiper: laporan, route utama, QRIS', () => {
   test('QRIS page tidak menawarkan generate QRIS otomatis', async ({ page }, testInfo) => {
     test.skip(!hasAdmin(), 'Isi QA_ADMIN_EMAIL dan QA_ADMIN_PASSWORD');
     await loginAdmin(page);
-    await page.goto(url(envBackoffice(), '/admin/qris'), {
+    await page.goto(url(env.backofficeUrl, '/admin/qris'), {
       waitUntil: 'domcontentloaded',
     });
     await expect(page.getByRole('heading', { name: /qris/i }).first()).toBeVisible();
@@ -108,9 +108,3 @@ test.describe('Admin Jastiper: laporan, route utama, QRIS', () => {
     await attachScreenshot(page, testInfo, 'admin-qris');
   });
 });
-
-function envBackoffice() {
-  return process.env.QA_BACKOFFICE_URL
-    ? process.env.QA_BACKOFFICE_URL.replace(/\/+$/, '')
-    : 'http://localhost:3001';
-}

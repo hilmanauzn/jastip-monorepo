@@ -3,8 +3,8 @@ function cleanUrl(value, fallback) {
 }
 
 export const env = {
-  storefrontUrl: cleanUrl(process.env.QA_STOREFRONT_URL, 'http://localhost:3000'),
-  backofficeUrl: cleanUrl(process.env.QA_BACKOFFICE_URL, 'http://localhost:3001'),
+  storefrontUrl: cleanUrl(process.env.QA_STOREFRONT_URL, 'http://localhost:4001'),
+  backofficeUrl: cleanUrl(process.env.QA_BACKOFFICE_URL, 'http://localhost:3000'),
   apiUrl: cleanUrl(process.env.QA_API_URL, 'http://localhost:8080'),
   tenantHost: process.env.QA_TENANT_HOST || '',
   tenantSlug: process.env.QA_TENANT_SLUG || '',

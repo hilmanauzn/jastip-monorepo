@@ -30,7 +30,7 @@ export async function runWeb(reporter, analysis = {}) {
   for (const app of APPS) {
     const routes = getRouteManifest(app);
     if (!routes) {
-      reporter.skip(`${app}: web smoke`, '.next build missing — run build layer first');
+      reporter.fail(`${app}: web smoke`, 'Missing or invalid .next/app-path-routes-manifest.json. Run the build layer first.');
       continue;
     }
 
@@ -59,12 +59,16 @@ export async function runWeb(reporter, analysis = {}) {
         for (const bad of badRoutes) reporter.fail(`${app}: page route fails`, bad);
       }
 
-      const links = analysis[app]?.links ?? [];
+      const links = analysis[app]?.links;
+      if (!links?.length) {
+        reporter.fail(`${app}: linked routes`, 'No links from source analysis. Run the links layer first.');
+        continue;
+      }
       const targets = [...new Set(links.filter((l) => !l.isTemplate).map((l) => l.target))];
       const badLinks = [];
       for (const target of targets) {
         const res = await http(base + target, { timeout: 15_000 });
-        if (res.status === 404 || res.status === 0) {
+        if (res.status === 404 || res.status === 0 || res.status >= 500) {
           const src = links.find((l) => l.target === target);
           badLinks.push(`${target} → ${res.status || 'no response'} (linked from ${src?.file}:${src?.line})`);
         }
@@ -72,7 +76,7 @@ export async function runWeb(reporter, analysis = {}) {
       if (badLinks.length === 0) {
         reporter.pass(`${app}: linked routes respond`, `${targets.length} link targets probed`);
       } else {
-        for (const bad of badLinks) reporter.fail(`${app}: link target 404s`, bad);
+        for (const bad of badLinks) reporter.fail(`${app}: link target fails`, bad);
       }
     } finally {
       await stopChild(server.child);

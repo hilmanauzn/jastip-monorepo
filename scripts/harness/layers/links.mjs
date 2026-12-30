@@ -10,7 +10,6 @@ const LITERAL = /(['"`])(\/[^'"`\n]*)\1/g;
 const IGNORED_DIRS = new Set(['node_modules', '.next', 'dist', 'stories', '.storybook', 'coverage']);
 
 function walkSource(dir, out = []) {
-  if (!existsSync(dir)) return out;
   for (const entry of readdirSync(dir)) {
     const full = path.join(dir, entry);
     const stat = statSync(full);
@@ -23,13 +22,16 @@ function walkSource(dir, out = []) {
   return out;
 }
 
-/** Map of built route paths for an app, or null when .next has not been built. */
+/** Return built routes, or null when the manifest is missing or has no usable routes. */
 export function getRouteManifest(app) {
   const file = path.join(appDir(app), '.next', 'app-path-routes-manifest.json');
   if (!existsSync(file)) return null;
   const raw = JSON.parse(readFileSync(file, 'utf8'));
-  const routes = [...new Set(Object.values(raw))].filter((r) => r !== '/_not-found' && r !== '/_error');
-  return routes.sort();
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const values = Object.values(raw);
+  if (values.some((route) => typeof route !== 'string' || !route.startsWith('/'))) return null;
+  const routes = [...new Set(values)].filter((r) => r !== '/_not-found' && r !== '/_error');
+  return routes.length ? routes.sort() : null;
 }
 
 function routeSegments(route) {
@@ -92,7 +94,6 @@ function extractLinks(app) {
 
 function extractMatchers(app) {
   const file = path.join(appDir(app), 'middleware.ts');
-  if (!existsSync(file)) return [];
   const src = readFileSync(file, 'utf8');
   const block = src.match(/matcher\s*:\s*\[([\s\S]*?)\]/);
   if (!block) return [];
@@ -150,11 +151,13 @@ export function runLinks(reporter) {
     analysis[app] = result;
 
     if (!result.routes) {
-      reporter.skip(`${app}: internal links`, '.next build missing — run build layer first');
+      reporter.fail(`${app}: internal links`, 'Missing or invalid .next/app-path-routes-manifest.json. Run the build layer first.');
       continue;
     }
 
-    if (result.broken.length === 0) {
+    if (result.links.length === 0) {
+      reporter.fail(`${app}: internal links`, 'No internal links found in app sources');
+    } else if (result.broken.length === 0) {
       reporter.pass(
         `${app}: internal links resolve`,
         `${result.links.length} links checked against ${result.routes.length} built routes`
@@ -170,16 +173,16 @@ export function runLinks(reporter) {
       }
     }
 
-    if (result.matchers.length > 0) {
-      if (result.matcherBroken.length === 0) {
-        reporter.pass(`${app}: middleware matchers match built routes`, `${result.matchers.length} matchers`);
-      } else {
-        for (const bad of result.matcherBroken) {
-          reporter.fail(
-            `${app}: middleware matcher ${bad.pattern} matches no route`,
-            `${bad.file}:${bad.line} (base ${bad.base})`
-          );
-        }
+    if (result.matchers.length === 0) {
+      reporter.fail(`${app}: middleware matchers`, 'No matchers found in middleware.ts');
+    } else if (result.matcherBroken.length === 0) {
+      reporter.pass(`${app}: middleware matchers match built routes`, `${result.matchers.length} matchers`);
+    } else {
+      for (const bad of result.matcherBroken) {
+        reporter.fail(
+          `${app}: middleware matcher ${bad.pattern} matches no route`,
+          `${bad.file}:${bad.line} (base ${bad.base})`
+        );
       }
     }
   }

@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { ROOT, APPS, appDir, binPath, run, firstError } from '../lib.mjs';
 
@@ -9,7 +10,12 @@ export async function runBuild(reporter) {
     const dir = path.join(ROOT, pkg);
     const tsc = binPath('tsc', dir);
     const res = await run(tsc, [], { cwd: dir, timeout: 180_000 });
-    reporter.check(res.code === 0, `${pkg} builds`, res.code === 0 ? '' : firstError(res));
+    const hasOutput = existsSync(path.join(dir, 'dist', 'index.js'));
+    reporter.check(
+      res.code === 0 && hasOutput,
+      `${pkg} builds`,
+      res.code !== 0 ? firstError(res) : hasOutput ? '' : 'Missing dist/index.js'
+    );
   }
 
   const backendDir = appDir('backend');
@@ -29,6 +35,11 @@ export async function runBuild(reporter) {
       timeout: 300_000,
       env: { NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080' },
     });
-    reporter.check(res.code === 0, `apps/${app} builds (next build)`, res.code === 0 ? '' : firstError(res));
+    const missing = ['BUILD_ID', 'app-path-routes-manifest.json'].filter((file) => !existsSync(path.join(dir, '.next', file)));
+    reporter.check(
+      res.code === 0 && !missing.length,
+      `apps/${app} builds (next build)`,
+      res.code !== 0 ? firstError(res) : missing.length ? `Missing .next files: ${missing.join(', ')}` : ''
+    );
   }
 }

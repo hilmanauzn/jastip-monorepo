@@ -47,6 +47,9 @@ function parseArgs(argv) {
   const unknown = opts.layers.filter((l) => !ALL_LAYERS.includes(l));
   if (unknown.length) throw new Error(`unknown layer(s): ${unknown.join(', ')} (valid: ${ALL_LAYERS.join(', ')})`);
   if (opts.layers.length === 0) opts.layers = [...ALL_LAYERS];
+  if (opts.skipBuild && opts.layers.every((layer) => layer === 'build')) {
+    throw new Error('--only=build and --skip-build leave no checks to run');
+  }
   return opts;
 }
 

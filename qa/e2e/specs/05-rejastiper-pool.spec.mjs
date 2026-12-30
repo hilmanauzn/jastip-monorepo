@@ -1,16 +1,11 @@
 import { test, expect } from 'playwright/test';
-import { hasRejastiper, url } from '../lib/env.mjs';
+import { env, hasRejastiper, url } from '../lib/env.mjs';
 import {
   attachScreenshot,
   expectBlockedOrLogin,
   loginRejastiper,
   tinyPng,
 } from '../lib/helpers.mjs';
-
-function backofficeUrl(path) {
-  const base = (process.env.QA_BACKOFFICE_URL || 'http://localhost:3001').replace(/\/+$/, '');
-  return `${base}${path}`;
-}
 
 test.describe('Re-Jastiper: pool, klaim, dan batas role', () => {
   test('Pool tidak membocorkan PII customer dan tanpa aksi Admin', async ({
@@ -20,7 +15,7 @@ test.describe('Re-Jastiper: pool, klaim, dan batas role', () => {
     await loginRejastiper(page);
     await expect(page).toHaveURL(/\/rejastiper\/dashboard(?:\?|$)/);
     const poolResponse = page.waitForResponse(r => new URL(r.url()).pathname === '/api/rejastiper/pool' && r.request().method() === 'GET');
-    const response = await page.goto(backofficeUrl('/rejastiper/pool'), {
+    const response = await page.goto(url(env.backofficeUrl, '/rejastiper/pool'), {
       waitUntil: 'domcontentloaded',
     });
     expect(response.status(), 'Halaman pool status').toBeLessThan(400);
@@ -59,9 +54,9 @@ test.describe('Re-Jastiper: pool, klaim, dan batas role', () => {
     const context = await browser.newContext();
     const page = await context.newPage();
     await loginRejastiper(page);
-    await page.goto(backofficeUrl('/admin/dashboard'), { waitUntil: 'domcontentloaded' });
+    await page.goto(url(env.backofficeUrl, '/admin/dashboard'), { waitUntil: 'domcontentloaded' });
     await expectBlockedOrLogin(page, 'Re-Jastiper ke admin');
-    await page.goto(backofficeUrl('/super-admin/dashboard'), {
+    await page.goto(url(env.backofficeUrl, '/super-admin/dashboard'), {
       waitUntil: 'domcontentloaded',
     });
     await expectBlockedOrLogin(page, 'Re-Jastiper ke super-admin');
@@ -77,7 +72,7 @@ test.describe('Re-Jastiper: pool, klaim, dan batas role', () => {
       'Aktifkan QA_CLAIM_POOL=1 untuk menguji klaim pool yang mengubah data',
     );
     await loginRejastiper(page);
-    await page.goto(backofficeUrl('/rejastiper/pool'), { waitUntil: 'domcontentloaded' });
+    await page.goto(url(env.backofficeUrl, '/rejastiper/pool'), { waitUntil: 'domcontentloaded' });
 
     const number = process.env.QA_POOL_ORDER;
     expect(number, 'Isi QA_POOL_ORDER dengan nomor order uji siap proses').toMatch(/^ORD-\d{8}-[A-F0-9]{6}$/);
