@@ -41,7 +41,6 @@ packages/shared-types/prisma/.harness-schema.prisma
 *.db
 *.sqlite
 *.sqlite3
-prisma/migrations/
 
 # Fly.io
 fly.toml.local

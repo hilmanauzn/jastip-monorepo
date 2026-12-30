@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import { ORDER_STATUS_LABELS, type OrderStatus } from '@jastip/shared-types';
 import { prisma } from './prisma';
+import { fromJsonField } from './json';
 import { signPrivateKey } from './upload';
 
 type OrderWithRelations = Prisma.OrderGetPayload<{ include: typeof orderDetailInclude }>;
@@ -53,13 +54,13 @@ export const orderListInclude = {
   },
 } as const;
 
-function mapPayment(payment: PaymentRow) {
+async function mapPayment(payment: PaymentRow) {
   return {
     id: payment.id,
     amount: payment.amount,
     method: payment.method,
     status: payment.status,
-    proofUrl: signPrivateKey(payment.proofUrl),
+    proofUrl: await signPrivateKey(payment.proofUrl),
     senderName: payment.senderName,
     customerNote: payment.customerNote,
     submittedAt: payment.submittedAt,
@@ -69,10 +70,10 @@ function mapPayment(payment: PaymentRow) {
   };
 }
 
-function mapProof(proof: ProofRow) {
+async function mapProof(proof: ProofRow) {
   return {
     id: proof.id,
-    fileUrl: signPrivateKey(proof.fileUrl),
+    fileUrl: await signPrivateKey(proof.fileUrl),
     fileName: proof.fileName,
     mimeType: proof.mimeType,
     sizeBytes: proof.sizeBytes,
@@ -138,10 +139,12 @@ export function mapOrderSummary(order: {
   };
 }
 
-export function serializeOrderDetail(
+export async function serializeOrderDetail(
   order: NonNullable<OrderWithRelations>,
   opts: { receiptUrl?: string; includeAdminMeta?: boolean } = {}
 ) {
+  const payments = await Promise.all(order.payments.map(mapPayment));
+  const proofs = await Promise.all(order.proofs.map(mapProof));
   return {
     id: order.id,
     orderNumber: order.orderNumber,
@@ -184,8 +187,8 @@ export function serializeOrderDetail(
       lineTotal: item.lineTotal,
       notes: item.notes,
     })),
-    payments: order.payments.map(mapPayment),
-    latestPayment: order.payments.length ? mapPayment(order.payments[0]) : null,
+    payments,
+    latestPayment: payments.length ? payments[0] : null,
     receipt: order.receipt
       ? {
           receiptNumber: order.receipt.receiptNumber,
@@ -201,7 +204,7 @@ export function serializeOrderDetail(
           createdAt: order.resiTracking.createdAt,
         }
       : null,
-    proofs: order.proofs.map(mapProof),
+    proofs,
     proofPrivacyWarning:
       'Bukti pembelian hanya untuk order ini. Jangan membagikan data customer lain.',
     assignments: order.assignments.map((assignment) => ({
@@ -224,19 +227,14 @@ export function serializeOrderDetail(
       toStatus: h.toStatus,
       actorRole: h.actorRole,
       note: h.note,
-      metadata: h.metadata ? safeJson(h.metadata) : null,
+      metadata: fromJsonField(h.metadata),
       createdAt: h.createdAt,
     })),
   };
 }
 
-export function safeJson(value: string | null | undefined): unknown {
-  if (!value) return null;
-  try {
-    return JSON.parse(value) as unknown;
-  } catch {
-    return null;
-  }
+export function safeJson(value: unknown): unknown {
+  return fromJsonField(value);
 }
 
 export function serializeStaffUser(user: {

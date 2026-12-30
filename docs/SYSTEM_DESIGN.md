@@ -126,13 +126,19 @@ Catatan implementasi:
 - Uang `Int` Rupiah; waktu `DateTime` UTC.
 - Status `String` divalidasi zod + service (tidak memakai enum Prisma agar salinan
   SQLite harness kompatibel).
-- Field JSON (`settings`, `payload`, `metadata`) disimpan sebagai `String?` berisi
-  JSON tervalidasi (kompatibel SQLite dan PostgreSQL `text`).
+- Field JSON (`tenants.settings`, `receipts.payload`,
+  `order_status_history.metadata`) memakai tipe Prisma `Json` → kolom `JSONB` di
+  PostgreSQL. Salinan schema SQLite untuk harness mentransformasi tipe itu menjadi
+  `String` (Prisma 5 SQLite belum mendukung `Json`); helper `lib/json.ts` menulis
+  JSON string di SQLite dan objek di PostgreSQL dengan API yang sama.
 - Partial unique index PostgreSQL (`assignments` aktif per order,
   `payments` SUBMITTED/VERIFIED per order, `qris_accounts` aktif per tenant,
-  `tenant_memberships` satu Admin Jastiper aktif, `domains` satu primary) dijaga
-  transaksi aplikasi dan didokumentasikan di `DATA_MODEL.md`; Prisma tidak
-  mengekspresikan partial index secara portable.
+  `tenant_memberships` satu Admin Jastiper aktif, `domains` satu primary) tetap
+  dijaga transaksi aplikasi agar harness SQLite berperilaku sama, dan
+  didokumentasikan di migration SQL Postgres:
+  `packages/shared-types/prisma/migrations/20261230120100_postgres_partial_indexes_checks/`
+  (partial unique index + CHECK constraint) di atas baseline
+  `20261230120000_platform_jastip_init/` (tabel + kolom JSONB).
 
 ```mermaid
 erDiagram
@@ -342,11 +348,10 @@ sequenceDiagram
 
 ## 6. Storage File
 
-| File | Lokasi dev | Akses |
+| File | Lokasi (local / Cloudflare R2) | Akses |
 |---|---|---|
-| Logo tenant, gambar menu, QRIS | `uploads/public/<prefix>/<random>.<ext>` disajikan `/files/public/...` | Publik |
-| Bukti bayar, bukti pembelian, receipt PNG | `uploads/private/<prefix>/<random>.<ext>` | Privat; hanya via signed URL (`?exp=&sig=`) atau endpoint ber-otorisasi |
-| Testimoni/harness upload | direktori `UPLOAD_DIR` (env) atau `apps/backend/uploads` | Sama |
+| Logo tenant, gambar menu, QRIS | Local: `uploads/public/<prefix>/<random>.<ext>` → `/files/public/...`. R2: key `public/<prefix>/<random>.<ext>` → `${S3_PUBLIC_BASE_URL}/public/...` | Publik |
+| Bukti bayar, bukti pembelian, receipt PNG | Key `private/<prefix>/<random>.<ext>` di disk lokal (`UPLOAD_DIR`) atau bucket R2 | Privat; via signed URL (HMAC lokal atau presigned GET R2, default 15 menit) atau endpoint ber-otorisasi (stream dari storage) |
 
 Aturan:
 
@@ -354,11 +359,15 @@ Aturan:
 - Validasi MIME + magic bytes: JPEG/PNG/WebP (+ PDF untuk bukti bayar/pembelian);
   QRIS hanya JPEG/PNG/WebP.
 - Nama file acak (`crypto.randomBytes`), bukan nama asli.
-- Signed URL: HMAC-SHA256 `path + exp` dengan `JWT_SECRET`, berlaku 15 menit.
-- Produksi: driver S3-compatible disiapkan lewat env (`STORAGE_DRIVER=s3`,
-  `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_REGION`).
-  MVP ini mengimplementasikan driver lokal; driver S3 perlu dependency/penyedia
-  final (lihat §9).
+- Driver dipilih lewat `STORAGE_DRIVER=local|s3` (alias `r2` = `s3`). Driver
+  S3-compatible memakai `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner`
+  dengan path-style (kompatibel Cloudflare R2), `S3_REGION=auto`.
+- Signed URL: lokal memakai HMAC-SHA256 `storedPath + exp` dengan `JWT_SECRET`;
+  S3/R2 memakai presigned GET URL. Berlaku 15 menit.
+- Config S3/R2 divalidasi saat startup (`assertStorageConfig`) supaya env yang
+  kurang gagal cepat; objek publik butuh `S3_PUBLIC_BASE_URL` (custom domain/CDN
+  bucket R2). Contoh env ada di `apps/backend/env.sample` (tanpa kredensial asli).
+- `/health` mengembalikan `storage: local|s3` untuk memudahkan verifikasi deploy.
 
 ---
 
@@ -373,8 +382,15 @@ Backend:
 | `CORS_ORIGIN` | disarankan | Daftar origin dipisah koma; wildcard subdomain platform diizinkan bila cocok `*.PLATFORM_BASE_DOMAIN`. |
 | `PLATFORM_BASE_DOMAIN` | ya | Default `localhost` (dev). Dipakai resolusi subdomain + slug + domain baru. |
 | `PORT` | tidak | Default 8080. |
-| `UPLOAD_DIR` | tidak | Default `apps/backend/uploads`. |
+| `UPLOAD_DIR` | tidak | Default `apps/backend/uploads` (hanya `STORAGE_DRIVER=local`). |
 | `NODE_ENV` | tidak | `production` mengaktifkan aturan JWT_SECRET & menonaktifkan `?tenant=`. |
+| `STORAGE_DRIVER` | tidak | `local` (default) atau `s3`/`r2` (Cloudflare R2 / S3-compatible). |
+| `S3_ENDPOINT` | saat s3 | Contoh R2: `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`. |
+| `S3_REGION` | tidak | Default `auto` (R2). |
+| `S3_BUCKET` | saat s3 | Nama bucket. |
+| `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | saat s3 | Kredensial API token R2/S3. Jangan commit. |
+| `S3_PUBLIC_BASE_URL` | saat s3 | Basis URL publik bucket/CDN untuk objek `public/...`. |
+| `S3_FORCE_PATH_STYLE` | tidak | Default `true` (kompatibel R2). |
 
 Frontend:
 
@@ -406,10 +422,10 @@ salinan SQLite tanpa fitur PostgreSQL-only (`mode: insensitive`, raw SQL).
 
 | ID | Isi | Status / rekomendasi |
 |---|---|---|
-| SD-01 | Receipt PNG dirender tanpa browser (encoder PNG + bitmap font internal) agar ringan di Render. Template HTML tersedia untuk pratinjau/UI, tetapi output PNG tidak memakai Chromium. | Implementasi MVP. Bila Bos ingin HTML→PNG persis via Chromium/Playwright atau `satori+resvg`, perlu dependency & risiko ukuran image/render time. |
-| SD-02 | Driver storage MVP = disk lokal (`UPLOAD_DIR`). Produksi butuh S3-compatible. | Perlu keputusan penyedia/bucket/credentials sebelum deploy; kode disimpan di balik modul storage agar driver bisa diganti. |
-| SD-03 | Partial unique index PostgreSQL (assignment aktif, payment SUBMITTED/VERIFIED, QRIS aktif, admin aktif, domain utama) dijaga transaksi aplikasi; belum ada migration SQL partial index. | Perlu migration tambahan saat DB produksi disetujui; harness SQLite tetap aman. |
-| SD-04 | Field JSON disimpan sebagai `text` JSON (bukan kolom `jsonb`) demi kompatibilitas SQLite harness. | Dapat diubah ke `jsonb` PostgreSQL saat migrasi produksi tanpa mengubah kontrak API. |
+| SD-01 | **DIPUTUSKAN BOS**: receipt PNG memakai renderer internal tanpa browser. | Dipertahankan; tidak ada dependency Chromium/Playwright. |
+| SD-02 | **DIPUTUSKAN BOS**: storage produksi Cloudflare R2 (S3-compatible) + signed URL; lokal untuk dev. | Driver `s3/r2` diimplementasikan di `lib/upload.ts` dengan AWS SDK v3 + presigner; env contoh `apps/backend/env.sample`; kredensial asli diisi saat deploy (belum ada). |
+| SD-03 | **DIPUTUSKAN BOS**: tambahkan migration SQL Postgres partial unique index + CHECK. | File migrasi ada di `prisma/migrations/20261230120000_platform_jastip_init` dan `...120100_postgres_partial_indexes_checks`; BELUM dijalankan ke DB produksi (butuh izin Bos). Harness SQLite tetap memakai aturan transaksi aplikasi. |
+| SD-04 | **DIPUTUSKAN BOS**: kolom JSON memakai `jsonb`. | Prisma `Json` di schema → baseline migration membuat kolom `JSONB`; harness SQLite mentransformasi `Json`→`String`; helper `lib/json.ts` menyamakan perilaku API. |
 | SD-05 | Rate limit tracking in-memory per proses (hilang saat restart, tidak multi-instance). | Cukup MVP single instance; bila multi-instance perlu Redis/upstash. |
 | SD-06 | Custom domain endpoint dibalas `501` dan UI menandai belum aktif sesuai PRD. | Tidak ada klaim custom domain berfungsi. |
 | SD-07 | `PLATFORM_BASE_DOMAIN` dev = `localhost` → storefront `demo.localhost:4001`, backoffice `admin.localhost:3000`; host dev butuh `/etc/hosts` atau `*.localhost` resolver. | Alternatif dev tanpa DNS: `?tenant=demo` (non-production) atau header `X-Tenant-Host`. |

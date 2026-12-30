@@ -11,11 +11,19 @@ import { adminRouter } from './routes/admin';
 import { rejastiperRouter } from './routes/rejastiper';
 import { storefrontRouter } from './routes/storefront';
 import { errorHandler } from './lib/http';
-import { assertPrivateSignature, ensureDirs, publicDir, resolvePrivateFile } from './lib/upload';
+import {
+  assertPrivateSignature,
+  assertStorageConfig,
+  ensureDirs,
+  publicDir,
+  resolvePrivateFile,
+  storageDriver,
+} from './lib/upload';
 
 if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
   throw new Error('JWT_SECRET wajib diisi di production');
 }
+assertStorageConfig();
 
 const app: Express = express();
 
@@ -66,7 +74,7 @@ app.use(
 );
 
 app.get('/health', (_req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+  res.json({ status: 'ok', timestamp: new Date().toISOString(), storage: storageDriver() });
 });
 
 // Public stored files (logo, menu images, QRIS).

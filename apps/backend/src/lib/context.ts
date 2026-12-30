@@ -45,7 +45,7 @@ export interface StorefrontTenantContext {
   jastipFeePerItem: number;
   allowManualAssign: boolean;
   allowPoolClaim: boolean;
-  settings: string | null;
+  settings: unknown;
   hostname: string;
 }
 
@@ -227,7 +227,7 @@ function toStorefrontTenant(
     jastipFeePerItem: number;
     allowManualAssign: boolean;
     allowPoolClaim: boolean;
-    settings: string | null;
+    settings: unknown;
   },
   hostname: string
 ): StorefrontTenantContext {

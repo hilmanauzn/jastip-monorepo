@@ -1,9 +1,89 @@
 import { createHmac, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Request } from 'express';
+import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { AppError, badRequest, tooLarge } from './http';
 import { MAX_UPLOAD_BYTES } from '@jastip/shared-types';
+
+export type StorageDriver = 'local' | 's3';
+
+export function storageDriver(): StorageDriver {
+  const raw = (process.env.STORAGE_DRIVER || 'local').trim().toLowerCase();
+  if (raw === 'local') return 'local';
+  if (raw === 's3' || raw === 'r2') return 's3';
+  throw new AppError(500, 'STORAGE_CONFIG', `STORAGE_DRIVER tidak dikenal: ${raw} (pakai local|s3|r2)`);
+}
+
+interface S3Config {
+  endpoint: string;
+  region: string;
+  bucket: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+  publicBaseUrl: string;
+  forcePathStyle: boolean;
+}
+
+function requiredEnv(name: string): string {
+  const value = (process.env[name] || '').trim();
+  if (!value) throw new AppError(500, 'STORAGE_CONFIG', `Env ${name} wajib untuk STORAGE_DRIVER=s3/r2`);
+  return value;
+}
+
+function s3Config(): S3Config {
+  return {
+    endpoint: requiredEnv('S3_ENDPOINT').replace(/\/$/, ''),
+    region: (process.env.S3_REGION || 'auto').trim() || 'auto',
+    bucket: requiredEnv('S3_BUCKET'),
+    accessKeyId: requiredEnv('S3_ACCESS_KEY_ID'),
+    secretAccessKey: requiredEnv('S3_SECRET_ACCESS_KEY'),
+    publicBaseUrl: requiredEnv('S3_PUBLIC_BASE_URL').replace(/\/$/, ''),
+    forcePathStyle: (process.env.S3_FORCE_PATH_STYLE || 'true').toLowerCase() !== 'false',
+  };
+}
+
+/** Validate storage configuration at startup so misconfiguration fails fast. */
+export function assertStorageConfig(): void {
+  if (storageDriver() === 's3') s3Config();
+}
+
+let cachedS3: { signature: string; client: S3Client } | null = null;
+
+function getS3Client(config: S3Config): S3Client {
+  const signature = `${config.endpoint}|${config.region}|${config.accessKeyId}|${config.forcePathStyle}`;
+  if (cachedS3 && cachedS3.signature === signature) return cachedS3.client;
+  const client = new S3Client({
+    endpoint: config.endpoint,
+    region: config.region,
+    forcePathStyle: config.forcePathStyle,
+    credentials: {
+      accessKeyId: config.accessKeyId,
+      secretAccessKey: config.secretAccessKey,
+    },
+    requestChecksumCalculation: 'WHEN_REQUIRED',
+    responseChecksumValidation: 'WHEN_REQUIRED',
+  });
+  cachedS3 = { signature, client };
+  return client;
+}
+
+function contentTypeForExt(ext: string): string {
+  switch (ext.toLowerCase()) {
+    case '.png':
+      return 'image/png';
+    case '.jpg':
+    case '.jpeg':
+      return 'image/jpeg';
+    case '.webp':
+      return 'image/webp';
+    case '.pdf':
+      return 'application/pdf';
+    default:
+      return 'application/octet-stream';
+  }
+}
 
 export interface UploadedFile {
   field: string;
@@ -175,31 +255,103 @@ export function assertAllowedImage(
   return { file, mimeType: detected, ext: EXT_BY_MIME[detected] };
 }
 
-export function savePublicFile(data: Buffer, prefix: string, ext: string): { key: string; url: string } {
+export async function savePublicFile(data: Buffer, prefix: string, ext: string): Promise<{ key: string; url: string }> {
+  const name = `${randomBytes(16).toString('hex')}${ext}`;
+  const key = `${prefix}/${name}`;
+  if (storageDriver() === 's3') {
+    const config = s3Config();
+    const objectKey = `public/${key}`;
+    try {
+      await getS3Client(config).send(
+        new PutObjectCommand({
+          Bucket: config.bucket,
+          Key: objectKey,
+          Body: data,
+          ContentType: contentTypeForExt(ext),
+        })
+      );
+    } catch (error) {
+      console.error('S3 putPublicFile error:', error);
+      throw new AppError(500, 'STORAGE_ERROR', 'Gagal menyimpan file ke object storage');
+    }
+    return { key, url: `${config.publicBaseUrl}/${objectKey}` };
+  }
+
   ensureDirs();
   const dir = path.join(publicDir(), prefix);
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-  const name = `${randomBytes(16).toString('hex')}${ext}`;
   writeFileSync(path.join(dir, name), data);
-  const key = `${prefix}/${name}`;
   return { key, url: `/files/public/${key}` };
 }
 
-export function savePrivateFile(data: Buffer, prefix: string, ext: string): { key: string; stored: string } {
+export async function savePrivateFile(data: Buffer, prefix: string, ext: string): Promise<{ key: string; stored: string }> {
+  const name = `${randomBytes(16).toString('hex')}${ext}`;
+  const key = `${prefix}/${name}`;
+  const stored = `private/${key}`;
+  if (storageDriver() === 's3') {
+    const config = s3Config();
+    try {
+      await getS3Client(config).send(
+        new PutObjectCommand({
+          Bucket: config.bucket,
+          Key: stored,
+          Body: data,
+          ContentType: contentTypeForExt(ext),
+        })
+      );
+    } catch (error) {
+      console.error('S3 putPrivateFile error:', error);
+      throw new AppError(500, 'STORAGE_ERROR', 'Gagal menyimpan file ke object storage');
+    }
+    return { key, stored };
+  }
+
   ensureDirs();
   const dir = path.join(privateDir(), prefix);
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-  const name = `${randomBytes(16).toString('hex')}${ext}`;
   writeFileSync(path.join(dir, name), data);
-  const key = `${prefix}/${name}`;
-  return { key, stored: `private/${key}` };
+  return { key, stored };
+}
+
+/** Read a stored private object (`private/...`) from local disk or S3-compatible storage. */
+export async function readPrivateFile(stored: string): Promise<Buffer> {
+  if (storageDriver() === 's3') {
+    const config = s3Config();
+    try {
+      const result = await getS3Client(config).send(
+        new GetObjectCommand({ Bucket: config.bucket, Key: stored })
+      );
+      if (!result.Body) throw new Error('empty body');
+      const bytes = await result.Body.transformToByteArray();
+      return Buffer.from(bytes);
+    } catch (error) {
+      console.error('S3 readPrivateFile error:', error);
+      throw new AppError(404, 'FILE_NOT_FOUND', 'File tidak ditemukan');
+    }
+  }
+  const filePath = resolvePrivateFile(stored.replace(/^private\//, ''));
+  if (!existsSync(filePath)) throw new AppError(404, 'FILE_NOT_FOUND', 'File tidak ditemukan');
+  return readFileSync(filePath);
 }
 
 function signSecret(): string {
   return process.env.JWT_SECRET || 'dev-only-jastip-secret';
 }
 
-export function signPrivateKey(stored: string, expiresInSeconds = 900): string {
+export async function signPrivateKey(stored: string, expiresInSeconds = 900): Promise<string> {
+  if (storageDriver() === 's3') {
+    const config = s3Config();
+    try {
+      return await getSignedUrl(
+        getS3Client(config),
+        new GetObjectCommand({ Bucket: config.bucket, Key: stored }),
+        { expiresIn: expiresInSeconds }
+      );
+    } catch (error) {
+      console.error('S3 signPrivateKey error:', error);
+      throw new AppError(500, 'STORAGE_ERROR', 'Gagal membuat signed URL');
+    }
+  }
   const exp = Math.floor(Date.now() / 1000) + expiresInSeconds;
   const sig = createHmac('sha256', signSecret()).update(`${stored}:${exp}`).digest('hex');
   return `/api/files/private/${stored.replace(/^private\//, '')}?exp=${exp}&sig=${sig}`;

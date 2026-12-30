@@ -2,7 +2,8 @@
 // PostgreSQL (Neon) di produksi; harness membuat salinan SQLite dari file ini.
 // Semua nama tabel/kolom memakai snake_case lewat @@map/@map.
 // Status disimpan sebagai String (divalidasi zod + service), bukan enum Prisma,
-// agar salinan SQLite kompatibel. Field JSON disimpan sebagai String JSON.
+// agar salinan SQLite kompatibel. Field JSON memakai Json (PostgreSQL jsonb);
+// harness SQLite mengubahnya menjadi String lewat salinan .harness-schema.
 
 generator client {
   provider      = "prisma-client-js"
@@ -30,7 +31,7 @@ model Tenant {
   jastipFeePerItem Int     @default(0) @map("jastip_fee_per_item")
   allowManualAssign Boolean @default(true) @map("allow_manual_assign")
   allowPoolClaim  Boolean  @default(true) @map("allow_pool_claim")
-  settings        String?
+  settings        Json?
   createdByUserId String?  @map("created_by_user_id")
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
@@ -340,7 +341,7 @@ model Receipt {
   fileUrl       String   @map("file_url")
   fileName      String   @map("file_name")
   mimeType      String   @default("image/png") @map("mime_type")
-  payload       String
+  payload       Json
   createdAt     DateTime @default(now()) @map("created_at")
 
   tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
@@ -380,7 +381,7 @@ model OrderStatusHistory {
   actorUserId     String?  @map("actor_user_id")
   actorCustomerId String?  @map("actor_customer_id")
   note            String?
-  metadata        String?
+  metadata        Json?
   createdAt       DateTime @default(now()) @map("created_at")
 
   tenant        Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)

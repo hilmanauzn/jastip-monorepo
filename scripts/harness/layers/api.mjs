@@ -161,7 +161,12 @@ export async function runApi(reporter, { keep = false } = {}) {
       reporter.fail('api: prepare harness schema', 'provider = "postgresql" not found in packages/shared-types/prisma/schema.prisma');
       return;
     }
-    writeFileSync(TEMP_SCHEMA, schema.replace(/provider\s*=\s*"postgresql"/, 'provider = "sqlite"'));
+    const sqliteSchema = schema
+      .replace(/provider\s*=\s*"postgresql"/, 'provider = "sqlite"')
+      // Prisma 5 SQLite tidak mendukung Json; harness memakai String JSON.
+      .replace(/\bJson\?/g, 'String?')
+      .replace(/\bJson\b/g, 'String');
+    writeFileSync(TEMP_SCHEMA, sqliteSchema);
     tempClientTouched = true;
     const schemaEnv = { DATABASE_URL: dbUrl, PLATFORM_BASE_DOMAIN: 'localhost' };
 
@@ -248,11 +253,11 @@ export async function runApi(reporter, { keep = false } = {}) {
     const test = (name, fn) => tests.push({ name, fn });
 
     // ── health & auth ─────────────────────────────────────────────
-    test('health: GET /health → 200 ok', async () => {
+    test('health: GET /health → 200 ok + storage driver', async () => {
       const res = await request('GET', '/health');
       const st = expectStatus(res, 200);
       if (!st.ok) return st;
-      return { ok: res.json?.status === 'ok' };
+      return { ok: res.json?.status === 'ok' && res.json?.storage === 'local', detail: `storage=${res.json?.storage}` };
     });
 
     test('auth: password salah ditolak 401', async () => {
@@ -507,6 +512,22 @@ export async function runApi(reporter, { keep = false } = {}) {
       const list2 = await request('GET', '/api/admin/qris-accounts', { token });
       const active2 = list2.json.data.filter((q) => q.isActive);
       return { ok: okActive && active2.length === 1 && active2[0].id === first.json.data.id, detail: okActive ? '' : 'state QRIS aktif salah' };
+    });
+
+    test('admin: upload gambar publik (logo/menu) tersaji lewat /files/public', async () => {
+      const token = need(ctx.tenantAdmin?.token, 'admin A token');
+      const form = new FormData();
+      form.append('image', pngBlob(), 'logo.png');
+      const res = await request('POST', '/api/admin/uploads/image', { token, form });
+      const st = expectStatus(res, 201);
+      if (!st.ok) return st;
+      const url = res.json.data.url;
+      if (!String(url).startsWith('/files/public/tenant/')) return { ok: false, detail: `url=${url}` };
+      const fetched = await request('GET', url);
+      const stF = expectStatus(fetched, 200);
+      if (!stF.ok) return stF;
+      const ok = fetched.contentType.includes('image/png') && fetched.buffer?.subarray(0, 4).toString('hex') === '89504e47';
+      return { ok, detail: ok ? '' : 'file publik tidak tersaji benar' };
     });
 
     test('admin: buat menu custom + otomatis masuk etalase', async () => {

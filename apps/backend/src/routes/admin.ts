@@ -1,5 +1,4 @@
 import { Router, type Router as RouterType } from 'express';
-import { existsSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
@@ -23,10 +22,11 @@ import {
   assertAllowedImage,
   extractSingleFile,
   parseUpload,
-  resolvePrivateFile,
+  readPrivateFile,
   savePrivateFile,
   savePublicFile,
 } from '../lib/upload';
+import { toJsonField } from '../lib/json';
 import { formatWib, renderReceiptPng, type ReceiptData } from '../lib/receipt';
 import {
   loadOrderDetail,
@@ -78,7 +78,7 @@ async function addHistory(
       actorRole: data.actorRole,
       actorUserId: data.actorUserId ?? null,
       note: data.note ?? null,
-      metadata: data.metadata ? JSON.stringify(data.metadata) : null,
+      metadata: data.metadata ? toJsonField(data.metadata) : undefined,
     },
   });
 }
@@ -89,7 +89,7 @@ adminRouter.post(
     const parsed = await parseUpload(req as RequestContext);
     const upload = extractSingleFile(parsed, 'image') || extractSingleFile(parsed, 'file');
     const { file, ext } = assertAllowedImage(upload, { label: 'Gambar' });
-    const saved = savePublicFile(file.data, 'tenant', ext);
+    const saved = await savePublicFile(file.data, 'tenant', ext);
     ok(res, { url: saved.url, fileName: file.fileName, sizeBytes: file.data.length }, 201);
   })
 );
@@ -416,7 +416,7 @@ adminRouter.post(
     const file = extractSingleFile(parsed, 'qris');
     const { file: validFile, ext } = assertAllowedImage(file, { label: 'Gambar QRIS' });
     if (validFile.data.length === 0) throw badRequest('Gambar QRIS wajib diunggah');
-    const saved = savePublicFile(validFile.data, 'qris', ext);
+    const saved = await savePublicFile(validFile.data, 'qris', ext);
 
     const account = await inTx(async (tx) => {
       await tx.qrisAccount.updateMany({
@@ -775,7 +775,7 @@ adminRouter.get(
     const { id } = (req as RequestContext).params;
     const order = await loadOrderDetail(staff.tenantId, id);
     if (!order) throw notFound('Order tidak ditemukan');
-    ok(res, serializeOrderDetail(order, { receiptUrl: `/api/admin/orders/${order.id}/receipt` }));
+    ok(res, await serializeOrderDetail(order, { receiptUrl: `/api/admin/orders/${order.id}/receipt` }));
   })
 );
 
@@ -840,7 +840,7 @@ adminRouter.post(
 
       // Render PNG before DB mutations; failure aborts the transaction.
       const png = renderReceiptPng(receiptData);
-      const saved = savePrivateFile(png, 'receipts', '.png');
+      const saved = await savePrivateFile(png, 'receipts', '.png');
 
       await tx.payment.update({
         where: { id: payment.id },
@@ -860,7 +860,7 @@ adminRouter.post(
           fileUrl: saved.stored,
           fileName: `${receiptNumber}.png`,
           mimeType: 'image/png',
-          payload: JSON.stringify(receiptData),
+          payload: toJsonField(receiptData),
         },
       });
       await tx.resiTracking.create({
@@ -890,7 +890,7 @@ adminRouter.post(
     });
 
     ok(res, {
-      order: serializeOrderDetail(result.detail, { receiptUrl: `/api/admin/orders/${id}/receipt` }),
+      order: await serializeOrderDetail(result.detail, { receiptUrl: `/api/admin/orders/${id}/receipt` }),
       receiptUrl: `/api/admin/orders/${id}/receipt`,
       receiptNumber: result.detail.receipt?.receiptNumber ?? null,
       resiNumber: result.resiNumber,
@@ -947,7 +947,7 @@ adminRouter.post(
       return updated;
     });
 
-    ok(res, serializeOrderDetail(detail, { receiptUrl: `/api/admin/orders/${id}/receipt` }));
+    ok(res, await serializeOrderDetail(detail, { receiptUrl: `/api/admin/orders/${id}/receipt` }));
   })
 );
 
@@ -980,7 +980,7 @@ adminRouter.post(
       if (!updated) throw notFound();
       return updated;
     });
-    ok(res, serializeOrderDetail(detail, { receiptUrl: `/api/admin/orders/${id}/receipt` }));
+    ok(res, await serializeOrderDetail(detail, { receiptUrl: `/api/admin/orders/${id}/receipt` }));
   })
 );
 
@@ -1043,7 +1043,7 @@ adminRouter.post(
       if (!updated) throw notFound();
       return updated;
     });
-    ok(res, serializeOrderDetail(detail, { receiptUrl: `/api/admin/orders/${id}/receipt` }));
+    ok(res, await serializeOrderDetail(detail, { receiptUrl: `/api/admin/orders/${id}/receipt` }));
   })
 );
 
@@ -1093,7 +1093,7 @@ adminRouter.post(
       if (!updated) throw notFound();
       return updated;
     });
-    ok(res, serializeOrderDetail(detail, { receiptUrl: `/api/admin/orders/${id}/receipt` }));
+    ok(res, await serializeOrderDetail(detail, { receiptUrl: `/api/admin/orders/${id}/receipt` }));
   })
 );
 
@@ -1106,7 +1106,7 @@ adminRouter.post(
     const upload = extractSingleFile(parsed, 'proof') || extractSingleFile(parsed, 'file');
     const { file, mimeType, ext } = assertAllowedImage(upload, { allowPdf: true, label: 'Bukti pembelian' });
     const note = (parsed.fields.note || '').trim() || null;
-    const saved = savePrivateFile(file.data, 'proofs', ext);
+    const saved = await savePrivateFile(file.data, 'proofs', ext);
 
     const detail = await inTx(async (tx) => {
       const order = await tx.order.findFirst({
@@ -1156,7 +1156,7 @@ adminRouter.post(
       if (!updated) throw notFound();
       return updated;
     });
-    ok(res, serializeOrderDetail(detail, { receiptUrl: `/api/admin/orders/${id}/receipt` }), 201);
+    ok(res, await serializeOrderDetail(detail, { receiptUrl: `/api/admin/orders/${id}/receipt` }), 201);
   })
 );
 
@@ -1199,7 +1199,7 @@ adminRouter.post(
       if (!updated) throw notFound();
       return updated;
     });
-    ok(res, serializeOrderDetail(detail, { receiptUrl: `/api/admin/orders/${id}/receipt` }));
+    ok(res, await serializeOrderDetail(detail, { receiptUrl: `/api/admin/orders/${id}/receipt` }));
   })
 );
 
@@ -1245,7 +1245,7 @@ adminRouter.post(
       if (!updated) throw notFound();
       return updated;
     });
-    ok(res, serializeOrderDetail(detail, { receiptUrl: `/api/admin/orders/${id}/receipt` }));
+    ok(res, await serializeOrderDetail(detail, { receiptUrl: `/api/admin/orders/${id}/receipt` }));
   })
 );
 
@@ -1256,12 +1256,10 @@ adminRouter.get(
     const { id } = (req as RequestContext).params;
     const receipt = await prisma.receipt.findFirst({ where: { orderId: id, tenantId: staff.tenantId } });
     if (!receipt) throw notFound('Receipt belum diterbitkan');
-    const key = receipt.fileUrl.replace(/^private\//, '');
-    const filePath = resolvePrivateFile(key);
-    if (!existsSync(filePath)) throw new AppError(404, 'RECEIPT_FILE_MISSING', 'File receipt tidak ditemukan');
+    const buffer = await readPrivateFile(receipt.fileUrl);
     res.setHeader('Content-Type', 'image/png');
     res.setHeader('Content-Disposition', `inline; filename="${receipt.fileName}"`);
-    res.sendFile(filePath);
+    res.send(buffer);
   })
 );
 

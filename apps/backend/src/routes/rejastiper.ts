@@ -1,10 +1,9 @@
 import { Router, type Router as RouterType } from 'express';
-import { existsSync } from 'node:fs';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AppError, asyncHandler, conflict, forbidden, notFound, ok } from '../lib/http';
 import { requireMembership, type RequestContext, type StaffContext } from '../lib/context';
-import { assertAllowedImage, extractSingleFile, parseUpload, resolvePrivateFile, savePrivateFile } from '../lib/upload';
+import { assertAllowedImage, extractSingleFile, parseUpload, readPrivateFile, savePrivateFile } from '../lib/upload';
 import { loadOrderDetail, mapOrderSummary, orderDetailInclude, orderListInclude, serializeOrderDetail } from '../lib/serialize';
 
 export const rejastiperRouter: RouterType = Router();
@@ -156,7 +155,7 @@ rejastiperRouter.post(
       if (!updated) throw notFound();
       return updated;
     });
-    ok(res, serializeOrderDetail(detail, { receiptUrl: `/api/rejastiper/orders/${orderId}/receipt` }), 201);
+    ok(res, await serializeOrderDetail(detail, { receiptUrl: `/api/rejastiper/orders/${orderId}/receipt` }), 201);
   })
 );
 
@@ -203,7 +202,7 @@ rejastiperRouter.get(
     if (!visible) throw notFound('Order tidak ditemukan');
     const detail = await loadOrderDetail(staff.tenantId, id);
     if (!detail) throw notFound('Order tidak ditemukan');
-    ok(res, serializeOrderDetail(detail, { receiptUrl: `/api/rejastiper/orders/${id}/receipt` }));
+    ok(res, await serializeOrderDetail(detail, { receiptUrl: `/api/rejastiper/orders/${id}/receipt` }));
   })
 );
 
@@ -245,7 +244,7 @@ rejastiperRouter.post(
       if (!updated) throw notFound();
       return updated;
     });
-    ok(res, serializeOrderDetail(detail, { receiptUrl: `/api/rejastiper/orders/${id}/receipt` }));
+    ok(res, await serializeOrderDetail(detail, { receiptUrl: `/api/rejastiper/orders/${id}/receipt` }));
   })
 );
 
@@ -258,7 +257,7 @@ rejastiperRouter.post(
     const upload = extractSingleFile(parsed, 'proof') || extractSingleFile(parsed, 'file');
     const { file, mimeType, ext } = assertAllowedImage(upload, { allowPdf: true, label: 'Bukti pembelian' });
     const note = (parsed.fields.note || '').trim() || null;
-    const saved = savePrivateFile(file.data, 'proofs', ext);
+    const saved = await savePrivateFile(file.data, 'proofs', ext);
 
     const detail = await inTx(async (tx) => {
       const order = await tx.order.findFirst({
@@ -307,7 +306,7 @@ rejastiperRouter.post(
       if (!updated) throw notFound();
       return updated;
     });
-    ok(res, serializeOrderDetail(detail, { receiptUrl: `/api/rejastiper/orders/${id}/receipt` }), 201);
+    ok(res, await serializeOrderDetail(detail, { receiptUrl: `/api/rejastiper/orders/${id}/receipt` }), 201);
   })
 );
 
@@ -329,11 +328,10 @@ rejastiperRouter.get(
     if (!visible) throw notFound('Order tidak ditemukan');
     const receipt = await prisma.receipt.findFirst({ where: { orderId: id, tenantId: staff.tenantId } });
     if (!receipt) throw notFound('Receipt belum diterbitkan');
-    const filePath = resolvePrivateFile(receipt.fileUrl.replace(/^private\//, ''));
-    if (!existsSync(filePath)) throw new AppError(404, 'RECEIPT_FILE_MISSING', 'File receipt tidak ditemukan');
+    const buffer = await readPrivateFile(receipt.fileUrl);
     res.setHeader('Content-Type', 'image/png');
     res.setHeader('Content-Disposition', `inline; filename="${receipt.fileName}"`);
-    res.sendFile(filePath);
+    res.send(buffer);
   })
 );
 

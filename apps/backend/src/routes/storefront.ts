@@ -1,5 +1,4 @@
 import { Router, type Request, type Response, type Router as RouterType } from 'express';
-import { existsSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
@@ -34,7 +33,8 @@ import {
   type RequestContext,
   type StorefrontTenantContext,
 } from '../lib/context';
-import { assertAllowedImage, extractSingleFile, parseUpload, resolvePrivateFile, savePrivateFile, signPrivateKey } from '../lib/upload';
+import { assertAllowedImage, extractSingleFile, parseUpload, readPrivateFile, savePrivateFile, signPrivateKey } from '../lib/upload';
+import { toJsonField } from '../lib/json';
 import { loadOrderDetail, serializeOrderDetail, sha256Hex } from '../lib/serialize';
 
 export const storefrontRouter: RouterType = Router();
@@ -92,19 +92,18 @@ async function findOrderByAccessToken(tenantId: string, rawToken: string) {
   return detail;
 }
 
-function sendReceiptFile(res: Response, receipt: { fileUrl: string; fileName: string }): void {
-  const filePath = resolvePrivateFile(receipt.fileUrl.replace(/^private\//, ''));
-  if (!existsSync(filePath)) throw new AppError(404, 'RECEIPT_FILE_MISSING', 'File receipt tidak ditemukan');
+async function sendReceiptFile(res: Response, receipt: { fileUrl: string; fileName: string }): Promise<void> {
+  const buffer = await readPrivateFile(receipt.fileUrl);
   res.setHeader('Content-Type', 'image/png');
   res.setHeader('Content-Disposition', `inline; filename="${receipt.fileName}"`);
-  res.sendFile(filePath);
+  res.send(buffer);
 }
 
-function mapStorefrontOrder(
+async function mapStorefrontOrder(
   order: NonNullable<Awaited<ReturnType<typeof loadOrderDetail>>>,
   opts: { receiptUrl: string }
 ) {
-  const base = serializeOrderDetail(order, { receiptUrl: opts.receiptUrl });
+  const base = await serializeOrderDetail(order, { receiptUrl: opts.receiptUrl });
   return {
     id: base.id,
     orderNumber: base.orderNumber,
@@ -165,11 +164,11 @@ function mapStorefrontOrder(
   };
 }
 
-function mapTrackingOrder(
+async function mapTrackingOrder(
   order: NonNullable<Awaited<ReturnType<typeof loadOrderDetail>>>,
   opts: { receiptUrl: string }
 ) {
-  const mapped = mapStorefrontOrder(order, opts);
+  const mapped = await mapStorefrontOrder(order, opts);
   return {
     orderNumber: mapped.orderNumber,
     status: mapped.status,
@@ -397,7 +396,7 @@ storefrontRouter.post(
           actorRole: customerCtx ? 'CUSTOMER' : 'SYSTEM',
           actorCustomerId: customerCtx?.customer.id ?? null,
           note: 'Order dibuat',
-          metadata: JSON.stringify({ orderNumber }),
+          metadata: toJsonField({ orderNumber }),
         },
       });
       return created;
@@ -442,7 +441,7 @@ storefrontRouter.get(
     const tenant = tenantOf(req);
     const { accessToken } = (req as RequestContext).params;
     const order = await findOrderByAccessToken(tenant.id, accessToken);
-    ok(res, mapStorefrontOrder(order, { receiptUrl: `/api/storefront/orders/${accessToken}/receipt` }));
+    ok(res, await mapStorefrontOrder(order, { receiptUrl: `/api/storefront/orders/${accessToken}/receipt` }));
   })
 );
 
@@ -469,7 +468,7 @@ storefrontRouter.post(
     const customerNote = (parsed.fields.note || '').trim() || null;
     const upload = extractSingleFile(parsed, 'proof') || extractSingleFile(parsed, 'file');
     const { file, mimeType, ext } = assertAllowedImage(upload, { allowPdf: true, label: 'Bukti bayar' });
-    const saved = savePrivateFile(file.data, 'payments', ext);
+    const saved = await savePrivateFile(file.data, 'payments', ext);
 
     const customerCtx = await optionalCustomer(req);
     const payment = await inTx(async (tx) => {
@@ -494,7 +493,7 @@ storefrontRouter.post(
           actorRole: 'CUSTOMER',
           actorCustomerId: customerCtx?.customer.id ?? null,
           note: 'Bukti bayar diunggah',
-          metadata: JSON.stringify({ paymentId: created.id }),
+          metadata: toJsonField({ paymentId: created.id }),
         },
       });
       return created;
@@ -510,7 +509,7 @@ storefrontRouter.post(
         senderName: payment.senderName,
         customerNote: payment.customerNote,
         submittedAt: payment.submittedAt,
-        proofUrl: signPrivateKey(payment.proofUrl),
+        proofUrl: await signPrivateKey(payment.proofUrl),
       },
       201
     );
@@ -528,7 +527,7 @@ storefrontRouter.get(
     });
     if (!order) throw notFound('Order tidak ditemukan');
     if (!order.receipt) throw notFound('Receipt belum diterbitkan');
-    sendReceiptFile(res, order.receipt);
+    await sendReceiptFile(res, order.receipt);
   })
 );
 
@@ -588,7 +587,7 @@ storefrontRouter.get(
     if (claims.tenantId !== tenant.id) throw notFound('Data tracking tidak ditemukan');
     const detail = await loadOrderDetail(tenant.id, claims.orderId);
     if (!detail) throw notFound('Data tracking tidak ditemukan');
-    ok(res, mapTrackingOrder(detail, { receiptUrl: '/api/storefront/tracking/receipt' }));
+    ok(res, await mapTrackingOrder(detail, { receiptUrl: '/api/storefront/tracking/receipt' }));
   })
 );
 
@@ -600,7 +599,7 @@ storefrontRouter.get(
     if (claims.tenantId !== tenant.id) throw notFound('Receipt tidak ditemukan');
     const receipt = await prisma.receipt.findFirst({ where: { tenantId: tenant.id, orderId: claims.orderId } });
     if (!receipt) throw notFound('Receipt belum diterbitkan');
-    sendReceiptFile(res, receipt);
+    await sendReceiptFile(res, receipt);
   })
 );
 
@@ -782,7 +781,7 @@ storefrontRouter.get(
     if (!order) throw notFound('Order tidak ditemukan');
     const detail = await loadOrderDetail(tenant.id, order.id);
     if (!detail) throw notFound('Order tidak ditemukan');
-    ok(res, mapStorefrontOrder(detail, { receiptUrl: `/api/storefront/me/orders/${id}/receipt` }));
+    ok(res, await mapStorefrontOrder(detail, { receiptUrl: `/api/storefront/me/orders/${id}/receipt` }));
   })
 );
 
@@ -798,7 +797,7 @@ storefrontRouter.get(
     });
     if (!order) throw notFound('Order tidak ditemukan');
     if (!order.receipt) throw notFound('Receipt belum diterbitkan');
-    sendReceiptFile(res, order.receipt);
+    await sendReceiptFile(res, order.receipt);
   })
 );
 
