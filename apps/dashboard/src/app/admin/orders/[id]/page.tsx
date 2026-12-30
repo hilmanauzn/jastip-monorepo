@@ -251,9 +251,10 @@ export default function AdminOrderDetailPage({ params }: { params: { id: string 
                 </button>
               ) : null}
 
-              {data.status === 'READY_TO_PROCESS' ? (
+              {data.status === 'READY_TO_PROCESS' || (data.status === 'IN_PROCESS' && !activeAssignment && data.assignments?.some(a => a.releaseReason === 'ACCOUNT_SUSPENDED')) ? (
                 <div className="space-y-3">
-                  {!activeAssignment ? (
+                  {data.status === 'IN_PROCESS' && <Notice tone="info">Periksa pembelian sebelum menugaskan pelaksana baru. Jangan beli barang yang sama dua kali.</Notice>}
+                  {data.status === 'READY_TO_PROCESS' && !activeAssignment ? (
                     <button onClick={() => runAction(() => action.mutateAsync({ orderId: id, type: 'start' }), 'Order mulai diproses sendiri')} disabled={action.isPending} className={`${btnPrimary} w-full`}>
                       Proses Sendiri
                     </button>
@@ -370,7 +371,7 @@ export default function AdminOrderDetailPage({ params }: { params: { id: string 
                     </button>
                   </form>
                 ) : (
-                  <p className="text-sm text-muted-foreground">Order dikerjakan Re-Jastiper. Pelaksana yang mengunggah bukti.</p>
+                  <p className="text-sm text-muted-foreground">{activeAssignment ? 'Order dikerjakan Re-Jastiper. Pelaksana yang mengunggah bukti.' : 'Penugasan dilepas. Periksa status pembelian sebelum melanjutkan.'}</p>
                 )}
                 {data.status === 'PURCHASE_PROOF_UPLOADED' ? (
                   <button

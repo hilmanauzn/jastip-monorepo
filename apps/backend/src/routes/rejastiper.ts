@@ -214,6 +214,7 @@ rejastiperRouter.post(
     const staff = staffOf(req as RequestContext);
     const { id } = (req as RequestContext).params;
     const detail = await inTx(async (tx) => {
+      await lockAssignee(tx, staff.tenantId, staff.user.id, 'RE_JASTIPER');
       await lockOrder(tx, staff.tenantId, id);
       const order = await tx.order.findFirst({ where: { id, tenantId: staff.tenantId } });
       if (!order) throw notFound('Order tidak ditemukan');
@@ -263,6 +264,7 @@ rejastiperRouter.post(
     const saved = await savePrivateFile(file.data, 'proofs', ext);
 
     const detail = await inTx(async (tx) => {
+      await lockAssignee(tx, staff.tenantId, staff.user.id, 'RE_JASTIPER');
       await lockOrder(tx, staff.tenantId, id);
       const order = await tx.order.findFirst({
         where: { id, tenantId: staff.tenantId },

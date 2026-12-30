@@ -1334,6 +1334,42 @@ export async function runApi(reporter, { keep = false } = {}) {
       return { ok, detail: ok ? '' : 'Data anggota atau isolasi suspend salah' };
     });
 
+    test('suspend global: konflik, cabut darurat, isolasi tenant dan pemulihan order', async () => {
+      const token = ctx.super.token;
+      const orderPath = `/api/admin/orders/${ctx.order4.orderId}`;
+      const admin = ctx.demoAdmin.token;
+      const current = (await request('GET', orderPath, { token: admin })).json.data;
+      const active = current.assignments.find(a => a.status === 'ACTIVE');
+      if (active.assignee.id !== ctx.rejDemo.userId) {
+        const assigned = await request('POST', `${orderPath}/assign`, { token: admin, body: {
+          assigneeUserId: ctx.rejDemo.userId, expectedAssignmentId: active.id,
+        } });
+        if (assigned.status !== 200) return expectStatus(assigned, 200);
+      }
+      const started = await request('POST', `/api/rejastiper/orders/${ctx.order4.orderId}/start`, { token: ctx.rejDemo.token });
+      if (started.status !== 200) return expectStatus(started, 200);
+      const path = `/api/super-admin/users/${ctx.rejDemo.userId}`;
+      const suspend = emergency => request('PATCH', path, { token, body: { status: 'SUSPENDED', emergency } });
+      const blocked = await suspend(false);
+      if (blocked.status !== 409 || blocked.json.error.code !== 'ACTIVE_ASSIGNMENTS') return { ok: false, detail: 'Konflik global tidak terdeteksi' };
+      const before = await request('GET', '/api/rejastiper/orders', { token: ctx.rejDemo.token });
+      const revoked = await suspend(true);
+      const denied = await Promise.all([ctx.rejDemo, ctx.rejTwo].map(r => request('GET', '/api/rejastiper/orders', { token: r.token })));
+      const loginDenied = await login(REJ_EMAIL, DEMO_PASSWORD);
+      const after = await request('GET', '/api/admin/orders', { token: admin });
+      const other = (await request('GET', '/api/admin/members', { token: admin })).json.data.find(m => m.user?.name === 'Re B');
+      const resume = await request('POST', `${orderPath}/assign`, { token: admin, body: { assigneeUserId: other.userId } });
+      if (resume.status !== 200 || resume.json.data.status !== 'IN_PROCESS' ||
+          !resume.json.data.assignments.some(a => a.releaseReason === 'ACCOUNT_SUSPENDED') ||
+          !resume.json.data.assignments.some(a => a.status === 'ACTIVE' && a.assignee.id === other.userId)) {
+        return { ok: false, detail: 'Pemulihan order gagal' };
+      }
+      const ok = before.status === 200 && revoked.status === 200 && revoked.json.data.status === 'SUSPENDED' &&
+        denied.every(r => r.status === 401) && loginDenied.res.status === 403 && after.status === 200 &&
+        after.json.data.every(o => o.activeAssignment?.assignee?.id !== ctx.rejDemo.userId);
+      return { ok, detail: ok ? '' : 'Akses atau penugasan tidak dicabut' };
+    });
+
     test('log: token order, query, header dan body tidak dicatat', async () => {
       const marker = 'PRIVATE_TEST_MARKER';
       const res = await request('GET', `/api/storefront/orders/${marker}?sig=${marker}`, {

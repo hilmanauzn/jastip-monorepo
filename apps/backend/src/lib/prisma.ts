@@ -18,9 +18,12 @@ export async function lockAssignee(
   userId: string,
   role: 'ADMIN_JASTIPER' | 'RE_JASTIPER'
 ) {
-  const where = { tenantId, userId, role, status: 'ACTIVE', user: { status: 'ACTIVE' } };
-  const { count } = await tx.tenantMembership.updateMany({ where, data: { updatedAt: new Date() } });
-  if (count !== 1) {
+  const data = { updatedAt: new Date() };
+  const user = await tx.user.updateMany({ where: { id: userId, status: 'ACTIVE', platformRole: 'MEMBER' }, data });
+  const membership = user.count && (await tx.tenantMembership.updateMany({
+    where: { tenantId, userId, role, status: 'ACTIVE' }, data,
+  })).count;
+  if (!membership) {
     const message = 'Pelaksana tidak aktif di tenant ini';
     if (role === 'RE_JASTIPER') throw badRequest(message, 'ASSIGNEE_INACTIVE');
     throw conflict(message, 'ASSIGNEE_INACTIVE');

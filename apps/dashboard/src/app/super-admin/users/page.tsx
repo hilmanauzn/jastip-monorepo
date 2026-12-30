@@ -38,11 +38,12 @@ export default function SuperAdminUsersPage() {
     }
   }
 
-  async function toggleStatus(id: string, current: string) {
+  async function toggleStatus(id: string, current: string, emergency = false) {
+    if (emergency && !window.confirm('Cabut akses akun dan lepaskan semua penugasan aktif di semua tenant? Admin tenant harus memeriksa order yang sedang diproses.')) return;
     setError('');
     setSuccess('');
     try {
-      await action.mutateAsync({ type: 'update', id, data: { status: current === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE' } });
+      await action.mutateAsync({ type: 'update', id, data: { status: current === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE', emergency } });
       setSuccess('Status akun diperbarui');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal mengubah status akun');
@@ -97,9 +98,16 @@ export default function SuperAdminUsersPage() {
                     <p className="text-xs text-muted-foreground">{user.email} · {user.phone || '-'} · {user.membershipCount} membership</p>
                     <p className="text-xs text-muted-foreground">User ID: <code>{user.id}</code></p>
                   </div>
-                  <button onClick={() => toggleStatus(user.id, user.status)} disabled={action.isPending} className={user.status === 'ACTIVE' ? btnDanger : btnSecondary}>
-                    {user.status === 'ACTIVE' ? 'Suspend' : 'Aktifkan'}
-                  </button>
+                  <div className="flex flex-wrap gap-2">
+                    <button onClick={() => toggleStatus(user.id, user.status)} disabled={action.isPending} className={user.status === 'ACTIVE' ? btnDanger : btnSecondary}>
+                      {user.status === 'ACTIVE' ? 'Suspend' : 'Aktifkan'}
+                    </button>
+                    {user.status === 'ACTIVE' && user.platformRole === 'MEMBER' && (
+                      <button onClick={() => toggleStatus(user.id, user.status, true)} disabled={action.isPending} className={btnSecondary}>
+                        Cabut akses darurat
+                      </button>
+                    )}
+                  </div>
                 </article>
               ))}
             </div>

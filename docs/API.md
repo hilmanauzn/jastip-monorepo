@@ -578,6 +578,8 @@ Aturan:
 - Satu tenant hanya boleh punya satu Admin Jastiper aktif di MVP (`409` bila
   melanggar).
 - Satu user Re-Jastiper boleh menjadi anggota beberapa tenant.
+- Suspend global mengembalikan `409 ACTIVE_ASSIGNMENTS` bila ada penugasan aktif di tenant mana pun. Akun tetap aktif. Untuk risiko keamanan, Super Admin dapat mengirim `{ "status": "SUSPENDED", "emergency": true }`. Sistem mencabut akses dan melepas penugasan aktif dengan alasan `ACCOUNT_SUSPENDED` dalam satu transaksi. Status order, pembayaran dan bukti tetap utuh. Aktivasi ulang tidak memulihkan penugasan.
+- Admin tenant harus memeriksa pembelian sebelum menugaskan ulang. Order `READY_TO_PROCESS` mengikuti aturan biasa. Untuk `IN_PROCESS` yang dilepas karena suspend dan tanpa pelaksana aktif, Admin dapat memakai `/assign` jika assign manual diizinkan. Pelaksana baru melanjutkan tanpa memulai ulang. Untuk `PURCHASE_PROOF_UPLOADED`, Admin dapat menyelesaikan order setelah memeriksa bukti. Penugasan yang dilepas tidak mendapat kredit selesai. Jika tidak bisa dilanjutkan, gunakan prosedur gagal dengan alasan.
 - Membership tidak di-hard-delete bila sudah dirujuk assignment. Gunakan status.
 - Mencabut membership yang masih punya assignment aktif ditolak `409` atau
   memerlukan pelepasan assignment dulu.

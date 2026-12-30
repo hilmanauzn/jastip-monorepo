@@ -448,6 +448,7 @@ export interface OrderDetailDto {
     source: string;
     status: string;
     assignedAt: string;
+    releaseReason?: string | null;
     assignee: { id: string; name: string; email?: string } | null;
     assignedBy: { id: string; name: string } | null;
   }>;
@@ -790,7 +791,7 @@ export const superAdminApi = {
   createUser: (data: { email: string; password: string; name: string; phone?: string; platformRole?: 'SUPER_ADMIN' | 'MEMBER' }) =>
     apiData<StaffUserDto>('/api/super-admin/users', { method: 'POST', body: data }),
   getUser: (id: string) => apiData<StaffUserDto & { memberships: MembershipDto[] }>(`/api/super-admin/users/${id}`),
-  updateUser: (id: string, data: Partial<{ name: string; phone: string | null; status: 'ACTIVE' | 'SUSPENDED'; platformRole: 'SUPER_ADMIN' | 'MEMBER' }>) =>
+  updateUser: (id: string, data: Partial<{ name: string; phone: string | null; status: 'ACTIVE' | 'SUSPENDED'; platformRole: 'SUPER_ADMIN' | 'MEMBER'; emergency: boolean }>) =>
     apiData<StaffUserDto>(`/api/super-admin/users/${id}`, { method: 'PATCH', body: data }),
   monitoringSummary: () =>
     apiData<{

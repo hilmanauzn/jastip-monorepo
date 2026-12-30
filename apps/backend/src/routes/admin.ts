@@ -980,7 +980,12 @@ adminRouter.post(
       const order = await tx.order.findFirst({ where: { id, tenantId: staff.tenantId } });
       if (!order) throw notFound('Order tidak ditemukan');
       if (order.status !== 'READY_TO_PROCESS') {
-        throw conflict('Order harus berstatus Siap Diproses', 'ORDER_INVALID_STATUS');
+        const recovery = order.status === 'IN_PROCESS' && await tx.assignment.findFirst({
+          where: { tenantId: staff.tenantId, orderId: id, status: 'RELEASED', releaseReason: 'ACCOUNT_SUSPENDED',
+            order: { assignments: { none: { status: 'ACTIVE' } } } },
+          select: { id: true },
+        });
+        if (!recovery) throw conflict('Order belum siap untuk penugasan', 'ORDER_INVALID_STATUS');
       }
       const now = new Date();
       const active = await tx.assignment.findFirst({
@@ -1009,8 +1014,8 @@ adminRouter.post(
       await addHistory(tx, {
         tenantId: staff.tenantId,
         orderId: order.id,
-        fromStatus: 'READY_TO_PROCESS',
-        toStatus: 'READY_TO_PROCESS',
+        fromStatus: order.status,
+        toStatus: order.status,
         actorRole: 'ADMIN_JASTIPER',
         actorUserId: staff.user.id,
         note: `Order di-assign ke ${membership.user.name}`,
@@ -1091,6 +1096,7 @@ adminRouter.post(
     const saved = await savePrivateFile(file.data, 'proofs', ext);
 
     const detail = await inTx(async (tx) => {
+      await lockAssignee(tx, staff.tenantId, staff.user.id, 'ADMIN_JASTIPER');
       await lockOrder(tx, staff.tenantId, id);
       const order = await tx.order.findFirst({
         where: { id, tenantId: staff.tenantId },
@@ -1098,7 +1104,7 @@ adminRouter.post(
       });
       if (!order) throw notFound('Order tidak ditemukan');
       const active = order.assignments[0];
-      if (!active || active.assigneeUserId !== staff.user.id) {
+      if (!active || active.source !== 'SELF' || active.assigneeUserId !== staff.user.id) {
         throw forbidden('Hanya assignee aktif yang boleh mengunggah bukti pembelian');
       }
       if (order.status !== 'IN_PROCESS' && order.status !== 'PURCHASE_PROOF_UPLOADED') {
@@ -1167,7 +1173,13 @@ adminRouter.post(
         where: { orderId: order.id, tenantId: staff.tenantId, status: 'ACTIVE' },
         data: { status: 'COMPLETED' },
       });
-      if (completed.count !== 1) throw conflict('Order harus memiliki satu penugasan aktif', 'ASSIGNMENT_CHANGED');
+      if (!completed.count) {
+        const released = await tx.assignment.findFirst({
+          where: { tenantId: staff.tenantId, orderId: id, status: 'RELEASED', releaseReason: 'ACCOUNT_SUSPENDED' },
+          select: { id: true },
+        });
+        if (!released) throw conflict('Order harus memiliki satu penugasan aktif', 'ASSIGNMENT_CHANGED');
+      }
       await addHistory(tx, {
         tenantId: staff.tenantId,
         orderId: order.id,

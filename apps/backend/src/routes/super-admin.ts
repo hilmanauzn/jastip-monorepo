@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
 import { hashPassword, normalizeEmail, normalizePhone, validateTenantSlug } from '@jastip/auth';
 import { ORDER_STATUSES } from '@jastip/shared-types';
-import { changeMembershipStatus, prisma } from '../lib/prisma';
+import { changeMembershipStatus, lockOrder, prisma } from '../lib/prisma';
 import {
   asyncHandler,
   badRequest,
@@ -645,40 +645,52 @@ superAdminRouter.patch(
         phone: z.string().trim().max(30).nullable().optional(),
         status: z.enum(['ACTIVE', 'SUSPENDED']).optional(),
         platformRole: z.enum(['SUPER_ADMIN', 'MEMBER']).optional(),
+        emergency: z.boolean().optional(),
       }),
       req.body
     );
-    const user = await prisma.user.findUnique({ where: { id } });
-    if (!user) throw notFound('User tidak ditemukan');
-    let phone = user.phone;
-    if (body.phone !== undefined) {
-      if (body.phone === null || body.phone === '') phone = null;
-      else {
-        phone = normalizePhone(body.phone);
-        if (!phone) throw badRequest('Nomor HP tidak valid');
+    if (body.emergency && body.status !== 'SUSPENDED') throw badRequest('Pencabutan darurat memerlukan status SUSPENDED');
+    const phone = body.phone ? normalizePhone(body.phone) : null;
+    if (body.phone && !phone) throw badRequest('Nomor HP tidak valid');
+    const updated = await inTx(async (tx) => {
+      const user = await tx.user.update({
+        where: { id },
+        data: {
+          name: body.name, phone: body.phone === undefined ? undefined : phone,
+          status: body.status, platformRole: body.platformRole,
+        },
+      });
+      if (body.platformRole === 'SUPER_ADMIN' && user.status === 'ACTIVE') {
+        const member = await tx.tenantMembership.findFirst({ where: { userId: id, status: 'ACTIVE' } });
+        if (member) throw conflict('Nonaktifkan membership sebelum mengubah role platform');
       }
-    }
-    if (
-      (body.platformRole && body.platformRole !== 'SUPER_ADMIN') ||
-      body.status === 'SUSPENDED'
-    ) {
-      if (user.platformRole === 'SUPER_ADMIN') {
-        const activeSupers = await prisma.user.count({
-          where: { platformRole: 'SUPER_ADMIN', status: 'ACTIVE', id: { not: user.id } },
+      if (body.status === 'SUSPENDED' || body.platformRole === 'MEMBER') {
+        const activeSupers = await tx.user.count({ where: { platformRole: 'SUPER_ADMIN', status: 'ACTIVE' } });
+        if (!activeSupers) throw conflict('Minimal harus ada satu Super Admin aktif', 'LAST_SUPER_ADMIN');
+      }
+      if (body.status !== 'SUSPENDED') return user;
+      const assignments = await tx.assignment.findMany({
+        where: { assigneeUserId: id, status: 'ACTIVE' },
+        select: { id: true, tenantId: true, orderId: true }, orderBy: { orderId: 'asc' },
+      });
+      if (assignments.length && !body.emergency) {
+        throw conflict('Akun masih punya penugasan aktif. Selesaikan penugasan atau gunakan pencabutan darurat.', 'ACTIVE_ASSIGNMENTS');
+      }
+      for (const item of assignments) {
+        await lockOrder(tx, item.tenantId, item.orderId);
+        const released = await tx.assignment.updateMany({
+          where: { id: item.id, tenantId: item.tenantId, status: 'ACTIVE' },
+          data: { status: 'RELEASED', releasedAt: new Date(), releaseReason: 'ACCOUNT_SUSPENDED' },
         });
-        if (activeSupers === 0) {
-          throw conflict('Minimal harus ada satu Super Admin aktif', 'LAST_SUPER_ADMIN');
-        }
+        if (!released.count) continue;
+        const order = await tx.order.findUniqueOrThrow({ where: { id: item.orderId, tenantId: item.tenantId } });
+        await tx.orderStatusHistory.create({ data: {
+          tenantId: item.tenantId, orderId: item.orderId, fromStatus: order.status, toStatus: order.status,
+          actorRole: 'SYSTEM', actorUserId: (req as RequestContext).staff!.user.id,
+          note: 'Penugasan dilepas karena akun pelaksana dinonaktifkan.',
+        } });
       }
-    }
-    const updated = await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        ...(body.name !== undefined ? { name: body.name } : {}),
-        ...(body.phone !== undefined ? { phone } : {}),
-        ...(body.status !== undefined ? { status: body.status } : {}),
-        ...(body.platformRole !== undefined ? { platformRole: body.platformRole } : {}),
-      },
+      return user;
     });
     ok(res, serializeStaffUser(updated));
   })
