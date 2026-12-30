@@ -1,0 +1,7 @@
+{
+  "git": { "deploymentEnabled": false },
+  "buildCommand": "pnpm --filter @jastip/storefront... build",
+  "installCommand": "pnpm install --frozen-lockfile",
+  "framework": "nextjs",
+  "regions": ["sin1"]
+}

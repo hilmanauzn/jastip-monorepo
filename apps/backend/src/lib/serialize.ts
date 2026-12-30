@@ -270,7 +270,7 @@ export function serializeMembership(membership: {
   createdAt: Date;
   updatedAt: Date;
   removedAt?: Date | null;
-  user?: { id: string; name: string; email: string; phone?: string | null; status: string } | null;
+  user?: { id: string; name: string; email: string; phone?: string | null } | null;
   tenant?: { id: string; name: string; slug: string; status: string } | null;
 }) {
   return {
@@ -289,7 +289,6 @@ export function serializeMembership(membership: {
             name: membership.user.name,
             email: membership.user.email,
             phone: membership.user.phone ?? null,
-            status: membership.user.status,
           },
         }
       : {}),

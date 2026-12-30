@@ -13,7 +13,7 @@ import {
   verifyCustomerToken,
 } from '@jastip/auth';
 import { ORDER_STATUS_LABELS, type OrderStatus } from '@jastip/shared-types';
-import { prisma } from '../lib/prisma';
+import { lockOrder, prisma } from '../lib/prisma';
 import {
   AppError,
   asyncHandler,
@@ -46,16 +46,6 @@ function tenantOf(req: Request): StorefrontTenantContext {
   return tenant;
 }
 
-function requestIp(req: Request): string {
-  const forwarded = req.headers['x-forwarded-for'];
-  if (typeof forwarded === 'string' && forwarded.length > 0) return forwarded.split(',')[0].trim();
-  return req.ip || req.socket.remoteAddress || 'unknown';
-}
-
-function clientIpKey(req: Request): string {
-  return `${tenantOf(req).id}:${requestIp(req)}`;
-}
-
 // In-memory rate limit for tracking verify (MVP single instance).
 const trackingAttempts = new Map<string, number[]>();
 const TRACKING_WINDOW_MS = 5 * 60 * 1000;
@@ -70,6 +60,11 @@ function consumeTrackingAttempt(key: string): void {
   }
   recent.push(now);
   trackingAttempts.set(key, recent);
+  if (recent.length === 1) {
+    setTimeout(() => {
+      if (trackingAttempts.get(key)?.[0] === now) trackingAttempts.delete(key);
+    }, TRACKING_WINDOW_MS).unref();
+  }
 }
 
 async function inTx<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
@@ -468,10 +463,15 @@ storefrontRouter.post(
     const customerNote = (parsed.fields.note || '').trim() || null;
     const upload = extractSingleFile(parsed, 'proof') || extractSingleFile(parsed, 'file');
     const { file, mimeType, ext } = assertAllowedImage(upload, { allowPdf: true, label: 'Bukti bayar' });
-    const saved = await savePrivateFile(file.data, 'payments', ext);
-
     const customerCtx = await optionalCustomer(req);
     const payment = await inTx(async (tx) => {
+      await lockOrder(tx, tenant.id, orderRef.id);
+      const waiting = await tx.order.findFirst({
+        where: { id: orderRef.id, tenantId: tenant.id, status: 'WAITING_PAYMENT', payments: { none: { status: { in: ['SUBMITTED', 'VERIFIED'] } } } },
+        select: { id: true },
+      });
+      if (!waiting) throw conflict('Status order atau pembayaran berubah', 'PAYMENT_PENDING');
+      const saved = await savePrivateFile(file.data, 'payments', ext);
       const created = await tx.payment.create({
         data: {
           tenantId: tenant.id,
@@ -545,7 +545,7 @@ storefrontRouter.post(
   '/tracking/verify',
   asyncHandler(async (req, res) => {
     const tenant = tenantOf(req);
-    consumeTrackingAttempt(clientIpKey(req));
+    consumeTrackingAttempt(`${tenant.id}:${req.ip}`);
     const body = parse(trackingVerifySchema, req.body);
     if (!body.resiNumber && !body.trackingToken) {
       throw badRequest('Nomor resi atau tautan tracking wajib diisi');

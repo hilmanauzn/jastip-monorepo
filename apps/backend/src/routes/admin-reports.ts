@@ -1,6 +1,6 @@
 import { Router, type Router as RouterType } from 'express';
 import { hasPermission } from '@jastip/auth';
-import { ORDER_STATUSES, TERMINAL_ORDER_STATUSES, type OrderStatus } from '@jastip/shared-types';
+import { ORDER_STATUSES, TERMINAL_ORDER_STATUSES } from '@jastip/shared-types';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, badRequest, forbidden, ok, qStr } from '../lib/http';
 import { requireMembership, type RequestContext, type StaffContext } from '../lib/context';
@@ -103,7 +103,7 @@ function summarizeAssignments(
     const orderStatus = statusByOrderId.get(assignment.orderId);
     if (!orderStatus) continue;
 
-    if (orderStatus === 'COMPLETED' as OrderStatus) {
+    if (orderStatus === 'COMPLETED' && assignment.status === 'COMPLETED') {
       completed.add(assignment.orderId);
     }
     if (!TERMINAL.has(orderStatus) && assignment.status === 'ACTIVE') {

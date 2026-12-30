@@ -18,4 +18,4 @@ services:
         sync: false
       - key: CORS_ORIGIN
         sync: false
-    autoDeploy: true
+    autoDeploy: false

@@ -270,8 +270,8 @@ export async function savePublicFile(data: Buffer, prefix: string, ext: string):
           ContentType: contentTypeForExt(ext),
         })
       );
-    } catch (error) {
-      console.error('S3 putPublicFile error:', error);
+    } catch {
+      console.error('S3 putPublicFile error');
       throw new AppError(500, 'STORAGE_ERROR', 'Gagal menyimpan file ke object storage');
     }
     return { key, url: `${config.publicBaseUrl}/${objectKey}` };
@@ -299,8 +299,8 @@ export async function savePrivateFile(data: Buffer, prefix: string, ext: string)
           ContentType: contentTypeForExt(ext),
         })
       );
-    } catch (error) {
-      console.error('S3 putPrivateFile error:', error);
+    } catch {
+      console.error('S3 putPrivateFile error');
       throw new AppError(500, 'STORAGE_ERROR', 'Gagal menyimpan file ke object storage');
     }
     return { key, stored };
@@ -324,8 +324,8 @@ export async function readPrivateFile(stored: string): Promise<Buffer> {
       if (!result.Body) throw new Error('empty body');
       const bytes = await result.Body.transformToByteArray();
       return Buffer.from(bytes);
-    } catch (error) {
-      console.error('S3 readPrivateFile error:', error);
+    } catch {
+      console.error('S3 readPrivateFile error');
       throw new AppError(404, 'FILE_NOT_FOUND', 'File tidak ditemukan');
     }
   }
@@ -347,8 +347,8 @@ export async function signPrivateKey(stored: string, expiresInSeconds = 900): Pr
         new GetObjectCommand({ Bucket: config.bucket, Key: stored }),
         { expiresIn: expiresInSeconds }
       );
-    } catch (error) {
-      console.error('S3 signPrivateKey error:', error);
+    } catch {
+      console.error('S3 signPrivateKey error');
       throw new AppError(500, 'STORAGE_ERROR', 'Gagal membuat signed URL');
     }
   }

@@ -283,7 +283,7 @@ export function useAdminOrder(id: string) {
 export function useAdminOrderAction() {
   const invalidate = useInvalidate([['admin', 'order'], ['admin', 'orders'], ['admin', 'summary']]);
   return useMutation({
-    mutationFn: (action: { orderId: string } & ({ type: 'ready' } | { type: 'start' } | { type: 'complete' } | { type: 'assign'; assigneeUserId: string } | { type: 'fail'; reason: string } | { type: 'reject'; paymentId: string; reason: string })) => {
+    mutationFn: (action: { orderId: string } & ({ type: 'ready' } | { type: 'start' } | { type: 'complete' } | { type: 'assign'; assigneeUserId: string; expectedAssignmentId: string | null } | { type: 'fail'; reason: string } | { type: 'reject'; paymentId: string; reason: string })) => {
       const { orderId } = action;
       switch (action.type) {
         case 'ready':
@@ -293,7 +293,7 @@ export function useAdminOrderAction() {
         case 'complete':
           return adminApi.completeOrder(orderId);
         case 'assign':
-          return adminApi.assignOrder(orderId, action.assigneeUserId);
+          return adminApi.assignOrder(orderId, action.assigneeUserId, action.expectedAssignmentId);
         case 'fail':
           return adminApi.failOrder(orderId, action.reason);
         case 'reject':

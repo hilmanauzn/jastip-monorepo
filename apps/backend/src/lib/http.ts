@@ -71,6 +71,14 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     return;
   }
   if (e?.name === 'PrismaClientKnownRequestError') {
+    if (e.code === 'P2034' || e.code === 'P2028' || e.code === 'P1008') {
+      fail(res, 409, 'TRANSACTION_CONFLICT', 'Transaksi bersamaan. Muat ulang dan coba lagi.');
+      return;
+    }
+    if (e.code === 'P2004') {
+      fail(res, 400, 'VALIDATION_ERROR', 'Data tidak memenuhi aturan database');
+      return;
+    }
     if (e.code === 'P2002') {
       fail(res, 409, 'DUPLICATE', 'Data unik sudah terdaftar');
       return;
@@ -80,7 +88,7 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
       return;
     }
   }
-  console.error('Unhandled error:', err);
+  console.error('Unhandled API error');
   fail(res, 500, 'INTERNAL_ERROR', 'Terjadi kesalahan server');
 }
 

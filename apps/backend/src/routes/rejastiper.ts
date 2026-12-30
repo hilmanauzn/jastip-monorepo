@@ -1,6 +1,6 @@
 import { Router, type Router as RouterType } from 'express';
 import type { Prisma } from '@prisma/client';
-import { prisma } from '../lib/prisma';
+import { lockOrder, prisma } from '../lib/prisma';
 import { AppError, asyncHandler, conflict, forbidden, notFound, ok } from '../lib/http';
 import { requireMembership, type RequestContext, type StaffContext } from '../lib/context';
 import { assertAllowedImage, extractSingleFile, parseUpload, readPrivateFile, savePrivateFile } from '../lib/upload';
@@ -117,6 +117,7 @@ rejastiperRouter.post(
     const { orderId } = (req as RequestContext).params;
 
     const detail = await inTx(async (tx) => {
+      await lockOrder(tx, staff.tenantId, orderId);
       const order = await tx.order.findFirst({ where: { id: orderId, tenantId: staff.tenantId } });
       if (!order) throw notFound('Order tidak ditemukan');
       if (!staff.tenant.allowPoolClaim) {
@@ -212,6 +213,7 @@ rejastiperRouter.post(
     const staff = staffOf(req as RequestContext);
     const { id } = (req as RequestContext).params;
     const detail = await inTx(async (tx) => {
+      await lockOrder(tx, staff.tenantId, id);
       const order = await tx.order.findFirst({ where: { id, tenantId: staff.tenantId } });
       if (!order) throw notFound('Order tidak ditemukan');
       if (order.status !== 'READY_TO_PROCESS') {
@@ -260,6 +262,7 @@ rejastiperRouter.post(
     const saved = await savePrivateFile(file.data, 'proofs', ext);
 
     const detail = await inTx(async (tx) => {
+      await lockOrder(tx, staff.tenantId, id);
       const order = await tx.order.findFirst({
         where: { id, tenantId: staff.tenantId },
         include: { assignments: { where: { status: 'ACTIVE' } } },

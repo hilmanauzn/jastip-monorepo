@@ -282,7 +282,7 @@ export interface MembershipDto {
   role: 'ADMIN_JASTIPER' | 'RE_JASTIPER';
   status: string;
   tenant?: { id: string; name: string; slug: string; status: string };
-  user?: { id: string; name: string; email: string; phone?: string | null; status: string };
+  user?: { id: string; name: string; email: string; phone?: string | null };
   activeAssignmentCount?: number;
 }
 
@@ -667,8 +667,8 @@ export const adminApi = {
   rejectPayment: (orderId: string, paymentId: string, reason: string) =>
     apiData<OrderDetailDto>(`/api/admin/orders/${orderId}/payments/${paymentId}/reject`, { method: 'POST', body: { reason } }),
   markReady: (orderId: string) => apiData<OrderDetailDto>(`/api/admin/orders/${orderId}/ready`, { method: 'POST' }),
-  assignOrder: (orderId: string, assigneeUserId: string) =>
-    apiData<OrderDetailDto>(`/api/admin/orders/${orderId}/assign`, { method: 'POST', body: { assigneeUserId } }),
+  assignOrder: (orderId: string, assigneeUserId: string, expectedAssignmentId: string | null) =>
+    apiData<OrderDetailDto>(`/api/admin/orders/${orderId}/assign`, { method: 'POST', body: { assigneeUserId, expectedAssignmentId } }),
   startOrder: (orderId: string) => apiData<OrderDetailDto>(`/api/admin/orders/${orderId}/start`, { method: 'POST' }),
   uploadProof: (orderId: string, file: File, note: string) => {
     const form = new FormData();

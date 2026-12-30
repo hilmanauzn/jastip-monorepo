@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
 import { hashPassword, normalizeEmail, normalizePhone } from '@jastip/auth';
 import { ORDER_STATUSES } from '@jastip/shared-types';
-import { prisma } from '../lib/prisma';
+import { lockOrder, prisma } from '../lib/prisma';
 import {
   AppError,
   asyncHandler,
@@ -35,7 +35,6 @@ import {
   orderListInclude,
   serializeMembership,
   serializeOrderDetail,
-  serializeStaffUser,
 } from '../lib/serialize';
 import { sha256Hex } from '../lib/serialize';
 
@@ -189,7 +188,7 @@ adminRouter.get(
     const memberships = await prisma.tenantMembership.findMany({
       where: { tenantId: staff.tenantId, ...(roleFilter ? { role: roleFilter } : {}) },
       include: {
-        user: { select: { id: true, name: true, email: true, phone: true, status: true } },
+        user: { select: { id: true, name: true, email: true, phone: true } },
       },
       orderBy: { createdAt: 'asc' },
     });
@@ -230,7 +229,7 @@ adminRouter.post(
       if (!phone) throw badRequest('Nomor HP tidak valid');
     }
 
-    const existing = await prisma.user.findUnique({ where: { email } });
+    const existing = await prisma.user.findUnique({ where: { email }, select: { id: true, platformRole: true } });
     if (existing) {
       if (existing.platformRole === 'SUPER_ADMIN') {
         throw conflict('Email milik Super Admin tidak dapat ditambahkan sebagai Re-Jastiper');
@@ -248,7 +247,7 @@ adminRouter.post(
           createdByUserId: staff.user.id,
         },
         include: {
-          user: { select: { id: true, name: true, email: true, phone: true, status: true } },
+          user: { select: { id: true, name: true, email: true, phone: true } },
         },
       });
       ok(res, serializeMembership(membership), 201);
@@ -274,14 +273,7 @@ adminRouter.post(
       });
       return { user, membership };
     });
-    ok(
-      res,
-      {
-        ...serializeMembership({ ...created.membership, user: created.user }),
-        user: serializeStaffUser(created.user),
-      },
-      201
-    );
+    ok(res, serializeMembership({ ...created.membership, user: created.user }), 201);
   })
 );
 
@@ -313,7 +305,7 @@ adminRouter.patch(
         status: body.status,
         removedAt: body.status === 'REMOVED' ? new Date() : null,
       },
-      include: { user: { select: { id: true, name: true, email: true, phone: true, status: true } } },
+      include: { user: { select: { id: true, name: true, email: true, phone: true } } },
     });
     ok(res, serializeMembership(updated));
   })
@@ -786,9 +778,10 @@ adminRouter.post(
     const { id, paymentId } = (req as RequestContext).params;
 
     const result = await inTx(async (tx) => {
+      await lockOrder(tx, staff.tenantId, id);
       const order = await tx.order.findFirst({
         where: { id, tenantId: staff.tenantId },
-        include: { items: true, payments: true },
+        include: { items: true, payments: { where: { tenantId: staff.tenantId } } },
       });
       if (!order) throw notFound('Order tidak ditemukan');
       if (order.status !== 'WAITING_PAYMENT') {
@@ -799,7 +792,7 @@ adminRouter.post(
       if (payment.status !== 'SUBMITTED') {
         throw conflict('Pembayaran tidak berstatus SUBMITTED', 'PAYMENT_INVALID_STATUS');
       }
-      const verifiedCount = await tx.payment.count({ where: { orderId: order.id, status: 'VERIFIED' } });
+      const verifiedCount = await tx.payment.count({ where: { tenantId: staff.tenantId, orderId: order.id, status: 'VERIFIED' } });
       if (verifiedCount > 0) {
         throw conflict('Order sudah memiliki pembayaran terverifikasi', 'PAYMENT_ALREADY_VERIFIED');
       }
@@ -843,7 +836,7 @@ adminRouter.post(
       const saved = await savePrivateFile(png, 'receipts', '.png');
 
       await tx.payment.update({
-        where: { id: payment.id },
+        where: { id: payment.id, tenantId: staff.tenantId, status: 'SUBMITTED' },
         data: { status: 'VERIFIED', verifiedByUserId: staff.user.id, verifiedAt: generatedAt },
       });
       await tx.order.update({
@@ -908,6 +901,7 @@ adminRouter.post(
     const body = parse(z.object({ reason: z.string().trim().min(3).max(500) }), req.body);
 
     const detail = await inTx(async (tx) => {
+      await lockOrder(tx, staff.tenantId, id);
       const order = await tx.order.findFirst({ where: { id, tenantId: staff.tenantId } });
       if (!order) throw notFound('Order tidak ditemukan');
       if (order.status !== 'WAITING_PAYMENT') {
@@ -921,7 +915,7 @@ adminRouter.post(
         throw conflict('Pembayaran tidak berstatus SUBMITTED', 'PAYMENT_INVALID_STATUS');
       }
       await tx.payment.update({
-        where: { id: payment.id },
+        where: { id: payment.id, tenantId: staff.tenantId, status: 'SUBMITTED' },
         data: {
           status: 'REJECTED',
           rejectedByUserId: staff.user.id,
@@ -957,6 +951,7 @@ adminRouter.post(
     const staff = staffOf(req as RequestContext);
     const { id } = (req as RequestContext).params;
     const detail = await inTx(async (tx) => {
+      await lockOrder(tx, staff.tenantId, id);
       const order = await tx.order.findFirst({ where: { id, tenantId: staff.tenantId } });
       if (!order) throw notFound('Order tidak ditemukan');
       if (order.status !== 'PAYMENT_VERIFIED') {
@@ -989,11 +984,15 @@ adminRouter.post(
   asyncHandler(async (req, res) => {
     const staff = staffOf(req as RequestContext);
     const { id } = (req as RequestContext).params;
-    const body = parse(z.object({ assigneeUserId: z.string().min(1) }), req.body);
+    const body = parse(z.object({
+      assigneeUserId: z.string().min(1),
+      expectedAssignmentId: z.string().min(1).nullish(),
+    }), req.body);
     if (!staff.tenant.allowManualAssign) {
       throw conflict('Assign manual tidak diaktifkan untuk tenant ini', 'MANUAL_ASSIGN_DISABLED');
     }
     const detail = await inTx(async (tx) => {
+      await lockOrder(tx, staff.tenantId, id);
       const order = await tx.order.findFirst({ where: { id, tenantId: staff.tenantId } });
       if (!order) throw notFound('Order tidak ditemukan');
       if (order.status !== 'READY_TO_PROCESS') {
@@ -1012,10 +1011,19 @@ adminRouter.post(
         throw badRequest('Assignee harus Re-Jastiper aktif di tenant ini');
       }
       const now = new Date();
-      await tx.assignment.updateMany({
+      const active = await tx.assignment.findFirst({
         where: { orderId: order.id, tenantId: staff.tenantId, status: 'ACTIVE' },
-        data: { status: 'RELEASED', releasedAt: now, releaseReason: 'REASSIGNED' },
+        select: { id: true },
       });
+      if ((active?.id ?? null) !== (body.expectedAssignmentId ?? null)) {
+        throw conflict('Penugasan berubah. Muat ulang order sebelum menugaskan kembali.', 'ASSIGNMENT_CHANGED');
+      }
+      if (active) {
+        await tx.assignment.update({
+          where: { id: active.id, tenantId: staff.tenantId },
+          data: { status: 'RELEASED', releasedAt: now, releaseReason: 'REASSIGNED' },
+        });
+      }
       await tx.assignment.create({
         data: {
           tenantId: staff.tenantId,
@@ -1053,6 +1061,7 @@ adminRouter.post(
     const staff = staffOf(req as RequestContext);
     const { id } = (req as RequestContext).params;
     const detail = await inTx(async (tx) => {
+      await lockOrder(tx, staff.tenantId, id);
       const order = await tx.order.findFirst({ where: { id, tenantId: staff.tenantId } });
       if (!order) throw notFound('Order tidak ditemukan');
       if (order.status !== 'READY_TO_PROCESS') {
@@ -1109,6 +1118,7 @@ adminRouter.post(
     const saved = await savePrivateFile(file.data, 'proofs', ext);
 
     const detail = await inTx(async (tx) => {
+      await lockOrder(tx, staff.tenantId, id);
       const order = await tx.order.findFirst({
         where: { id, tenantId: staff.tenantId },
         include: { assignments: { where: { status: 'ACTIVE' } } },
@@ -1166,6 +1176,7 @@ adminRouter.post(
     const staff = staffOf(req as RequestContext);
     const { id } = (req as RequestContext).params;
     const detail = await inTx(async (tx) => {
+      await lockOrder(tx, staff.tenantId, id);
       const order = await tx.order.findFirst({
         where: { id, tenantId: staff.tenantId },
         include: { _count: { select: { proofs: true } } },
@@ -1179,10 +1190,11 @@ adminRouter.post(
       }
       const now = new Date();
       await tx.order.update({ where: { id: order.id }, data: { status: 'COMPLETED', completedAt: now } });
-      await tx.assignment.updateMany({
+      const completed = await tx.assignment.updateMany({
         where: { orderId: order.id, tenantId: staff.tenantId, status: 'ACTIVE' },
         data: { status: 'COMPLETED' },
       });
+      if (completed.count !== 1) throw conflict('Order harus memiliki satu penugasan aktif', 'ASSIGNMENT_CHANGED');
       await addHistory(tx, {
         tenantId: staff.tenantId,
         orderId: order.id,
@@ -1210,6 +1222,7 @@ adminRouter.post(
     const { id } = (req as RequestContext).params;
     const body = parse(z.object({ reason: z.string().trim().min(3).max(500) }), req.body);
     const detail = await inTx(async (tx) => {
+      await lockOrder(tx, staff.tenantId, id);
       const order = await tx.order.findFirst({ where: { id, tenantId: staff.tenantId } });
       if (!order) throw notFound('Order tidak ditemukan');
       if (order.status === 'COMPLETED' || order.status === 'FAILED_EXPIRED') {

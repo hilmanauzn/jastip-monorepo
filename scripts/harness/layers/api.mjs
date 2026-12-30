@@ -77,10 +77,14 @@ class Backend {
 
   async start() {
     this.logs = '';
-    this.child = spawn(this.bin, ['src/index.ts'], {
+    const clock = `const now = Date.now;
+      let offset = 0;
+      Date.now = () => now() + offset;
+      process.on('message', ms => { offset = ms; process.send('clock'); });`;
+    this.child = spawn(this.bin, ['--import', `data:text/javascript,${encodeURIComponent(clock)}`, 'src/index.ts'], {
       cwd: BACKEND_DIR,
       env: { ...process.env, ...this.env },
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
       detached: process.platform !== 'win32',
     });
     const collect = (d) => {
@@ -209,6 +213,9 @@ export async function runApi(reporter, { keep = false } = {}) {
         PLATFORM_BASE_DOMAIN: 'localhost',
         PORT: String(port),
         NODE_ENV: 'test',
+        LISTEN_HOST: '127.0.0.1',
+        TRUST_PROXY: '127.0.0.1',
+        STORAGE_DRIVER: 'local',
         UPLOAD_DIR: uploadDir,
         NEXT_PUBLIC_API_URL: baseUrl,
       },
@@ -785,7 +792,17 @@ export async function runApi(reporter, { keep = false } = {}) {
       const rej = (members.json.data || []).find((m) => m.user?.email === REJ_EMAIL);
       if (!rej) return { ok: false, detail: 'Re-Jastiper demo tidak ada di list members' };
       ctx.rejDemoMembershipId = rej.id;
-      const assign = await request('POST', `/api/admin/orders/${ctx.order1.orderId}/assign`, { token, body: { assigneeUserId: rej.userId } });
+      const added = await request('POST', '/api/admin/rejastipers', {
+        token, body: { email: 'first@harness.test', name: 'Pelaksana Awal', password: HARNESS_PASSWORD },
+      });
+      if (added.status !== 201 || 'status' in added.json.data.user) return { ok: false, detail: 'Data anggota baru salah' };
+      const path = `/api/admin/orders/${ctx.order1.orderId}/assign`;
+      const first = await request('POST', path, { token, body: { assigneeUserId: added.json.data.userId } });
+      if (first.status !== 200) return expectStatus(first, 200);
+      const expectedAssignmentId = first.json.data.assignments.find(a => a.status === 'ACTIVE').id;
+      const stale = await request('POST', path, { token, body: { assigneeUserId: rej.userId } });
+      if (stale.status !== 409) return expectStatus(stale, 409);
+      const assign = await request('POST', path, { token, body: { assigneeUserId: rej.userId, expectedAssignmentId } });
       const stA = expectStatus(assign, 200);
       if (!stA.ok) return stA;
       const active = (assign.json.data.assignments || []).find((a) => a.status === 'ACTIVE');
@@ -856,19 +873,24 @@ export async function runApi(reporter, { keep = false } = {}) {
       return { ok: ok && stImg.ok, detail: ok && stImg.ok ? '' : 'proof tracking gagal' };
     });
 
-    test('tracking: rate limit percobaan verify → 429', async () => {
-      let got429 = false;
-      for (let i = 0; i < 14; i++) {
-        const res = await request('POST', '/api/storefront/tracking/verify', {
-          headers: SF('demo'),
-          body: { resiNumber: need(ctx.resiNumber1, 'resi1'), phone: '080000000000' },
-        });
-        if (res.status === 429) {
-          got429 = true;
-          break;
-        }
+    test('tracking: 10 × 404, ke-11 429, tenant terpisah, pulih setelah 5 menit', async () => {
+      const attempt = (i, slug = 'demo') => request('POST', '/api/storefront/tracking/verify', {
+        headers: { ...SF(slug), 'X-Forwarded-For': `192.0.2.${i}, 198.51.100.42` },
+        body: { resiNumber: ctx.resiNumber1, phone: '080000000000' },
+      });
+      for (let i = 1; i <= 11; i++) {
+        const result = await attempt(i);
+        const status = expectStatus(result, i === 11 ? 429 : 404, `percobaan ${i}`);
+        if (!status.ok) return status;
       }
-      return { ok: got429, detail: got429 ? '' : 'tidak pernah menerima 429' };
+      const other = await attempt(12, 'demo-2');
+      if (other.status !== 404) return { ok: false, detail: 'tenant lain ikut dibatasi' };
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('Jam uji tidak merespons')), 2000);
+        backend.child.once('message', () => { clearTimeout(timer); resolve(); });
+        backend.child.send(300000);
+      });
+      return expectStatus(await attempt(13), 404);
     });
 
     test('flow: reject payment (alasan wajib) lalu customer unggah ulang & verifikasi', async () => {
@@ -1167,7 +1189,9 @@ export async function runApi(reporter, { keep = false } = {}) {
       const rejList = d.rejastipers || [];
       const rejDemo = rejList.find((r) => r.name === 'Re-Jastiper Demo');
       const rejB = rejList.find((r) => r.name === 'Re B');
+      const released = rejList.find((r) => r.name === 'Pelaksana Awal');
       const rejOk =
+        released?.completedOrders === 0 && released?.activeOrders === 0 &&
         rejDemo?.completedOrders === 1 &&
         rejDemo?.activeOrders === 1 &&
         typeof rejDemo?.lastActiveAt === 'string' &&
@@ -1230,6 +1254,74 @@ export async function runApi(reporter, { keep = false } = {}) {
       ]);
       const leaky = responses.filter((res) => JSON.stringify(res.json || '').includes('passwordHash'));
       return { ok: leaky.length === 0, detail: leaky.length ? `${leaky.length} response bocor` : '' };
+    });
+
+    test('paralel: verify/reject dan pool/manual hanya satu pemenang', async () => {
+      const token = ctx.demoAdmin.token;
+      const created = await request('POST', '/api/storefront/orders', {
+        headers: SF('demo'), body: { items: [{ menuId: ctx.demoMenuId, quantity: 1 }], customer: { name: 'Uji Paralel', phone: '081211112222' } },
+      });
+      if (created.status !== 201) return expectStatus(created, 201);
+      const { orderId, accessToken } = created.json.data;
+      const form = new FormData();
+      form.append('proof', pngBlob(), 'proof.png');
+      form.append('senderName', 'Pengirim');
+      const paid = await request('POST', `/api/storefront/orders/${accessToken}/payments`, { headers: SF('demo'), form });
+      if (paid.status !== 201) return expectStatus(paid, 201);
+      const path = `/api/admin/orders/${orderId}`;
+      const payment = `${path}/payments/${paid.json.data.id}`;
+      const verify = () => request('POST', `${payment}/verify`, { token });
+      const [verified, rejected] = await Promise.all([verify(), request('POST', `${payment}/reject`, { token, body: { reason: 'Tidak cocok' } })]);
+      const current = (await request('GET', path, { token })).json.data;
+      const ok = verified.status === 200
+        ? rejected.status === 409 && current.status === 'PAYMENT_VERIFIED' && current.receipt && current.resi && current.latestPayment.status === 'VERIFIED' && !current.latestPayment.rejectedAt
+        : verified.status === 409 && rejected.status === 200 && current.status === 'WAITING_PAYMENT' && !current.receipt && !current.resi && current.latestPayment.status === 'REJECTED' && !current.latestPayment.verifiedAt;
+      if (!ok) return { ok: false, detail: `verify=${verified.status} reject=${rejected.status}` };
+      if (rejected.status === 200) {
+        const retry = new FormData();
+        retry.append('proof', pngBlob(), 'retry.png');
+        retry.append('senderName', 'Pengirim');
+        const added = await request('POST', `/api/storefront/orders/${accessToken}/payments`, { headers: SF('demo'), form: retry });
+        if (added.status !== 201) return expectStatus(added, 201);
+        const accepted = await request('POST', `${path}/payments/${added.json.data.id}/verify`, { token });
+        if (accepted.status !== 200) return expectStatus(accepted, 200);
+      }
+      const ready = await request('POST', `${path}/ready`, { token });
+      if (ready.status !== 200) return expectStatus(ready, 200);
+      const [claim, assign] = await Promise.all([
+        request('POST', `/api/rejastiper/pool/${orderId}/claim`, { token: ctx.rejDemo.token }),
+        request('POST', `${path}/assign`, { token, body: { assigneeUserId: ctx.rejDemo.userId } }),
+      ]);
+      const final = (await request('GET', path, { token })).json.data;
+      const won = (claim.status === 201 && assign.status === 409) || (claim.status === 409 && assign.status === 200);
+      return { ok: won && final.assignments.length === 1 && final.assignments[0].status === 'ACTIVE' &&
+        final.assignments[0].source === (claim.status === 201 ? 'POOL_CLAIM' : 'MANUAL_ASSIGN'), detail: `claim=${claim.status} assign=${assign.status}` };
+    });
+
+    test('membership: undangan lintas tenant, HP anggota, suspend lokal tanpa status global', async () => {
+      const token = ctx.tenantAdmin.token;
+      const invited = await request('POST', '/api/admin/rejastipers', { token, body: { email: REJ_EMAIL } });
+      if (invited.status !== 201) return expectStatus(invited, 201);
+      const id = invited.json.data.id;
+      const list = await request('GET', '/api/admin/members?role=RE_JASTIPER', { token });
+      const foreign = await request('PATCH', `/api/admin/members/${id}`, { token: ctx.demoAdmin.token, body: { status: 'SUSPENDED' } });
+      const suspended = await request('PATCH', `/api/admin/members/${id}`, { token, body: { status: 'SUSPENDED' } });
+      const original = await request('GET', '/api/rejastiper/orders', { token: ctx.rejDemo.token });
+      const rows = [invited.json.data, list.json.data.find(m => m.id === id), suspended.json.data];
+      const ok = foreign.status === 404 && original.status === 200 && suspended.status === 200 &&
+        rows.every((m, i) => m?.status === (i === 2 ? 'SUSPENDED' : 'ACTIVE') && m.user?.phone &&
+          m.user.email === REJ_EMAIL && !('status' in m.user) && !('platformRole' in m.user));
+      return { ok, detail: ok ? '' : 'Data anggota atau isolasi suspend salah' };
+    });
+
+    test('log: token order, query, header dan body tidak dicatat', async () => {
+      const marker = 'PRIVATE_TEST_MARKER';
+      const res = await request('GET', `/api/storefront/orders/${marker}?sig=${marker}`, {
+        headers: { ...SF('demo'), Referer: `https://example.test/${marker}` }, token: marker,
+      });
+      await request('POST', '/api/auth/login', { body: { email: marker } });
+      const ok = res.status === 404 && !backend.logs.includes(marker) && !backend.logs.includes(ctx.order1.accessToken);
+      return { ok, detail: ok ? '' : 'Log memuat data sensitif' };
     });
 
     test('storefront: access token tidak valid → 404', async () => {

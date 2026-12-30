@@ -13,6 +13,7 @@ import { adminReportsRouter } from './routes/admin-reports';
 import { rejastiperRouter } from './routes/rejastiper';
 import { storefrontRouter } from './routes/storefront';
 import { errorHandler } from './lib/http';
+import { prisma } from './lib/prisma';
 import {
   assertPrivateSignature,
   assertStorageConfig,
@@ -29,7 +30,7 @@ assertStorageConfig();
 
 const app: Express = express();
 
-app.set('trust proxy', 1);
+app.set('trust proxy', process.env.TRUST_PROXY?.trim() || false);
 ensureDirs();
 
 app.use(
@@ -38,7 +39,7 @@ app.use(
   })
 );
 app.use(compression());
-app.use(morgan(process.env.NODE_ENV === 'test' ? 'tiny' : 'combined'));
+app.use(morgan(':method :status :response-time ms'));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
@@ -114,10 +115,10 @@ app.use('/api/admin', adminRouter);
 app.use('/api/rejastiper', rejastiperRouter);
 app.use('/api/storefront', storefrontRouter);
 
-app.use((req, res) => {
+app.use((_req, res) => {
   res.status(404).json({
     success: false,
-    error: { code: 'NOT_FOUND', message: `Route ${req.method} ${req.path} tidak ditemukan` },
+    error: { code: 'NOT_FOUND', message: 'Route tidak ditemukan' },
   });
 });
 
@@ -125,9 +126,37 @@ app.use(errorHandler);
 
 const PORT = Number(process.env.PORT || 8080);
 
-if (require.main === module) {
-  app.listen(PORT, () => {
+async function start() {
+  if (process.env.NODE_ENV === 'production') {
+    const [check] = await prisma.$queryRaw<Array<{ ready: boolean }>>`
+      SELECT count(*) = 11 AS ready FROM pg_constraint
+      WHERE convalidated AND connamespace = current_schema()::regnamespace
+        AND conname IN ('orders_state_chk', 'payments_state_chk', 'assignments_state_chk',
+          'orders_totals_chk', 'order_items_values_chk', 'payments_amount_positive_chk',
+          'menus_price_nonneg_chk', 'menus_scope_check', 'tenants_slug_format_chk',
+          'orders_pkey', 'payments_pkey')
+    `;
+    const [indexes] = await prisma.$queryRaw<Array<{ ready: boolean }>>`
+      SELECT count(*) = 8 AS ready FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
+      WHERE i.indisvalid AND i.indisunique AND i.indpred IS NOT NULL
+        AND c.relnamespace = current_schema()::regnamespace
+        AND c.relname IN ('assignments_one_active_per_order', 'payments_one_submitted_per_order',
+          'payments_one_verified_per_order', 'tenant_memberships_one_active_admin_per_tenant',
+          'qris_accounts_one_active_per_tenant', 'domains_one_primary_per_tenant',
+          'payments_one_live_per_order', 'assignments_one_final_per_order')
+    `;
+    if (!check.ready || !indexes.ready) throw new Error('Skema platform belum siap');
+  }
+  app.listen(PORT, process.env.LISTEN_HOST || '0.0.0.0', () => {
     console.log(`Jastip API berjalan di port ${PORT}`);
+  });
+}
+
+if (require.main === module) {
+  start().catch(() => {
+    console.error('Startup gagal: periksa koneksi dan skema database');
+    process.exitCode = 1;
+    return prisma.$disconnect();
   });
 }
 

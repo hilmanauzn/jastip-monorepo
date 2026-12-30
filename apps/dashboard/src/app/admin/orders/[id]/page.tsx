@@ -272,7 +272,7 @@ export default function AdminOrderDetailPage({ params }: { params: { id: string 
                           setMessage({ tone: 'error', text: 'Pilih Re-Jastiper terlebih dahulu' });
                           return;
                         }
-                        void runAction(() => action.mutateAsync({ orderId: id, type: 'assign', assigneeUserId }), 'Order di-assign ke Re-Jastiper');
+                        void runAction(() => action.mutateAsync({ orderId: id, type: 'assign', assigneeUserId, expectedAssignmentId: activeAssignment?.id ?? null }), 'Order di-assign ke Re-Jastiper');
                       }}
                       disabled={action.isPending}
                       className={`${btnSecondary} mt-2 w-full`}

@@ -1,115 +1,26 @@
-name: Deploy Jastip Monorepo
+name: Verify release candidate
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
-env:
-  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
-  TURBO_TEAM: ${{ secrets.TURBO_TEAM }}
+permissions:
+  contents: read
 
 jobs:
-  # Install dependencies and build shared packages
-  build-shared:
+  verify:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v2
-        with:
-          version: 9
-          run_install: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: '20'
-          cache: 'pnpm'
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build shared packages
-        run: pnpm --filter @jastip/shared-types --filter @jastip/ui --filter @jastip/api-client --filter @jastip/auth --filter @jastip/config build
-
-      - name: Generate Prisma Client
-        run: pnpm --filter @jastip/shared-types db:generate
-
-  # Deploy Dashboard to Vercel
-  deploy-dashboard:
-    needs: build-shared
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v2
-        with:
-          version: 9
-          run_install: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'pnpm'
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build Dashboard
-        run: pnpm --filter @jastip/dashboard build
-        working-directory: ./apps/dashboard
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @jastip/shared-types db:generate
+      - run: pnpm --filter @jastip/shared-types --filter @jastip/auth --filter @jastip/ui --filter @jastip/api-client build
+      - run: pnpm --filter @jastip/backend build
+      - run: pnpm --filter @jastip/dashboard --filter @jastip/storefront build
         env:
-          NEXT_PUBLIC_API_URL: ${{ secrets.NEXT_PUBLIC_API_URL }}
-
-      - name: Deploy to Vercel
-        uses: amondnet/vercel-action@v25
-        with:
-          vercel-token: ${{ secrets.VERCEL_TOKEN }}
-          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
-          vercel-project-id: ${{ secrets.VERCEL_DASHBOARD_PROJECT_ID }}
-          vercel-args: '--prod'
-        working-directory: ./apps/dashboard
-
-  # Deploy Storefront to Vercel
-  deploy-storefront:
-    needs: build-shared
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v2
-        with:
-          version: 9
-          run_install: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'pnpm'
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build Storefront
-        run: pnpm --filter @jastip/storefront build
-        working-directory: ./apps/storefront
-        env:
-          NEXT_PUBLIC_API_URL: ${{ secrets.NEXT_PUBLIC_API_URL }}
-
-      - name: Deploy to Vercel
-        uses: amondnet/vercel-action@v25
-        with:
-          vercel-token: ${{ secrets.VERCEL_TOKEN }}
-          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
-          vercel-project-id: ${{ secrets.VERCEL_STOREFRONT_PROJECT_ID }}
-          vercel-args: '--prod'
-        working-directory: ./apps/storefront
+          NEXT_PUBLIC_API_URL: http://localhost:8080
+      - run: docker build -f apps/backend/Dockerfile .

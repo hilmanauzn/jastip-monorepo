@@ -359,7 +359,7 @@ Aturan:
 | `POST` | `/api/admin/orders/:id/payments/:paymentId/verify` | Verifikasi pembayaran. Atomik membuat receipt gambar (PNG) dan resi |
 | `POST` | `/api/admin/orders/:id/payments/:paymentId/reject` | Body `{ reason }`. Tolak bukti bayar |
 | `POST` | `/api/admin/orders/:id/ready` | `PAYMENT_VERIFIED` ke `READY_TO_PROCESS` |
-| `POST` | `/api/admin/orders/:id/assign` | Body `{ assigneeUserId }`. Assign/reassign manual saat `READY_TO_PROCESS` |
+| `POST` | `/api/admin/orders/:id/assign` | Body `{ assigneeUserId, expectedAssignmentId? }`. Assign/reassign manual saat `READY_TO_PROCESS` |
 | `POST` | `/api/admin/orders/:id/start` | Admin proses sendiri. Buat assignment `SELF` dan ubah ke `IN_PROCESS` |
 | `POST` | `/api/admin/orders/:id/proof-of-purchase` | Multipart bukti pembelian. Hanya untuk assignment `SELF` yang aktif |
 | `POST` | `/api/admin/orders/:id/complete` | `PURCHASE_PROOF_UPLOADED` ke `COMPLETED` |
@@ -383,6 +383,7 @@ Aturan aksi:
 - Assign:
   - Hanya saat `READY_TO_PROCESS` dan `allow_manual_assign = true`.
   - Assignee wajib membership `RE_JASTIPER` aktif tenant.
+  - Untuk penugasan pertama, kosongkan `expectedAssignmentId`. Untuk mengganti pelaksana, kirim ID assignment aktif dari detail order. Jika tidak cocok, balas `409 ASSIGNMENT_CHANGED` tanpa mengubah penugasan.
   - Assignment aktif lama dilepas menjadi `RELEASED`, lalu assignment baru dibuat.
 - Start (self):
   - Hanya saat `READY_TO_PROCESS`.
@@ -427,7 +428,7 @@ Aturan:
   bila tidak punya order di rentang. Urutan: `completedOrders` menurun lalu nama
   menaik. Untuk setiap Re-Jastiper:
   - `completedOrders`: jumlah order unik di rentang yang saat ini `COMPLETED`
-    dengan assignment ke user itu;
+    dengan assignment `COMPLETED` ke user itu. Assignment `RELEASED` tidak dihitung;
   - `activeOrders`: jumlah order unik di rentang yang saat ini non-terminal
     dengan assignment `ACTIVE` ke user itu;
   - `lastActiveAt`: waktu aktivitas assignment terakhir user itu pada order di
