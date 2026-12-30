@@ -13,6 +13,7 @@
 | [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md) | Struktur data lengkap, relasi, unique constraint, aturan isolasi tenant |
 | [`docs/API.md`](docs/API.md) | Rancangan API utama, tenant resolution, kontrak error |
 | [`docs/PAGES.md`](docs/PAGES.md) | Rancangan halaman dan dashboard per role (mobile-first) |
+| [`TEST_CASES.md`](TEST_CASES.md) | Test case konsep baru: 102 TC, 9 domain, pemetaan user story, status order, API, UI, isolasi tenant, desain/tema |
 | [`STATUS.md`](STATUS.md) | Status faktual proyek dan langkah berikutnya |
 | [`QUICK_REFERENCE.md`](QUICK_REFERENCE.md) | Ringkasan istilah, status order, dan tautan dokumen |
 

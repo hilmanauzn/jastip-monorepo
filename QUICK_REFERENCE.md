@@ -9,6 +9,7 @@
 - `docs/DATA_MODEL.md` — tabel, relasi, constraint, isolasi tenant
 - `docs/API.md` — endpoint dan tenant resolution
 - `docs/PAGES.md` — halaman storefront dan dashboard per role
+- `TEST_CASES.md` — 102 test case konsep baru per domain (belum dieksekusi)
 - `STATUS.md` — status proyek saat ini
 
 ## Konsep Inti
