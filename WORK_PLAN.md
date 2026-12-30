@@ -5,7 +5,8 @@
 **Last Updated**: 2026-12-30  
 **Owner**: pm / QA  
 **Branch rencana**: `feature/pm` @ `8b11e22` (dokumen) · **Kode rujukan**: `ce37bbc` (`feature/fullstack`, `origin/feature/jastip`)  
-**Sources of truth**: `AGENTS.md` (invariants + harness), `PRD-01..08`, `DESIGN.md` v2.1, current code in `apps/**` and `packages/**`.
+**Sources of truth**: `AGENTS.md` (invariants + harness), `PRD-01..08`, `DESIGN.md` v2.1, current code in `apps/**` and `packages/**`.  
+**SDLC acuan kerja**: §9 (wajib diikuti semua worker).
 
 ---
 
@@ -271,3 +272,26 @@ Aturan ketergantungan:
 | K3 | Export CSV analytics + halaman `/pos/history` dan `/pos/settings` ikut PRD di iterasi ini | **Disetujui.** P1-5 wajib export CSV; P1-7 wajib halaman history & settings sesuai PRD-07 §4 |
 | K4 | Merge `feature/jastip` setelah API hijau | **Disetujui.** Status aktual: `ce37bbc` sudah di-push ke `origin/feature/jastip`, harness 97/0/0 (laporan Rani), worktree `jastip` sudah dihapus, tersedia di `feature/fullstack`; **belum di-merge ke `main`** (`origin/main` @ `2439063`). Merge ke `main` dijalankan koordinator/Bos setelah izin aksi ship. |
 | K5 | Perbaikan produksi (JWT_SECRET, migrasi DB) terpisah | **Disetujui:** cek kode + harness dulu; deploy/migrasi nanti dengan izin eksplisit Bos |
+
+---
+
+## 9. SDLC — Alur Kerja Wajib
+
+Semua pekerjaan mengikuti alur SDLC berikut; tidak ada tahap yang dilewati tanpa persetujuan eksplisit Bos. Gate harus terpenuhi sebelum lanjut ke tahap berikutnya.
+
+| Tahap | Pemilik | Artefak / Aktivitas | Gate keluar |
+|---|---|---|---|
+| **1. Requirements & Planning** | PM (PM/QA) | `PRD-01..08`, acceptance criteria, `TEST_CASES.md`, `WORK_PLAN.md` (prioritas, scope, pembagian tugas) | **Persetujuan Bos untuk scope/rencana**; acceptance criteria dan test case kontrak terdokumentasi |
+| **2. Design** | designer | `DESIGN.md` v2.1, `UI_RULES.md`, mockup `design/mockups/**`, komponen/story `packages/ui/**`; review desain terhadap PRD | `pnpm harness --only=design` hijau + **review PM** terhadap PRD; tidak mengubah logika bisnis/backend |
+| **3. Implementation** | fullstack | Kode sesuai PRD + desain di branch `feature/fullstack`; commit lokal; cek terfokus pada layer terkait (typecheck/build/API/links/web) | Layer harness terkait hijau; tidak ada perubahan kontrak bersama yang belum disepakati; laporan slice ke koordinator |
+| **4. Testing & QA** | PM/QA + fullstack | Eksekusi `TEST_CASES.md` terhadap implementasi/commit; catat status **lulus / gagal / terblokir / belum diuji** + bukti (perintah/output/`file:line`); traceability **PRD/AC → test case ID → commit → hasil QA**; bug dikembalikan ke fullstack dan ditambah cek regresi | Laporan QA aktual; semua temuan blocker punya pemilik dan status; bug fix diverifikasi ulang + regresi |
+| **5. Review & Release** | Rani (integrasi) + fullstack/QA | Review kode/security, integrasi branch, sinkronisasi dokumen (`PRD`, `STATUS`, `PROJECT_PLAN`, `QUICK_REFERENCE`, `README`, `WORK_PLAN`, `TEST_CASES`, laporan QA) | Gate akhir **`pnpm harness` penuh hijau + QA lulus + docs sinkron**; **push/PR/merge/deploy hanya setelah izin eksplisit Bos** (satu izin per aksi) |
+| **6. Maintenance** | Rani/fullstack (sesuai izin Bos) | Cek pasca-deploy (health check, smoke produksi, catat limit/known issues di `STATUS.md`) | Hasil cek pasca-deploy dilaporkan; regresi produksi masuk kembali ke tahap 1/3 dengan izin Bos untuk tindakan produksi |
+
+### Aturan traceability dan bukti QA
+
+- Setiap acceptance criteria PRD harus punya minimal satu test case ID di `TEST_CASES.md`.
+- Laporan QA mencatat untuk setiap test case: ID, status, commit yang diuji, bukti yang dapat direproduksi, dan temuan bila gagal/terblokir.
+- Bug yang ditemukan QA tidak diperbaiki oleh PM/QA; bug dikembalikan ke fullstack (atau designer untuk isu desain), lalu diverifikasi ulang dengan test case yang sama + cek regresi di harness.
+- Tahap tidak boleh diklaim selesai hanya dari laporan verbal; gunakan output harness/test/observasi aktual atau tandai `belum diuji`/`terblokir` dengan alasan.
+- Perubahan scope, prioritas, atau keputusan desain yang memengaruhi acceptance criteria harus melewati tahap 1 (persetujuan Bos) sebelum implementasi.
