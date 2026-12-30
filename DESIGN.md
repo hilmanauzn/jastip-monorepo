@@ -1,6 +1,6 @@
-# DESIGN.md: Sistem Desain NOTA v3.0
+# DESIGN.md: Sistem Desain NOTA v3.1
 
-**Status**: Draft desain konsep baru, menunggu review Bos
+**Status**: Disetujui Bos (i13). `/admin/reports` masuk MVP (i14), dark mode wajib MVP (i15)
 **Tanggal**: 2026-12-30
 **Pemilik**: designer
 **Induk**: [`PRD.md`](PRD.md), [`docs/PAGES.md`](docs/PAGES.md)
@@ -31,6 +31,7 @@ data. Dial: **ENERGY 2 / RHYTHM 2 / MOTION 1**.
 | Aspek | Storefront customer | Backoffice operasional |
 |---|---|---|
 | Atribut CSS | `data-surface="storefront"` | `data-surface="backoffice"` |
+| Tema | Terang default, gelap lewat `data-theme="dark"` | Terang default, gelap lewat `data-theme="dark"` |
 | Latar | Hangat `paper-50` (#FFF9EE) | Sejuk chalk (#F2F5F3) |
 | Aksen | Warna brand tenant (`primary_color`), default Sambal | Daun hijau `daun-700` (#0F5A43) |
 | Tipografi | Plus Jakarta Sans, judul lebih besar | Plus Jakarta Sans, rapat dan operasional |
@@ -52,6 +53,30 @@ identitas tenant dan alat kerja operator tidak tertukar.
 - **Label status selalu berupa teks + ikon**, warna hanya penegas.
 - **Nada copy**: langsung, sopan, tanpa jargon. Contoh: "Total tagihan", bukan
   "Grand total"; "Unggah bukti bayar", bukan "Submit proof".
+
+### 1.3 Mode terang dan gelap (wajib MVP)
+
+Keputusan Bos i15: dark mode wajib di MVP untuk storefront dan backoffice. Aturan:
+
+- Setiap permukaan memakai token terpisah untuk terang dan gelap. Tema gelap
+  dipasang sebagai `data-theme="dark"` pada elemen yang sama dengan
+  `data-surface`, misalnya `<main data-surface="storefront" data-theme="dark">`.
+- Tema gelap **bukan** inversi otomatis. Permukaan gelap memakai palet hangat
+  charcoal untuk storefront dan pine gelap untuk backoffice, dengan token teks,
+  border kontrol, status, dan elevasi sendiri.
+- Toggle tema tersedia di header ringkas storefront dan topbar backoffice, berupa
+  tombol ikon dengan nama aksesibel "Ganti mode terang atau gelap". Preferensi awal
+  mengikuti `prefers-color-scheme`; pilihan manual pengguna disimpan dan
+  dipertahankan antar halaman. Implementasi tidak boleh menyebabkan kilatan tema
+  yang salah saat render awal.
+- Warna brand tenant memakai `resolveTenantBrand(primary_color, theme)`. Pada tema
+  gelap, teks tautan (`ink`) dicerahkan sampai kontras di kartu gelap minimal 7:1
+  agar tetap kuat di atas tint gelap; tombol utama tetap memakai teks putih AA.
+- Dokumen cetak dan gambar tetap terang: receipt PNG memakai template terang yang
+  sama di kedua tema, QRIS selalu ditampilkan di kanvas putih agar dapat dipindai,
+  dan gambar menu memakai token `--surface-media` sebagai placeholder.
+- Semua pasangan teks dan border kontrol pada kedua tema wajib lulus WCAG 2.1 AA.
+  Mockup varian gelap ada di `design/mockups/*-dark.html` untuk layar utama.
 
 ---
 
@@ -86,6 +111,7 @@ adalah sistem semantik terpisah, bukan hiasan.
 | `--surface-bg` | `#FFF9EE` | `#F2F5F3` |
 | `--surface-card` | `#FFFFFF` | `#FFFFFF` |
 | `--surface-subtle` | `#FBF3E4` | `#F2F5F3` |
+| `--surface-media` | `#F2E7D5` | `#E6EBE8` |
 | `--surface-border` | `#EBE2D2` | `#D6DFD9` |
 | `--surface-border-control` | `#8C7D66` | `#7A877F` |
 | `--text-primary` | `#161A17` | `#161A17` |
@@ -106,13 +132,20 @@ outline) wajib memakai `--surface-border-control` dengan kontras minimal 3:1.
 
 1. Warna tenant hanya dipakai untuk aksen storefront: tombol utama, tautan, garis
    fokus, header brand.
-2. `resolveTenantBrand(hex)` di `tokens.ts` menggelapkan warna ke arah `ink-950`
-   sampai teks putih mencapai 4.5:1. Hasilnya dipakai sebagai `--tenant-brand-solid`,
-   `--tenant-brand-hover`, `--tenant-brand-soft`, dan `--tenant-brand-ink`.
+2. `resolveTenantBrand(hex, theme)` di `tokens.ts` menurunkan empat nilai:
+   `--tenant-brand-solid`, `--tenant-brand-hover`, `--tenant-brand-soft`, dan
+   `--tenant-brand-ink`. Mode terang menggelapkan warna ke arah `ink-950` sampai
+   teks putih mencapai 4.5:1 dan teks tautan mencapai 4.5:1 di atas `paper-50`.
+   Mode gelap menjaga teks putih minimal 4.5:1, mengusahakan batas tombol minimal
+   3:1 terhadap kartu gelap, mencerahkan teks tautan sampai 7:1 di kartu gelap,
+   dan memakai tint 18% pada kartu gelap.
 3. Jika `primary_color` kosong, pakai `sambal-600` (#B93E1C).
-4. Warna tenant tidak pernah dipakai untuk teks isi di atas latar terang tanpa
-   perhitungan kontras, dan tidak pernah dipakai di backoffice.
-5. Contoh tenant di mockup memakai `#B93E1C`; teks putih di atasnya 5.57:1.
+4. Warna tenant tidak pernah dipakai untuk teks isi tanpa perhitungan kontras,
+   dan tidak pernah dipakai di backoffice.
+5. Contoh tenant di mockup memakai `#B93E1C`. Tema terang: teks putih di atasnya
+   5.57:1, tautan `#9E3318` di `paper-50` 6.81:1. Tema gelap: teks putih 5.57:1,
+   hover `#C64A24` dengan teks putih 4.77:1, tautan `#F3B69E` di kartu gelap
+   9.88:1, tint `#3A1D13`.
 
 ### 2.4 Status order dan pembayaran
 
@@ -164,7 +197,53 @@ Bukti Pembelian Diunggah, centang untuk Selesai, tanda seru untuk Gagal/Kadaluar
 | Border kontrol storefront `#8C7D66` di `paper-50` | 3.82:1 |
 | Border kontrol backoffice `#7A877F` di putih | 3.75:1 |
 
-Verifikasi ulang: `node design/check.mjs`.
+Kontras tema gelap (diverifikasi):
+
+| Pasangan | Rasio |
+|---|---|
+| Storefront gelap `text-primary` di `surface-bg` | 16.91:1 |
+| Storefront gelap `text-primary` di `surface-card` | 15.55:1 |
+| Storefront gelap `text-secondary` di `surface-bg` | 11.86:1 |
+| Storefront gelap `text-muted` di `surface-bg` / `surface-card` | 8.22:1 / 7.56:1 |
+| Storefront gelap placeholder `#A79B8A` di `surface-card` | 6.34:1 |
+| Putih di brand solid `#B93E1C` / hover `#C64A24` | 5.57:1 / 4.77:1 |
+| Brand ink `#F3B69E` di `surface-bg` / `surface-card` / `soft` | 10.75:1 / 9.88:1 / 8.79:1 |
+| Border kontrol `#9C8D78` di `surface-bg` / `surface-card` | 5.82:1 / 5.35:1 |
+| Backoffice gelap `text-primary` di `surface-bg` / `surface-card` | 16.75:1 / 15.28:1 |
+| Backoffice gelap `text-secondary` di `surface-bg` | 11.84:1 |
+| Backoffice gelap `text-muted` di `surface-bg` / `surface-card` | 8.73:1 / 7.96:1 |
+| Backoffice gelap placeholder `#93A59B` di `surface-card` | 6.50:1 |
+| Putih di accent `#1D7B5C` / hover `#228563` | 5.20:1 / 4.56:1 |
+| Backoffice gelap accent ink `#A8D8C2` di `surface-bg` / `surface-card` / `soft` | 11.67:1 / 10.65:1 / 8.89:1 |
+| Border kontrol `#869B90` di `surface-bg` / `surface-card` | 6.25:1 / 5.70:1 |
+| Sidebar gelap `#E7EFEA` / muted `#A7B8AF` di `#0B110E` | 16.29:1 / 9.19:1 |
+| Status gelap fg di bg: waiting / verified / ready / processing / proof / completed / failed | 10.02 / 8.79 / 8.37 / 10.52 / 8.50 / 8.44 / 8.87:1 |
+
+Verifikasi ulang: `node design/check.mjs` (kontras tema terang dan gelap,
+sinkronisasi `tokens.ts` dengan `tokens.css`, 55 pasangan kontras CSS, link mockup,
+dan 110 pemeriksaan viewport).
+
+### 2.6 Token permukaan gelap
+
+| Peran | Storefront gelap | Backoffice gelap |
+|---|---|---|
+| `--surface-bg` | `#14110D` | `#0F1512` |
+| `--surface-card` | `#1E1A15` | `#161F1B` |
+| `--surface-subtle` | `#27221C` | `#1E2A24` |
+| `--surface-media` | `#2B231A` | `#1E2A24` |
+| `--surface-border` | `#3A332A` | `#2C3B34` |
+| `--surface-border-control` | `#9C8D78` | `#869B90` |
+| `--text-primary` | `#F9F2E6` | `#F0F5F1` |
+| `--text-secondary` | `#D6CCBD` | `#C5D2CB` |
+| `--text-muted` | `#B5AA99` | `#A6B6AD` |
+| `--text-placeholder` | `#A79B8A` | `#93A59B` |
+| `--accent` | brand tenant (`#B93E1C`) | `#1D7B5C` |
+| `--accent-hover` | brand tenant (`#C64A24`) | `#228563` |
+| `--accent-soft` | `#3A1D13` | `#123125` |
+| `--accent-ink` | `#F3B69E` | `#A8D8C2` |
+| `--focus-ring` | `#F3B69E` | `#A8D8C2` |
+| `--sidebar-bg` | tidak dipakai | `#0B110E` |
+| Status tones | 7 pasangan bg/fg gelap di `tokens.css` | 7 pasangan bg/fg gelap di `tokens.css` |
 
 ---
 
@@ -324,7 +403,8 @@ state default, hover, fokus, aktif, disabled, dan loading bila memanggil server.
 
 ### 7.1 Storefront
 
-- Header ringkas: monogram/logo, nama tenant, tautan "Lacak" dan "Akun".
+- Header ringkas: monogram/logo, nama tenant, tombol ganti tema terang/gelap,
+  tautan "Lacak" dan "Akun".
 - Halaman katalog: header brand lengkap (logo, deskripsi, kontak), pencarian,
   filter, grup per Toko, menu custom berdiri sendiri, bar keranjang sticky.
 - Keranjang, checkout, order, tracking, dan akun memakai header dengan tombol
@@ -338,7 +418,9 @@ Sidebar desktop, dikelompokkan:
 - **Operasional**: Dasbor, Order
 - **Katalog & Tim**: Menu, Re-Jastiper
 - **Pembayaran**: QRIS
-- **Sistem**: Laporan (asumsi), Pengaturan
+- **Sistem**: Laporan, Pengaturan
+
+Topbar memuat tombol ganti tema terang/gelap di samping aksi lain.
 
 Mobile bottom nav: Dasbor, Order, Menu, Lainnya (sheet berisi Re-Jastiper, QRIS,
 Laporan, Pengaturan).
@@ -347,14 +429,16 @@ Laporan, Pengaturan).
 
 Sidebar desktop: Dasbor, Pool, Order Saya, Pindah Tenant.
 Mobile bottom nav: Dasbor, Pool, Order, Tenant.
-Topbar menampilkan nama tenant aktif dan peran. Pool hanya tampil jika
-`allow_pool_claim` aktif; jika tidak, tampil info dan tautan ke Order Saya.
+Topbar menampilkan nama tenant aktif, peran, dan tombol ganti tema. Pool hanya
+tampil jika `allow_pool_claim` aktif; jika tidak, tampil info dan tautan ke Order
+Saya.
 
 ### 7.4 Super Admin (`/super-admin/*`)
 
 Sidebar desktop: Dasbor, Tenant, Domain, Toko, Katalog, Pengguna, Monitoring.
 Mobile bottom nav: Dasbor, Tenant, Katalog, Lainnya.
-Semua halaman monitoring memakai `ReadOnlyBanner`. Tidak ada tombol verifikasi
+Topbar menampilkan tombol ganti tema. Semua halaman monitoring memakai
+`ReadOnlyBanner`. Tidak ada tombol verifikasi
 pembayaran, ubah status order, assign, atau kelola QRIS tenant.
 
 ### 7.5 Auth
@@ -401,12 +485,14 @@ tenant, slug, peran, dan tombol "Pilih".
 - Tidak ada emoji di UI. Tidak ada teks placeholder seperti "Lorem ipsum".
 - Konten mockup adalah **data contoh** yang diberi label di setiap file; bukan
   klaim statistik atau testimoni.
+- Receipt PNG, QRIS, dan gambar bukti tetap berupa aset terang di kedua tema.
 
 ---
 
 ## 9. Aksesibilitas
 
-- Target WCAG 2.1 AA. Semua pasangan teks yang dipakai tercantum di §2.5.
+- Target WCAG 2.1 AA. Semua pasangan teks yang dipakai tercantum di §2.5 untuk
+  tema terang dan gelap; token permukaan gelap ada di §2.6.
 - Fokus terlihat: `outline: 2px solid var(--focus-ring); outline-offset: 2px`.
   Di sidebar gelap memakai `--sidebar-focus`.
 - Semua aksi berupa `<button>` atau `<a href>`. Tidak ada `div` yang bisa diklik.
@@ -420,22 +506,32 @@ tenant, slug, peran, dan tombol "Pilih".
 - Judul halaman satu `h1`, hierarki heading tidak melompat.
 - Tidak memakai `user-scalable=no` atau `maximum-scale=1`.
 - Media memiliki dimensi atau `aspect-ratio` untuk mencegah layout shift.
+- Mode terang dan gelap sama-sama wajib lulus AA, termasuk fokus terlihat,
+  status, error, dan state nonaktif. Fokus di sidebar gelap memakai
+  `--sidebar-focus`.
+- Receipt PNG dan QRIS tetap di kanvas terang; tidak ada adaptasi warna yang
+  menurunkan keterbacaan dokumen atau kemampuan pindai.
 
 ---
 
-## 10. Asumsi dan Pertanyaan Terbuka
+## 10. Keputusan dan Asumsi yang Sudah Disetujui
 
-| ID | Jenis | Isi | Rekomendasi |
+Tidak ada pertanyaan terbuka. Keputusan Bos (i13, i14, i15, 2026-12-30):
+desain NOTA + mockup disetujui; asumsi D-02 sampai D-09 disetujui; `/admin/reports`
+masuk MVP; dark mode wajib di MVP.
+
+| ID | Status | Isi | Tindak lanjut desain |
 |---|---|---|---|
-| D-01 | ASUMSI | Halaman `/admin/reports` diminta di brief ("laporan"), tetapi belum ada di `docs/PAGES.md` §7. PRD AJ-17 berstatus Lanjutan. | Mockup disertakan dengan tanda asumsi; perlu keputusan PM apakah route masuk MVP atau ditunda. |
-| D-02 | ASUMSI | Storefront memakai header ringkas + bar keranjang sticky, tanpa bottom tab bar, agar tidak bentrok dengan CTA checkout. `docs/PAGES.md` 2.1 mengizinkan "bawah atau header ringkas". | Setujui untuk MVP; bottom tab bisa ditambahkan nanti tanpa mengubah token. |
-| D-03 | ASUMSI | Tema MVP hanya terang. Storefront memakai foto menu dan warna tenant yang dipilih untuk latar terang; receipt PNG memakai satu template terang. | Konfirmasi keputusan produk. Jika dark mode wajib, token permukaan perlu lapisan gelap terpisah dan tidak cukup membalik warna. |
-| D-04 | ASUMSI | `primary_color` tenant diolah dengan `resolveTenantBrand()` agar teks putih dan teks aksen selalu AA. | Setujui algoritma di `tokens.ts`; warna mentah tetap disimpan di tenant. |
-| D-05 | ASUMSI | Font Plus Jakarta Sans dan JetBrains Mono dimuat lewat `next/font/google` saat implementasi. Mockup menyertakan file WOFF2 lokal (OFL) agar dapat diperiksa offline. | Setujui. |
-| D-06 | ASUMSI | Receipt PNG memakai kanvas acuan 720px dan tata letak struk dengan harga menu dan fee terpisah. | Diselaraskan dengan komponen `PrintReceipt`/`ReceiptPreview` saat implementasi receipt. |
-| D-07 | ASUMSI | Custom domain di halaman Super Admin ditandai "Belum tersedia di MVP" dan bersifat read-only. | Mengikuti PRD SA-11 dan API §7.1. |
-| D-08 | ASUMSI | Pool Re-Jastiper menampilkan area/estimasi tanpa alamat dan nama customer. | Perlu konfirmasi bila tenant ingin menambah info lokasi publik; default aman adalah ringkasan item + catatan. |
-| D-09 | ASUMSI | Laporan performa Admin Jastiper di MVP hanya ringkasan order per status dan per Re-Jastiper (jika route disetujui). | Scope lanjutan, bukan penghalang MVP. |
+| D-01 | DIPUTUSKAN (i14) | `/admin/reports` masuk MVP meski belum ada di `docs/PAGES.md` §7. | Tanda asumsi dihapus dari mockup, galeri, dan README. Route dan traceability dicantumkan sebagai MVP via D-01. |
+| D-02 | DISETUJUI | Storefront memakai header ringkas + bar keranjang sticky, tanpa bottom tab bar. | Dipertahankan untuk MVP. |
+| D-03 | DIPUTUSKAN (i15) | Dark mode wajib di MVP untuk storefront dan backoffice. | Token gelap lengkap ditambahkan di `tokens.ts` dan `tokens.css`; aturan tema di §1.3/§2.6; mockup varian gelap untuk layar utama. |
+| D-04 | DISETUJUI | `primary_color` tenant diolah `resolveTenantBrand(hex, theme)`. | Algoritma mode terang dan gelap ada di `tokens.ts`; warna mentah tetap disimpan di tenant. |
+| D-05 | DISETUJUI | Plus Jakarta Sans dan JetBrains Mono dimuat lewat `next/font/google`; mockup memakai WOFF2 lokal OFL. | Dipertahankan. |
+| D-06 | DISETUJUI | Receipt PNG memakai kanvas acuan 720px dan tata letak struk. | Diselaraskan dengan `PrintReceipt`/`ReceiptPreview` saat implementasi. |
+| D-07 | DISETUJUI | Custom domain di Super Admin read-only dan ditandai belum tersedia di MVP. | Dipertahankan. |
+| D-08 | DISETUJUI | Pool Re-Jastiper hanya menampilkan ringkasan item, catatan, dan waktu; tanpa nama/HP/alamat customer. | Dipertahankan. |
+| D-09 | DISETUJUI | Laporan Admin Jastiper berisi ringkasan order dan performa Re-Jastiper. | Ikut masuk MVP bersama D-01. |
+| D-10 | DISETUJUI (i13) | NOTA dan mockup menjadi dasar implementasi `packages/ui`, storefront, dan dashboard baru. | Implementasi mengikuti token dan aturan di dokumen ini. |
 
 ---
 
@@ -447,11 +543,15 @@ Indeks lengkap, peta route, user story PRD, dan state ada di
 - `design/mockups/index.html`: galeri semua layar.
 - `design/mockups/design-system.html`: spesimen token, tipografi, komponen, status.
 - `design/mockups/storefront-*.html`: layar customer mobile-first.
-- `design/mockups/admin-*.html`: layar Admin Jastiper.
+- `design/mockups/admin-*.html`: layar Admin Jastiper, termasuk `admin-reports.html`
+  untuk route MVP `/admin/reports` (D-01).
 - `design/mockups/rejastiper-*.html`: layar Re-Jastiper.
 - `design/mockups/super-admin-*.html`: layar Super Admin.
 - `design/mockups/receipt-template.html` dan `receipt-sample.png`: pratinjau receipt.
 - `design/mockups/backoffice-login.html`, `select-tenant.html`: auth dan pemilihan tenant.
+- `design/mockups/*-dark.html`: varian mode gelap untuk katalog, keranjang, checkout,
+  tracking verify/detail, dasbor Admin Jastiper, laporan Admin Jastiper, dasbor dan
+  pool Re-Jastiper, dasbor Super Admin, dan monitoring Super Admin.
 
 Setiap file memakai `data-surface` yang sesuai, token dari
 `packages/ui/src/design-system/tokens.css`, dan stylesheet mockup. Tombol dan
@@ -464,12 +564,21 @@ checkout ke order ke tracking) saling tertaut antar file.
 
 - `packages/ui/src/design-system/tokens.ts` dan `tokens.css` adalah sumber token.
 - Aplikasi storefront (pengganti `apps/pos`) memakai `data-surface="storefront"`
-  dan variabel brand tenant hasil `resolveTenantBrand`.
+  dan variabel brand tenant hasil `resolveTenantBrand(primary_color, theme)`.
 - `apps/dashboard` memakai `data-surface="backoffice"` untuk semua area admin,
   Re-Jastiper, dan Super Admin.
+- Tema dipasang lewat `data-theme="light" | "dark"` pada elemen permukaan. Simpan
+  preferensi pengguna, hormati `prefers-color-scheme` sebagai default, dan hindari
+  render awal dengan tema salah. Toggle tema ada di header storefront dan topbar
+  backoffice.
+- Receipt PNG dirender dengan template terang yang sama untuk kedua tema. QRIS
+  ditampilkan pada kartu putih di kedua tema.
 - Hapus token konsep POS resto saat reset. Jangan mencampur token lama dengan NOTA.
-- Setelah reset, harness design perlu memeriksa token NOTA, katalog mockup, dan
-  halaman baru, bukan daftar komponen POS lama.
+- Setelah reset, harness design perlu memeriksa token NOTA terang dan gelap,
+  kontras AA kedua tema, katalog mockup termasuk varian gelap, dan halaman baru,
+  bukan daftar komponen POS lama.
+- Halaman `/admin/reports` masuk MVP via D-01 dan perlu ditambahkan ke route
+  manifest serta daftar halaman pengujian.
 - Komponen lama yang masih relevan secara konsep boleh dipertahankan hanya jika
   kontraknya diganti ke PRD baru; komponen khusus POS resto (aturan tier,
   override, printer, dan sejenisnya) dihapus.

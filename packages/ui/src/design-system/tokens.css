@@ -1,5 +1,5 @@
 /*
- * Jastip Design System "NOTA" v3.0
+ * Jastip Design System "NOTA" v3.1
  * Last Updated: 2026-12-30
  * Source of truth for CSS custom properties. Tokens in tokens.ts mirror this file.
  *
@@ -189,6 +189,8 @@
   --surface-bg: var(--paper-50);
   --surface-card: var(--white);
   --surface-subtle: var(--paper-100);
+  --surface-media: var(--paper-200);
+  --surface-media-alt: var(--paper-100);
   --surface-border: #EBE2D2;
   --surface-border-strong: #D9CBB5;
   --surface-border-control: #8C7D66;
@@ -220,6 +222,8 @@
   --surface-bg: #F2F5F3;
   --surface-card: var(--white);
   --surface-subtle: var(--ink-50);
+  --surface-media: var(--ink-100);
+  --surface-media-alt: var(--ink-50);
   --surface-border: #D6DFD9;
   --surface-border-strong: #B9C6BF;
   --surface-border-control: #7A877F;
@@ -250,6 +254,142 @@
   --sidebar-focus: #B7E4D0;
   --radius-control: var(--radius-sm);
   --radius-card: var(--radius-md);
+  --shadow-raised: var(--shadow-2);
+}
+
+/* Dark theme shared elevation and status tones. Contrast pairs are verified by design/check.mjs. */
+[data-surface="storefront"][data-theme="dark"],
+[data-surface="backoffice"][data-theme="dark"] {
+  color-scheme: dark;
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --shadow-3: 0 24px 64px rgba(0, 0, 0, 0.55);
+
+  --warning-bg: #3B2C0C;
+  --warning-border: #6E5317;
+  --warning-fg: #FFD98A;
+  --warning-solid: #7A4E00;
+  --warning-solid-hover: #5F3D00;
+
+  --info-bg: #103041;
+  --info-border: #24566F;
+  --info-fg: #9FD6F2;
+  --info-solid: #1A577C;
+  --info-solid-hover: #12445F;
+
+  --success-bg: #113A25;
+  --success-border: #23653E;
+  --success-fg: #A6E0B8;
+  --success-solid: #1B6B3F;
+  --success-solid-hover: #124E2D;
+
+  --danger-bg: #431A16;
+  --danger-border: #7C322B;
+  --danger-fg: #F8B7B1;
+  --danger-solid: #A92A20;
+  --danger-solid-hover: #861C15;
+
+  --process-bg: #27312C;
+  --process-border: #46564E;
+  --process-fg: #DCE6E0;
+  --process-solid: #2B322D;
+  --process-solid-hover: #3A433D;
+
+  --status-waiting-bg: #3B2C0C;
+  --status-waiting-border: #6E5317;
+  --status-waiting-fg: #FFD98A;
+  --status-verified-bg: #103041;
+  --status-verified-border: #24566F;
+  --status-verified-fg: #9FD6F2;
+  --status-ready-bg: #113A2A;
+  --status-ready-border: #24644B;
+  --status-ready-fg: #9FE0C2;
+  --status-processing-bg: #27312C;
+  --status-processing-border: #46564E;
+  --status-processing-fg: #DCE6E0;
+  --status-proof-bg: #422015;
+  --status-proof-border: #7A3E2B;
+  --status-proof-fg: #F7B8A0;
+  --status-completed-bg: #113A25;
+  --status-completed-border: #23653E;
+  --status-completed-fg: #A6E0B8;
+  --status-failed-bg: #431A16;
+  --status-failed-border: #7C322B;
+  --status-failed-fg: #F8B7B1;
+}
+
+/* Storefront dark: warm charcoal paper with tenant brand accent. */
+[data-surface="storefront"][data-theme="dark"] {
+  --tenant-brand-solid: #B93E1C;
+  --tenant-brand-hover: #C64A24;
+  --tenant-brand-soft: #3A1D13;
+  --tenant-brand-ink: #F3B69E;
+
+  --surface-bg: #14110D;
+  --surface-card: #1E1A15;
+  --surface-subtle: #27221C;
+  --surface-media: #2B231A;
+  --surface-media-alt: #241D16;
+  --surface-border: #3A332A;
+  --surface-border-strong: #52483B;
+  --surface-border-control: #9C8D78;
+
+  --text-primary: #F9F2E6;
+  --text-secondary: #D6CCBD;
+  --text-muted: #B5AA99;
+  --text-placeholder: #A79B8A;
+  --text-on-dark: #FFF9EE;
+
+  --accent: var(--tenant-brand-solid);
+  --accent-hover: var(--tenant-brand-hover);
+  --accent-contrast: #FFFFFF;
+  --accent-soft: var(--tenant-brand-soft);
+  --accent-ink: var(--tenant-brand-ink);
+  --trust: #9FE0C2;
+  --trust-soft: #123125;
+
+  --focus-ring: var(--tenant-brand-ink);
+  --nav-bg: #1E1A15;
+  --nav-border: #3A332A;
+  --shadow-raised: var(--shadow-2);
+}
+
+/* Backoffice dark: deep pine, calm operational density. */
+[data-surface="backoffice"][data-theme="dark"] {
+  --surface-bg: #0F1512;
+  --surface-card: #161F1B;
+  --surface-subtle: #1E2A24;
+  --surface-media: #1E2A24;
+  --surface-media-alt: #17211C;
+  --surface-border: #2C3B34;
+  --surface-border-strong: #40544A;
+  --surface-border-control: #869B90;
+
+  --text-primary: #F0F5F1;
+  --text-secondary: #C5D2CB;
+  --text-muted: #A6B6AD;
+  --text-placeholder: #93A59B;
+  --text-on-dark: #E7EFEA;
+
+  --accent: #1D7B5C;
+  --accent-hover: #228563;
+  --accent-contrast: #FFFFFF;
+  --accent-soft: #123125;
+  --accent-ink: #A8D8C2;
+  --trust: #A8D8C2;
+  --trust-soft: #123125;
+
+  --focus-ring: #A8D8C2;
+  --nav-bg: #0B110E;
+  --nav-border: #22332B;
+  --sidebar-bg: #0B110E;
+  --sidebar-text: #E7EFEA;
+  --sidebar-muted: #A7B8AF;
+  --sidebar-active: #1E3A2F;
+  --sidebar-hover: #14261F;
+  --sidebar-border: #22332B;
+  --sidebar-focus: #B7E4D0;
   --shadow-raised: var(--shadow-2);
 }
 

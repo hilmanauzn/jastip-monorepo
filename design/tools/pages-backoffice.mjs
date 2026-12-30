@@ -1096,7 +1096,7 @@ const adminReports = boShell({
   current: 'reports',
   body: `
   ${pageHeader('Laporan', 'Ringkasan order dan performa Re-Jastiper', `<a class="btn secondary" href="admin-orders.html">${icon('order', 18)}<span>Daftar order</span></a>`)}
-  ${callout('warning', 'Asumsi desain: route /admin/reports belum ada di docs/PAGES.md §7.', 'Halaman ini disertakan karena brief meminta laporan dan PRD AJ-17 berstatus Lanjutan. Perlu keputusan PM apakah masuk MVP atau ditunda.')}
+  ${callout('info', 'Laporan mengikuti filter periode dan Toko.', 'Angka dihitung ulang server saat filter diterapkan. Data di halaman ini adalah data contoh.')}
   <div class="toolbar mt-4">
     <div class="field compact">
       <label class="label" for="report-from">Dari tanggal</label>
@@ -1698,8 +1698,8 @@ export const backofficePages = [
   {
     file: 'admin-reports.html',
     html: pageDoc({
-      title: 'Admin Jastiper · Laporan (asumsi)',
-      route: 'https://admin.jastip.example/admin/reports · asumsi desain',
+      title: 'Admin Jastiper · Laporan',
+      route: 'https://admin.jastip.example/admin/reports',
       role: 'Admin Jastiper',
       body: adminReports,
     }),

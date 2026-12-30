@@ -112,6 +112,8 @@ const ICONS = {
   refresh: '<path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M20 4v4h-4"/>',
   file: '<path d="M6 3h8l4 4v14H6V3z"/><path d="M14 3v4h4"/>',
   filter: '<path d="M3 5h18l-7 8v6l-4-2v-4L3 5z"/>',
+  theme:
+    '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/>',
 };
 
 export function icon(name, size = 20) {
@@ -242,6 +244,7 @@ export function sfBrandTopbar() {
       </div>
     </div>
     <nav class="sf-actions" aria-label="Navigasi storefront">
+      <button class="icon-btn" type="button" aria-label="Ganti mode terang atau gelap" title="Mode terang atau gelap">${icon('theme', 18)}</button>
       <a class="icon-link" href="storefront-track-verify.html">${icon('box', 18)}<span>Lacak</span></a>
       <a class="icon-link" href="storefront-account.html">${icon('user', 18)}<span>Akun</span></a>
     </nav>
@@ -259,7 +262,10 @@ export function sfInnerTopbar({ title, back = 'storefront-catalog.html', backLab
         </div>
       </div>
     </div>
-    ${right}
+    <div class="sf-actions">
+      ${right}
+      <button class="icon-btn" type="button" aria-label="Ganti mode terang atau gelap" title="Mode terang atau gelap">${icon('theme', 18)}</button>
+    </div>
   </header>`;
 }
 
@@ -420,6 +426,7 @@ export function boShell({ role, current, body }) {
       <div class="grow"><strong>${nav.topTitle}</strong><span>${nav.topSub}</span></div>
     </div>
     <div class="top-actions">
+      <button class="icon-btn" type="button" aria-label="Ganti mode terang atau gelap" title="Mode terang atau gelap">${icon('theme', 18)}</button>
       ${nav.topLinks
         .map(
           (link) =>

@@ -47,7 +47,7 @@ const groups = [
       ['admin-rejastipers.html', '/admin/rejastipers', 'Daftar Re-Jastiper, status, assignment aktif, tambah/undang akun baru atau akun terdaftar, batas suspend/hapus.', 'AJ-15, AJ-18, A-06; PAGES 4.5'],
       ['admin-qris.html', '/admin/qris', 'QRIS aktif, ganti QRIS dengan konfirmasi snapshot order, riwayat dan aktifkan kembali.', 'AJ-06; PAGES 4.6'],
       ['admin-settings.html', '/admin/settings', 'Profil & branding, fee jastip flat per unit, fulfillment (assign manual, pool klaim), alamat storefront.', 'AJ-02, AJ-03, AJ-16; PAGES 4.7'],
-      ['admin-reports.html', '/admin/reports (asumsi)', 'Laporan order selesai dan performa Re-Jastiper. Ditandai asumsi karena belum ada di PAGES 7.', 'AJ-17 (Lanjutan), D-01'],
+      ['admin-reports.html', '/admin/reports', 'Laporan order selesai dan performa Re-Jastiper, mengikuti filter periode dan Toko.', 'AJ-17; masuk MVP via D-01'],
     ],
   },
   {
@@ -78,13 +78,38 @@ const groups = [
     ],
   },
   {
-    title: 'Design System & Receipt',
-    note: 'Spesimen token dan template receipt.',
+    title: 'Design System',
+    note: 'Spesimen token terang dan gelap, tipografi, komponen, dan status.',
     pages: [
-      ['design-system.html', 'Specimen', 'Warna, tipografi, tombol, form, status, contoh pemisahan harga menu dan fee jastip.', 'DESIGN.md'],
+      ['design-system.html', 'Specimen', 'Warna, tipografi, tombol, form, status, contoh pemisahan harga menu dan fee jastip, token mode gelap.', 'DESIGN.md §2'],
     ],
   },
 ];
+
+const darkVariantSources = [
+  ['storefront-catalog.html', 'storefront-catalog-dark.html', '/', 'Katalog tenant dalam mode gelap: media token, harga menu + fee jastip, bar keranjang sticky.', 'C-01, C-02, C-03, C-04; D-03'],
+  ['storefront-cart.html', 'storefront-cart-dark.html', '/cart', 'Keranjang dan ringkasan dalam mode gelap.', 'C-04; D-03'],
+  ['storefront-checkout.html', 'storefront-checkout-dark.html', '/checkout', 'Checkout guest dan ringkasan dalam mode gelap.', 'C-05, C-06; D-03'],
+  ['storefront-track-verify.html', 'storefront-track-verify-dark.html', '/track, /track/[trackingToken]', 'Form verifikasi tracking dalam mode gelap.', 'C-11, A-02; D-03'],
+  ['storefront-track-detail.html', 'storefront-track-detail-dark.html', '/track/[trackingToken]', 'Tracking detail, receipt PNG, dan bukti pembelian dalam mode gelap.', 'C-11, C-12, C-13, A-07; D-03'],
+  ['admin-dashboard.html', 'admin-dashboard-dark.html', '/admin/dashboard', 'Dasbor Admin Jastiper dan antrean kerja dalam mode gelap.', 'AJ-01, AJ-07, AJ-16; D-03'],
+  ['admin-reports.html', 'admin-reports-dark.html', '/admin/reports', 'Laporan Admin Jastiper (MVP) dalam mode gelap.', 'AJ-17; D-01, D-03'],
+  ['rejastiper-dashboard.html', 'rejastiper-dashboard-dark.html', '/rejastiper/dashboard', 'Dasbor Re-Jastiper dalam mode gelap.', 'RJ-01, RJ-02, RJ-03; D-03'],
+  ['rejastiper-pool.html', 'rejastiper-pool-dark.html', '/rejastiper/pool', 'Pool order Re-Jastiper dalam mode gelap.', 'RJ-04, RJ-05; D-03'],
+  ['super-admin-dashboard.html', 'super-admin-dashboard-dark.html', '/super-admin/dashboard', 'Dasbor Super Admin dalam mode gelap.', 'SA-08, SA-09; D-03'],
+  ['super-admin-monitoring.html', 'super-admin-monitoring-dark.html', '/super-admin/monitoring', 'Monitoring read-only Super Admin dalam mode gelap.', 'SA-08, SA-09, SA-10; D-03'],
+];
+
+groups.push({
+  title: 'Mode Gelap (dark)',
+  note: 'Varian gelap layar utama. Token memakai data-surface + data-theme="dark"; receipt PNG dan QRIS tetap di kanvas terang.',
+  pages: darkVariantSources.map(([, darkFile, route, description, stories]) => [
+    darkFile,
+    route,
+    description,
+    stories,
+  ]),
+});
 
 const extras = [
   ['design-system.html', designSystemPage],
@@ -92,10 +117,34 @@ const extras = [
 ];
 
 const allPages = [...storefrontPages, ...authPages, ...backofficePages, ...superPages];
+const pageByFile = new Map(allPages.map((page) => [page.file, page.html]));
 for (const page of allPages) writeMockup(page.file, page.html);
 
 for (const [file, html] of extras) {
   writeMockup(file, html);
+}
+
+const toDarkHtml = (html, sourceFile) => {
+  let out = html;
+  out = out.replace(/<title>(.*?)<\/title>/, '<title>$1 (Mode gelap)</title>');
+  out = out.replace('<body class="mockup">', '<body class="mockup mockup-dark">');
+  out = out.replaceAll('data-surface="storefront"', 'data-surface="storefront" data-theme="dark"');
+  out = out.replaceAll('data-surface="backoffice"', 'data-surface="backoffice" data-theme="dark"');
+  out = out.replace(
+    '<span class="mockup-tag">Data contoh</span>',
+    '<span class="mockup-tag">Mode gelap</span><span class="mockup-tag">Data contoh</span>',
+  );
+  out = out.replace(
+    '<a href="index.html">Katalog mockup</a>',
+    `<a href="${sourceFile}">Versi terang</a><a href="index.html">Katalog mockup</a>`,
+  );
+  return out;
+};
+
+for (const [sourceFile, darkFile] of darkVariantSources) {
+  const sourceHtml = pageByFile.get(sourceFile);
+  if (!sourceHtml) throw new Error(`Missing dark variant source: ${sourceFile}`);
+  writeMockup(darkFile, toDarkHtml(sourceHtml, sourceFile));
 }
 
 const cardTitle = (description) => {
@@ -160,4 +209,6 @@ const gallery = pageDoc({
 });
 writeMockup('index.html', gallery);
 
-console.log(`Wrote ${allPages.length + extras.length + 1} mockup files to design/mockups`);
+console.log(
+  `Wrote ${allPages.length + extras.length + darkVariantSources.length + 1} mockup files to design/mockups`,
+);

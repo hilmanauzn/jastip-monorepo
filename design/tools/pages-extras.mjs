@@ -14,13 +14,13 @@ export const designSystemPage = pageDoc({
   <div class="sf-wrap" style="max-width:1120px">
     <div class="page-head">
       <div>
-        <h1>NOTA v3.0</h1>
-        <p>Spesimen sistem desain konsep baru. Token sumber: packages/ui/src/design-system/tokens.ts dan tokens.css.</p>
+        <h1>NOTA v3.1</h1>
+        <p>Spesimen sistem desain konsep baru, terang dan gelap. Token sumber: packages/ui/src/design-system/tokens.ts dan tokens.css.</p>
       </div>
       <div class="page-actions"><a class="btn secondary" href="index.html">Katalog mockup</a></div>
     </div>
 
-    ${callout('info', 'Dial desain: ENERGY 2 / RHYTHM 2 / MOTION 1.', 'Satu sistem, dua permukaan: storefront hangat dengan aksen brand tenant; backoffice tenang dengan Daun hijau. Semua teks memenuhi WCAG 2.1 AA.')}
+    ${callout('info', 'Dial desain: ENERGY 2 / RHYTHM 2 / MOTION 1.', 'Satu sistem, dua permukaan dan dua tema. Storefront hangat dengan aksen brand tenant; backoffice tenang dengan Daun hijau. Mode terang dan gelap sama-sama memenuhi WCAG 2.1 AA.')}
 
     <section class="card mt-4" data-surface="storefront">
       <h2 class="card-title">Storefront tokens</h2>
@@ -52,6 +52,38 @@ export const designSystemPage = pageDoc({
         ${swatch('border kontrol', '#7A877F')}
       </div>
       <p class="page-note mt-3" style="margin-bottom:0">Kontras: putih di daun-700 = 8.19:1; teks sidebar #E7EFEA di #13201B = 14.34:1; border kontrol #7A877F di putih = 3.75:1.</p>
+    </section>
+
+    <section class="card mt-4" data-surface="storefront" data-theme="dark">
+      <h2 class="card-title">Storefront tokens (mode gelap)</h2>
+      <div class="swatch-grid">
+        ${swatch('surface-bg', '#14110D')}
+        ${swatch('surface-card', '#1E1A15')}
+        ${swatch('surface-subtle', '#27221C')}
+        ${swatch('text-primary', '#F9F2E6')}
+        ${swatch('text-muted', '#B5AA99')}
+        ${swatch('border kontrol', '#9C8D78')}
+        ${swatch('brand solid default', '#B93E1C')}
+        ${swatch('brand ink', '#F3B69E')}
+        ${swatch('brand soft', '#3A1D13')}
+      </div>
+      <p class="page-note mt-3" style="margin-bottom:0">Kontras: text-primary di surface-bg = 16.91:1; text-muted di surface-card = 7.56:1; putih di brand solid = 5.57:1; brand ink di surface-card = 9.88:1; border kontrol di surface-bg = 5.82:1.</p>
+    </section>
+
+    <section class="card mt-4" data-surface="backoffice" data-theme="dark">
+      <h2 class="card-title">Backoffice tokens (mode gelap)</h2>
+      <div class="swatch-grid">
+        ${swatch('surface-bg', '#0F1512')}
+        ${swatch('surface-card', '#161F1B')}
+        ${swatch('surface-subtle', '#1E2A24')}
+        ${swatch('text-primary', '#F0F5F1')}
+        ${swatch('text-muted', '#A6B6AD')}
+        ${swatch('border kontrol', '#869B90')}
+        ${swatch('accent', '#1D7B5C')}
+        ${swatch('accent ink', '#A8D8C2')}
+        ${swatch('sidebar', '#0B110E')}
+      </div>
+      <p class="page-note mt-3" style="margin-bottom:0">Kontras: text-primary di surface-bg = 16.75:1; text-muted di surface-card = 7.96:1; putih di accent = 5.20:1; accent ink di surface-card = 10.65:1; border kontrol di surface-bg = 6.25:1.</p>
     </section>
 
     <section class="card mt-4" data-surface="storefront">
@@ -120,11 +152,13 @@ export const designSystemPage = pageDoc({
 
     <section class="card mt-4">
       <h2 class="card-title">Motif NOTA</h2>
-      <p class="small muted">Garis putus-putus memisahkan harga menu dan fee jastip di kartu menu, ringkasan, receipt, dan tracking. Nomor order, receipt, dan resi memakai JetBrains Mono. Warna status selalu disertai label dan ikon.</p>
+      <p class="small muted">Garis putus-putus memisahkan harga menu dan fee jastip di kartu menu, ringkasan, receipt, dan tracking. Nomor order, receipt, dan resi memakai JetBrains Mono. Warna status selalu disertai label dan ikon. Mode gelap memakai token permukaan terpisah, bukan inversi paksa, dengan receipt PNG dan QRIS tetap di kanvas terang agar dapat dicetak dan dipindai.</p>
       <div class="row wrap">
         <a class="btn primary" href="storefront-catalog.html">Contoh storefront</a>
+        <a class="btn secondary" href="storefront-catalog-dark.html">Storefront gelap</a>
         <a class="btn secondary" href="receipt-template.html">Lihat receipt</a>
         <a class="btn secondary" href="admin-dashboard.html">Contoh backoffice</a>
+        <a class="btn secondary" href="admin-dashboard-dark.html">Backoffice gelap</a>
       </div>
     </section>
   </div>

@@ -18,13 +18,13 @@
   <div class="sf-wrap" style="max-width:1120px">
     <div class="page-head">
       <div>
-        <h1>NOTA v3.0</h1>
-        <p>Spesimen sistem desain konsep baru. Token sumber: packages/ui/src/design-system/tokens.ts dan tokens.css.</p>
+        <h1>NOTA v3.1</h1>
+        <p>Spesimen sistem desain konsep baru, terang dan gelap. Token sumber: packages/ui/src/design-system/tokens.ts dan tokens.css.</p>
       </div>
       <div class="page-actions"><a class="btn secondary" href="index.html">Katalog mockup</a></div>
     </div>
 
-    <div class="callout info"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg><div><strong>Dial desain: ENERGY 2 / RHYTHM 2 / MOTION 1.</strong><span>Satu sistem, dua permukaan: storefront hangat dengan aksen brand tenant; backoffice tenang dengan Daun hijau. Semua teks memenuhi WCAG 2.1 AA.</span></div></div>
+    <div class="callout info"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg><div><strong>Dial desain: ENERGY 2 / RHYTHM 2 / MOTION 1.</strong><span>Satu sistem, dua permukaan dan dua tema. Storefront hangat dengan aksen brand tenant; backoffice tenang dengan Daun hijau. Mode terang dan gelap sama-sama memenuhi WCAG 2.1 AA.</span></div></div>
 
     <section class="card mt-4" data-surface="storefront">
       <h2 class="card-title">Storefront tokens</h2>
@@ -56,6 +56,38 @@
         <div class="swatch"><i style="background:#7A877F"></i><strong>border kontrol</strong><br><span class="mono">#7A877F</span></div>
       </div>
       <p class="page-note mt-3" style="margin-bottom:0">Kontras: putih di daun-700 = 8.19:1; teks sidebar #E7EFEA di #13201B = 14.34:1; border kontrol #7A877F di putih = 3.75:1.</p>
+    </section>
+
+    <section class="card mt-4" data-surface="storefront" data-theme="dark">
+      <h2 class="card-title">Storefront tokens (mode gelap)</h2>
+      <div class="swatch-grid">
+        <div class="swatch"><i style="background:#14110D"></i><strong>surface-bg</strong><br><span class="mono">#14110D</span></div>
+        <div class="swatch"><i style="background:#1E1A15"></i><strong>surface-card</strong><br><span class="mono">#1E1A15</span></div>
+        <div class="swatch"><i style="background:#27221C"></i><strong>surface-subtle</strong><br><span class="mono">#27221C</span></div>
+        <div class="swatch"><i style="background:#F9F2E6"></i><strong>text-primary</strong><br><span class="mono">#F9F2E6</span></div>
+        <div class="swatch"><i style="background:#B5AA99"></i><strong>text-muted</strong><br><span class="mono">#B5AA99</span></div>
+        <div class="swatch"><i style="background:#9C8D78"></i><strong>border kontrol</strong><br><span class="mono">#9C8D78</span></div>
+        <div class="swatch"><i style="background:#B93E1C"></i><strong>brand solid default</strong><br><span class="mono">#B93E1C</span></div>
+        <div class="swatch"><i style="background:#F3B69E"></i><strong>brand ink</strong><br><span class="mono">#F3B69E</span></div>
+        <div class="swatch"><i style="background:#3A1D13"></i><strong>brand soft</strong><br><span class="mono">#3A1D13</span></div>
+      </div>
+      <p class="page-note mt-3" style="margin-bottom:0">Kontras: text-primary di surface-bg = 16.91:1; text-muted di surface-card = 7.56:1; putih di brand solid = 5.57:1; brand ink di surface-card = 9.88:1; border kontrol di surface-bg = 5.82:1.</p>
+    </section>
+
+    <section class="card mt-4" data-surface="backoffice" data-theme="dark">
+      <h2 class="card-title">Backoffice tokens (mode gelap)</h2>
+      <div class="swatch-grid">
+        <div class="swatch"><i style="background:#0F1512"></i><strong>surface-bg</strong><br><span class="mono">#0F1512</span></div>
+        <div class="swatch"><i style="background:#161F1B"></i><strong>surface-card</strong><br><span class="mono">#161F1B</span></div>
+        <div class="swatch"><i style="background:#1E2A24"></i><strong>surface-subtle</strong><br><span class="mono">#1E2A24</span></div>
+        <div class="swatch"><i style="background:#F0F5F1"></i><strong>text-primary</strong><br><span class="mono">#F0F5F1</span></div>
+        <div class="swatch"><i style="background:#A6B6AD"></i><strong>text-muted</strong><br><span class="mono">#A6B6AD</span></div>
+        <div class="swatch"><i style="background:#869B90"></i><strong>border kontrol</strong><br><span class="mono">#869B90</span></div>
+        <div class="swatch"><i style="background:#1D7B5C"></i><strong>accent</strong><br><span class="mono">#1D7B5C</span></div>
+        <div class="swatch"><i style="background:#A8D8C2"></i><strong>accent ink</strong><br><span class="mono">#A8D8C2</span></div>
+        <div class="swatch"><i style="background:#0B110E"></i><strong>sidebar</strong><br><span class="mono">#0B110E</span></div>
+      </div>
+      <p class="page-note mt-3" style="margin-bottom:0">Kontras: text-primary di surface-bg = 16.75:1; text-muted di surface-card = 7.96:1; putih di accent = 5.20:1; accent ink di surface-card = 10.65:1; border kontrol di surface-bg = 6.25:1.</p>
     </section>
 
     <section class="card mt-4" data-surface="storefront">
@@ -132,11 +164,13 @@
 
     <section class="card mt-4">
       <h2 class="card-title">Motif NOTA</h2>
-      <p class="small muted">Garis putus-putus memisahkan harga menu dan fee jastip di kartu menu, ringkasan, receipt, dan tracking. Nomor order, receipt, dan resi memakai JetBrains Mono. Warna status selalu disertai label dan ikon.</p>
+      <p class="small muted">Garis putus-putus memisahkan harga menu dan fee jastip di kartu menu, ringkasan, receipt, dan tracking. Nomor order, receipt, dan resi memakai JetBrains Mono. Warna status selalu disertai label dan ikon. Mode gelap memakai token permukaan terpisah, bukan inversi paksa, dengan receipt PNG dan QRIS tetap di kanvas terang agar dapat dicetak dan dipindai.</p>
       <div class="row wrap">
         <a class="btn primary" href="storefront-catalog.html">Contoh storefront</a>
+        <a class="btn secondary" href="storefront-catalog-dark.html">Storefront gelap</a>
         <a class="btn secondary" href="receipt-template.html">Lihat receipt</a>
         <a class="btn secondary" href="admin-dashboard.html">Contoh backoffice</a>
+        <a class="btn secondary" href="admin-dashboard-dark.html">Backoffice gelap</a>
       </div>
     </section>
   </div>

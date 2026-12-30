@@ -36,6 +36,27 @@ body.mockup {
   overflow-x: hidden;
 }
 
+body.mockup-dark {
+  background: #0A0E0C;
+  color: #F0F5F1;
+}
+
+body.mockup-dark .mockup-bar {
+  background: #070A08;
+  border-bottom: 1px solid #22332B;
+}
+
+body.mockup-dark .phone-frame {
+  background: #14110D;
+  border-color: #2C3B34;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+body.mockup-dark .phone-frame > .frame-label {
+  background: #070A08;
+  color: #E7EFEA;
+}
+
 button,
 input,
 select,
@@ -224,6 +245,10 @@ p {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
+}
+
+.sf-brandline > div {
   min-width: 0;
 }
 
@@ -459,8 +484,8 @@ p {
   align-items: center;
   justify-content: center;
   aspect-ratio: 4 / 3;
-  background: var(--paper-200);
-  color: var(--ink-600);
+  background: var(--surface-media);
+  color: var(--text-muted);
   font-size: 12px;
   font-weight: 600;
   text-align: center;
@@ -468,7 +493,7 @@ p {
 }
 
 .menu-media.alt {
-  background: var(--paper-100);
+  background: var(--surface-media-alt);
 }
 
 .menu-media img {
@@ -632,7 +657,7 @@ p {
 
 .btn.outline-danger {
   background: var(--surface-card);
-  border-color: var(--danger-solid);
+  border-color: currentColor;
   color: var(--danger-fg);
 }
 
@@ -900,45 +925,45 @@ p {
 }
 
 .status.waiting {
-  background: var(--warning-bg);
-  border-color: var(--warning-border);
-  color: var(--warning-fg);
+  background: var(--status-waiting-bg);
+  border-color: var(--status-waiting-border);
+  color: var(--status-waiting-fg);
 }
 
 .status.verified {
-  background: var(--info-bg);
-  border-color: var(--info-border);
-  color: var(--info-fg);
+  background: var(--status-verified-bg);
+  border-color: var(--status-verified-border);
+  color: var(--status-verified-fg);
 }
 
 .status.ready {
-  background: var(--daun-50);
-  border-color: var(--daun-200);
-  color: var(--daun-700);
+  background: var(--status-ready-bg);
+  border-color: var(--status-ready-border);
+  color: var(--status-ready-fg);
 }
 
 .status.process {
-  background: var(--process-bg);
-  border-color: var(--process-border);
-  color: var(--process-fg);
+  background: var(--status-processing-bg);
+  border-color: var(--status-processing-border);
+  color: var(--status-processing-fg);
 }
 
 .status.proof {
-  background: var(--sambal-50);
-  border-color: var(--sambal-200);
-  color: var(--sambal-700);
+  background: var(--status-proof-bg);
+  border-color: var(--status-proof-border);
+  color: var(--status-proof-fg);
 }
 
 .status.completed {
-  background: var(--success-bg);
-  border-color: var(--success-border);
-  color: var(--success-fg);
+  background: var(--status-completed-bg);
+  border-color: var(--status-completed-border);
+  color: var(--status-completed-fg);
 }
 
 .status.failed {
-  background: var(--danger-bg);
-  border-color: var(--danger-border);
-  color: var(--danger-fg);
+  background: var(--status-failed-bg);
+  border-color: var(--status-failed-border);
+  color: var(--status-failed-fg);
 }
 
 .callout {
@@ -1085,10 +1110,11 @@ p {
   max-width: 100%;
   aspect-ratio: 1;
   padding: 12px;
-  border: 1px solid var(--surface-border-control);
+  border: 1px solid #8C7D66;
   border-radius: 12px;
-  background: var(--surface-card);
-  color: var(--text-muted);
+  /* QRIS must stay on white in both themes so it can be scanned. */
+  background: #FFFFFF;
+  color: #4B544E;
   font-size: 12px;
   text-align: center;
 }
@@ -1589,8 +1615,8 @@ p {
 }
 
 .queue-item .q-count.attention {
-  background: var(--sambal-50);
-  color: var(--sambal-700);
+  background: var(--status-proof-bg);
+  color: var(--status-proof-fg);
 }
 
 .queue-item .q-count.warning {

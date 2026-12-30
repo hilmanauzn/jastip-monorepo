@@ -1,5 +1,5 @@
 /**
- * Jastip Design System "NOTA" v3.0
+ * Jastip Design System "NOTA" v3.1
  * Last Updated: 2026-12-30
  *
  * Two surfaces, one neutral core:
@@ -222,6 +222,8 @@ export const semanticColors = {
     background: colors.paper[50],
     surface: colors.white,
     subtle: colors.paper[100],
+    media: colors.paper[200],
+    mediaAlt: colors.paper[100],
     border: '#EBE2D2',
     borderStrong: '#D9CBB5',
     controlBorder: '#8C7D66', // 3.82:1 on paper, 4.01:1 on white
@@ -235,14 +237,19 @@ export const semanticColors = {
       soft: colors.sambal[50],
       ink: colors.sambal[700],
     },
-    accent: colors.sambal[700],
+    accent: colors.sambal[600],
+    accentHover: colors.sambal[700],
     accentContrast: colors.white,
+    accentSoft: colors.sambal[50],
+    accentInk: colors.sambal[700],
     focusRing: colors.sambal[700],
   },
   backoffice: {
     background: '#F2F5F3',
     surface: colors.white,
     subtle: colors.ink[50],
+    media: colors.ink[100],
+    mediaAlt: colors.ink[50],
     border: '#D6DFD9',
     borderStrong: '#B9C6BF',
     controlBorder: '#7A877F', // 3.42:1 on backoffice background, 3.75:1 on white
@@ -318,6 +325,78 @@ export const semanticColors = {
     },
   },
 } as const;
+
+export const darkStatusColors = {
+  WAITING_PAYMENT: { bg: '#3B2C0C', border: '#6E5317', fg: '#FFD98A' },
+  PAYMENT_VERIFIED: { bg: '#103041', border: '#24566F', fg: '#9FD6F2' },
+  READY_TO_PROCESS: { bg: '#113A2A', border: '#24644B', fg: '#9FE0C2' },
+  IN_PROCESS: { bg: '#27312C', border: '#46564E', fg: '#DCE6E0' },
+  PURCHASE_PROOF_UPLOADED: { bg: '#422015', border: '#7A3E2B', fg: '#F7B8A0' },
+  COMPLETED: { bg: '#113A25', border: '#23653E', fg: '#A6E0B8' },
+  FAILED_EXPIRED: { bg: '#431A16', border: '#7C322B', fg: '#F8B7B1' },
+} as const;
+
+export const darkSemanticColors = {
+  storefront: {
+    background: '#14110D',
+    surface: '#1E1A15',
+    subtle: '#27221C',
+    media: '#2B231A',
+    mediaAlt: '#241D16',
+    border: '#3A332A',
+    borderStrong: '#52483B',
+    controlBorder: '#9C8D78', // 5.82:1 on dark background, 5.35:1 on dark card
+    textPrimary: '#F9F2E6',
+    textSecondary: '#D6CCBD',
+    textMuted: '#B5AA99', // 8.22:1 on dark background, 7.56:1 on dark card
+    placeholder: '#A79B8A', // 6.34:1 on dark card
+    tenantBrand: {
+      solid: '#B93E1C',
+      hover: '#C64A24',
+      soft: '#3A1D13',
+      ink: '#F3B69E',
+    },
+    accent: '#B93E1C',
+    accentHover: '#C64A24',
+    accentContrast: colors.white,
+    accentSoft: '#3A1D13',
+    accentInk: '#F3B69E',
+    focusRing: '#F3B69E',
+  },
+  backoffice: {
+    background: '#0F1512',
+    surface: '#161F1B',
+    subtle: '#1E2A24',
+    media: '#1E2A24',
+    mediaAlt: '#17211C',
+    border: '#2C3B34',
+    borderStrong: '#40544A',
+    controlBorder: '#869B90', // 6.25:1 on dark background, 5.70:1 on dark card
+    textPrimary: '#F0F5F1',
+    textSecondary: '#C5D2CB',
+    textMuted: '#A6B6AD', // 8.73:1 on dark background, 7.96:1 on dark card
+    placeholder: '#93A59B', // 6.50:1 on dark card
+    accent: '#1D7B5C',
+    accentHover: '#228563',
+    accentContrast: colors.white,
+    accentSoft: '#123125',
+    accentInk: '#A8D8C2',
+    focusRing: '#A8D8C2',
+    sidebar: {
+      background: '#0B110E',
+      text: '#E7EFEA',
+      muted: '#A7B8AF',
+      active: '#1E3A2F',
+      hover: '#14261F',
+      border: '#22332B',
+      focus: '#B7E4D0',
+    },
+  },
+  status: darkStatusColors,
+} as const;
+
+export const themeNames = ['light', 'dark'] as const;
+export type ThemeName = (typeof themeNames)[number];
 
 export const statusOrder = [
   'WAITING_PAYMENT',
@@ -426,16 +505,23 @@ export const contrastRatio = (foreground: string, background: string) => {
 
 /**
  * Tenant `primary_color` is free-form from settings. Never trust it as a
- * button background or link text until it passes AA against white and paper:
- * - darken toward ink until white text reaches 4.5:1;
- * - derive ink text by darkening toward ink until paper reaches 4.5:1;
- * - keep tints as a 10% mix on white for soft backgrounds.
+ * button background or link text until it passes AA against the active surface:
+ * - light: darken toward ink until white text reaches 4.5:1; derive link text
+ *   by darkening until paper reaches 4.5:1; keep tints as a 10% mix on white.
+ * - dark: keep white text >= 4.5:1 (and keep the solid accent >= 3:1 against the
+ *   dark card when possible); derive link text by lightening toward white until
+ *   dark card reaches 7:1 so soft tints keep a 4.5:1 margin; keep tints as an
+ *   18% mix on the dark card.
  */
-export const resolveTenantBrand = (inputHex?: string | null): ResolvedTenantBrand => {
+export const resolveTenantBrand = (
+  inputHex?: string | null,
+  theme: ThemeName = 'light',
+): ResolvedTenantBrand => {
   const base = parseHex(inputHex ?? brandDefaults.fallback);
   const ink = parseHex(colors.ink[950]);
   const white = parseHex(colors.white);
   const paper = parseHex(colors.paper[50]);
+  const darkCard = parseHex(darkSemanticColors.storefront.surface);
 
   let solid = base;
   for (let step = 0; step <= 10; step += 1) {
@@ -444,6 +530,44 @@ export const resolveTenantBrand = (inputHex?: string | null): ResolvedTenantBran
       solid = candidate;
       break;
     }
+  }
+
+  if (theme === 'dark') {
+    if (contrastRatio(toHex(solid), toHex(darkCard)) < 3) {
+      for (let step = 1; step <= 20; step += 1) {
+        const candidate = mix(solid, white, step * 0.04);
+        if (
+          contrastRatio(toHex(candidate), '#FFFFFF') >= 4.5 &&
+          contrastRatio(toHex(candidate), toHex(darkCard)) >= 3
+        ) {
+          solid = candidate;
+          break;
+        }
+      }
+    }
+
+    let inkColor = solid;
+    for (let step = 1; step <= 20; step += 1) {
+      const candidate = mix(base, white, step * 0.05);
+      if (contrastRatio(toHex(candidate), toHex(darkCard)) >= 7) {
+        inkColor = candidate;
+        break;
+      }
+    }
+
+    let hover = mix(solid, white, 0.08);
+    if (contrastRatio(toHex(hover), '#FFFFFF') < 4.5) {
+      hover = mix(solid, ink, 0.18);
+    }
+    const soft = mix(base, darkCard, 0.82);
+
+    return {
+      solid: toHex(solid),
+      hover: toHex(hover),
+      soft: toHex(soft),
+      ink: toHex(inkColor),
+      onSolid: '#FFFFFF',
+    };
   }
 
   let inkColor = solid;
@@ -469,8 +593,9 @@ export const resolveTenantBrand = (inputHex?: string | null): ResolvedTenantBran
 
 export const designSystem = {
   name: 'NOTA',
-  version: '3.0',
+  version: '3.1',
   updated: '2026-12-30',
+  themes: themeNames,
   dials: { energy: 2, rhythm: 2, motion: 1 },
 } as const;
 
@@ -485,6 +610,9 @@ export default {
   touchTargets,
   zIndex,
   semanticColors,
+  darkSemanticColors,
+  darkStatusColors,
+  themeNames,
   statusOrder,
   paymentStatus,
   componentDefaults,

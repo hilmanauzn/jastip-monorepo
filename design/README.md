@@ -1,6 +1,6 @@
 # Desain Konsep Baru: Platform Jastip Multi-Tenant White-Label
 
-**Status**: Draft desain konsep baru, menunggu review Bos
+**Status**: Disetujui Bos (i13). `/admin/reports` masuk MVP (i14), dark mode wajib MVP (i15)
 **Tanggal**: 2026-12-30
 **Pemilik**: designer
 **Induk**: [`PRD.md`](../PRD.md), [`docs/PAGES.md`](../docs/PAGES.md)
@@ -13,11 +13,12 @@ white-label. Desain dan artefak konsep lama POS resto tidak dipakai ulang.
 
 | Path | Isi |
 |---|---|
-| `DESIGN.md` (root repo) | Arah desain, token warna, tipografi, spacing, radius, elevasi, komponen, shell per peran, aksesibilitas, dan asumsi |
-| `packages/ui/src/design-system/tokens.css` | CSS custom properties untuk `data-surface="storefront"` dan `data-surface="backoffice"` |
-| `packages/ui/src/design-system/tokens.ts` | Token TypeScript, label status, dan `resolveTenantBrand()` untuk warna tenant |
-| `design/mockups/index.html` | Galeri semua layar |
-| `design/mockups/design-system.html` | Spesimen token, tipografi, tombol, form, status, dan contoh pemisahan harga |
+| `DESIGN.md` (root repo) | Arah desain, token terang dan gelap, tipografi, spacing, radius, elevasi, komponen, shell per peran, aksesibilitas, dan keputusan desain |
+| `packages/ui/src/design-system/tokens.css` | CSS custom properties terang dan gelap untuk `data-surface="storefront"` dan `data-surface="backoffice"` |
+| `packages/ui/src/design-system/tokens.ts` | Token TypeScript terang dan gelap, label status, dan `resolveTenantBrand(hex, theme)` untuk warna tenant |
+| `design/mockups/index.html` | Galeri semua layar, termasuk grup Mode Gelap |
+| `design/mockups/design-system.html` | Spesimen token terang dan gelap, tipografi, tombol, form, status, dan contoh pemisahan harga |
+| `design/mockups/*-dark.html` | Varian mode gelap untuk layar utama storefront, Admin Jastiper, Re-Jastiper, dan Super Admin |
 | `design/mockups/receipt-template.html` | Template receipt acuan 720px |
 | `design/mockups/receipt-sample.png` | Pratinjau receipt PNG (720x830) yang dipakai di mockup order dan tracking |
 | `design/mockups/mockup.css` | Stylesheet presentasi mockup, termasuk aturan mobile-first dan table reflow |
@@ -56,6 +57,11 @@ Catatan:
   dialog atau mengirim form ditampilkan sebagai state visual; navigasi utama dan
   dialog state ditautkan ke file mockup yang sesuai. Pemeriksaan klik-through
   penuh baru bisa dilakukan setelah aplikasi diimplementasikan.
+- Varian gelap ada di file `*-dark.html`. Setiap halaman memakai
+  `data-surface` + `data-theme="dark"` dan punya tautan "Versi terang" di bilah
+  mockup. Tombol ganti tema di header storefront dan topbar backoffice adalah
+  spesifikasi visual; perilaku toggle dijelaskan di `DESIGN.md` §1.3 dan §12.
+  Receipt PNG dan QRIS tetap di kanvas terang di kedua tema.
 - Flow utama yang dapat diklik antar file: katalog ke keranjang ke checkout ke
   order menunggu pembayaran; order terverifikasi ke tracking; admin ke detail
   order dan dialog aksi; Re-Jastiper ke pool dan detail; Super Admin ke detail
@@ -103,7 +109,7 @@ Catatan:
 | `admin-rejastipers.html` | `/admin/rejastipers` | AJ-15, AJ-18, A-06 | 4.5 | Daftar Re-Jastiper, assignment aktif, suspend/hapus ditolak bila assignment aktif, form undang/tambah akun baru atau yang sudah ada, kredensial diserahkan langsung |
 | `admin-qris.html` | `/admin/qris` | AJ-06 | 4.6 | QRIS aktif, ganti QRIS, catatan snapshot order lama, riwayat dan Aktifkan Kembali, tanpa generate QRIS otomatis |
 | `admin-settings.html` | `/admin/settings` | AJ-02, AJ-03, AJ-16 | 4.7 | Profil/branding, warna tenant, kontak WA, fee jastip flat per unit dengan contoh hitung, switch assign manual dan pool klaim, subdomain read-only |
-| `admin-reports.html` | `/admin/reports` (asumsi) | AJ-17 (Lanjutan) | Di luar §7, lihat D-01 | Laporan order selesai dan performa Re-Jastiper; ditandai asumsi desain, bukan route final |
+| `admin-reports.html` | `/admin/reports` | AJ-17 | MVP via D-01 | Laporan order selesai dan performa Re-Jastiper, filter periode dan Toko, ringkasan per Re-Jastiper dan menu terlaris |
 
 ### 3.4 Re-Jastiper
 
@@ -134,8 +140,24 @@ Catatan:
 
 | File | Isi | Trace |
 |---|---|---|
-| `design-system.html` | Token, tipografi, tombol, form, status, contoh pemisahan harga, motif NOTA | `DESIGN.md` §2-§6 |
-| `index.html` | Galeri semua layar | Dokumen ini |
+| `design-system.html` | Token terang dan gelap, tipografi, tombol, form, status, contoh pemisahan harga, motif NOTA | `DESIGN.md` §2-§6 |
+| `index.html` | Galeri semua layar, termasuk grup Mode Gelap | Dokumen ini |
+
+### 3.7 Varian Mode Gelap (wajib MVP, D-03)
+
+| File gelap | Pasangan terang | Route | Isi dan trace |
+|---|---|---|---|
+| `storefront-catalog-dark.html` | `storefront-catalog.html` | `/` | Katalog tenant, media gelap, harga menu + fee jastip terpisah (`C-01`-`C-04`) |
+| `storefront-cart-dark.html` | `storefront-cart.html` | `/cart` | Keranjang dan ringkasan (`C-04`) |
+| `storefront-checkout-dark.html` | `storefront-checkout.html` | `/checkout` | Checkout guest dan ringkasan (`C-05`, `C-06`) |
+| `storefront-track-verify-dark.html` | `storefront-track-verify.html` | `/track`, `/track/[trackingToken]` | Verifikasi tracking (`C-11`, `A-02`) |
+| `storefront-track-detail-dark.html` | `storefront-track-detail.html` | `/track/[trackingToken]` | Tracking detail, receipt terang, bukti pembelian (`C-11`-`C-13`, `A-07`) |
+| `admin-dashboard-dark.html` | `admin-dashboard.html` | `/admin/dashboard` | Dasbor dan antrean kerja Admin Jastiper (`AJ-01`, `AJ-07`, `AJ-16`) |
+| `admin-reports-dark.html` | `admin-reports.html` | `/admin/reports` | Laporan Admin Jastiper MVP (`AJ-17`, D-01) |
+| `rejastiper-dashboard-dark.html` | `rejastiper-dashboard.html` | `/rejastiper/dashboard` | Dasbor Re-Jastiper (`RJ-01`-`RJ-03`) |
+| `rejastiper-pool-dark.html` | `rejastiper-pool.html` | `/rejastiper/pool` | Pool order Re-Jastiper (`RJ-04`, `RJ-05`) |
+| `super-admin-dashboard-dark.html` | `super-admin-dashboard.html` | `/super-admin/dashboard` | Dasbor Super Admin (`SA-08`, `SA-09`) |
+| `super-admin-monitoring-dark.html` | `super-admin-monitoring.html` | `/super-admin/monitoring` | Monitoring read-only Super Admin (`SA-08`-`SA-10`) |
 
 ## 4. Cakupan State
 
@@ -161,8 +183,14 @@ Catatan:
   menjadi satu-satunya pembeda.
 - Storefront memakai `data-surface="storefront"`; backoffice memakai
   `data-surface="backoffice"`. Warna brand tenant tidak dipakai di backoffice.
-- Warna tenant diolah `resolveTenantBrand()` sebelum dipakai untuk tombol atau
-  tautan agar kontras AA terjaga.
+- Warna tenant diolah `resolveTenantBrand(primary_color, theme)` sebelum dipakai
+  untuk tombol atau tautan agar kontras AA terjaga di tema terang dan gelap.
+- Tema gelap dipasang lewat `data-theme="dark"` pada `data-surface`; setiap
+  permukaan punya token gelap sendiri di `tokens.css` dan `tokens.ts`. Tema gelap
+  bukan inversi paksa. Toggle tema ada di header storefront dan topbar backoffice;
+  preferensi awal mengikuti `prefers-color-scheme`.
+- Receipt PNG memakai template terang yang sama di kedua tema, dan QRIS selalu
+  tampil di kanvas putih agar dapat dipindai.
 - Di bawah 768px, tabel berubah menjadi kartu label-nilai. Halaman tidak boleh
   punya overflow horizontal.
 - Target sentuh kontrol minimal 44px, baseline utama 48px. Bar sticky dan bottom
@@ -171,20 +199,24 @@ Catatan:
   klaim. Bukti bayar dan bukti pembelian tidak pernah tampil di monitoring Super
   Admin.
 
-## 6. Asumsi dan Pertanyaan yang Perlu Dikonfirmasi
+## 6. Keputusan dan Asumsi yang Sudah Disetujui
 
-| ID | Jenis | Isi | Rekomendasi |
+Tidak ada pertanyaan terbuka. Keputusan Bos (i13, i14, i15, 2026-12-30):
+desain NOTA + mockup disetujui; D-02 sampai D-09 disetujui; `/admin/reports`
+masuk MVP; dark mode wajib MVP.
+
+| ID | Status | Isi | Tindak lanjut |
 |---|---|---|---|
-| D-01 | ASUMSI | Route `/admin/reports` diminta di brief ("laporan"), tetapi belum ada di `docs/PAGES.md` §7. PRD AJ-17 berstatus Lanjutan. | Konfirmasi PM apakah route masuk MVP atau ditunda. Mockup sudah ditandai asumsi. |
-| D-02 | ASUMSI | Storefront memakai header ringkas + bar keranjang sticky, tanpa bottom tab bar. | Setujui; menghindari bentrok dengan CTA checkout dan bar keranjang. |
-| D-03 | ASUMSI | Tema MVP hanya terang. Belum ada dark mode. | Konfirmasi keputusan produk. Jika dark mode wajib, perlu token permukaan gelap terpisah. |
-| D-04 | ASUMSI | `primary_color` tenant diolah `resolveTenantBrand()` agar kontras AA. | Setujui; warna mentah tetap disimpan di tenant. |
-| D-05 | ASUMSI | Font Plus Jakarta Sans dan JetBrains Mono dimuat lewat `next/font/google`; mockup memakai WOFF2 lokal OFL. | Setujui. |
-| D-06 | ASUMSI | Receipt PNG memakai kanvas acuan 720px dengan tata letak struk. | Selaraskan dengan `PrintReceipt`/`ReceiptPreview` saat implementasi render. |
-| D-07 | ASUMSI | Custom domain di Super Admin read-only dan ditandai belum tersedia di MVP. | Mengikuti PRD SA-11 dan API §7.1. |
-| D-08 | ASUMSI | Data pool Re-Jastiper hanya ringkasan item, catatan, waktu; tanpa nama/HP/alamat customer. | Default aman; konfirmasi bila tenant butuh info area publik. |
-| D-09 | ASUMSI | Laporan performa hanya ringkasan order dan per Re-Jastiper (jika D-01 disetujui). | Scope lanjutan, bukan penghalang MVP. |
-| D-10 | KEPUTUSAN | Apakah mockup dan token NOTA disetujui sebagai dasar implementasi `packages/ui` dan storefront/dashboard baru. | Perlu review Bos sebelum programmer mereset UI. |
+| D-01 | DIPUTUSKAN (i14) | `/admin/reports` masuk MVP meski belum ada di `docs/PAGES.md` §7. | Tanda asumsi dihapus; route ada di katalog MVP dan traceability `AJ-17`. |
+| D-02 | DISETUJUI | Storefront memakai header ringkas + bar keranjang sticky, tanpa bottom tab bar. | Dipertahankan. |
+| D-03 | DIPUTUSKAN (i15) | Dark mode wajib di MVP untuk storefront dan backoffice. | Token gelap lengkap di `tokens.ts`/`tokens.css`, aturan di `DESIGN.md`, 11 mockup varian gelap. |
+| D-04 | DISETUJUI | `primary_color` tenant diolah `resolveTenantBrand(hex, theme)`. | Algoritma terang dan gelap ada di `tokens.ts`. |
+| D-05 | DISETUJUI | Font dimuat lewat `next/font/google`; mockup memakai WOFF2 lokal OFL. | Dipertahankan. |
+| D-06 | DISETUJUI | Receipt PNG memakai kanvas acuan 720px dengan tata letak struk. | Diselaraskan saat implementasi render. |
+| D-07 | DISETUJUI | Custom domain di Super Admin read-only dan ditandai belum tersedia di MVP. | Dipertahankan. |
+| D-08 | DISETUJUI | Data pool Re-Jastiper hanya ringkasan item, catatan, waktu; tanpa nama/HP/alamat customer. | Dipertahankan. |
+| D-09 | DISETUJUI | Laporan Admin Jastiper berisi ringkasan order dan performa Re-Jastiper. | Ikut masuk MVP bersama D-01. |
+| D-10 | DISETUJUI (i13) | NOTA dan mockup menjadi dasar implementasi `packages/ui`, storefront, dan dashboard baru. | Implementasi mengikuti token dan aturan desain. |
 
 ## 7. Hasil Pemeriksaan Terakhir
 
@@ -192,17 +224,20 @@ Perintah: `node design/check.mjs`.
 
 Hasil yang diharapkan dan sudah dijalankan sebelum commit:
 
-- Kontrak `tokens.ts`: 7 status order, label PRD, 13 pasangan kontras teks/aksi,
-  dan `resolveTenantBrand()` untuk 6 input warna lulus.
-- `tokens.css`: 17 pasangan kontras permukaan dan 7 pasangan status lulus; border
-  kontrol minimal 3:1.
-- 44 file HTML mockup diperiksa: doctype, `lang="id"`, title, viewport, tanpa
-  script, tanpa zoom lock, gambar memiliki dimensi, semua link dan anchor lokal
-  resolve.
-- Pemeriksaan Chromium pada 390px dan 1280px untuk 44 halaman: tidak ada overflow
-  horizontal, tidak ada gambar rusak, tidak ada error console, target sentuh
-  kontrol mobile minimal 44px.
+- Kontrak `tokens.ts`: 7 status order, label PRD, 13 pasangan kontras terang,
+  18 pasangan kontras gelap, 7 status terang, 7 status gelap, dan
+  `resolveTenantBrand()` mode terang/gelap untuk 6 input warna lulus.
+- `tokens.css`: 55 pasangan kontras permukaan/status terang dan gelap lulus,
+  24 pasangan sinkronisasi `tokens.ts` dan `tokens.css` lulus; border kontrol
+  minimal 3:1 di kedua tema.
+- 55 file HTML mockup diperiksa: doctype, `lang="id"`, title, viewport, tanpa
+  script, tanpa zoom lock, gambar memiliki dimensi, 987 link dan anchor lokal
+  resolve; 11 varian gelap wajib ada dan memakai `data-theme="dark"`.
+- Pemeriksaan Chromium pada 390px dan 1280px untuk 55 halaman (110 pemeriksaan):
+  tidak ada overflow horizontal, tidak ada gambar rusak, tidak ada error console,
+  target sentuh kontrol mobile minimal 44px.
 - Tidak ada em dash di dokumen dan artefak desain yang ditulis.
+- Inspeksi screenshot Chromium dilakukan untuk layar kunci terang dan gelap.
 
 Jika ada perubahan setelah commit ini, jalankan ulang `node design/check.mjs` dan
 `node design/tools/render-receipt.mjs`.
