@@ -6,6 +6,16 @@ const PACKAGES = ['packages/shared-types', 'packages/auth', 'packages/api-client
 
 /** Build shared packages, typecheck the backend, and run Next production builds. */
 export async function runBuild(reporter) {
+  const shared = path.join(ROOT, 'packages/shared-types');
+  const generated = await run(binPath('prisma', shared), ['generate', '--schema', 'prisma/schema.prisma'], {
+    cwd: shared,
+    timeout: 90_000,
+    env: { DATABASE_URL: 'postgresql://localhost:5432/harness' },
+  });
+  if (generated.code !== 0) {
+    throw new Error(`build: generate Prisma client (packages/shared-types/prisma/schema.prisma) failed (${generated.code}): ${firstError(generated)}`);
+  }
+
   for (const pkg of PACKAGES) {
     const dir = path.join(ROOT, pkg);
     const tsc = binPath('tsc', dir);
