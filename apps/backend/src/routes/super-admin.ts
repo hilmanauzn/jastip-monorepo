@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
 import { hashPassword, normalizeEmail, normalizePhone, validateTenantSlug } from '@jastip/auth';
 import { ORDER_STATUSES } from '@jastip/shared-types';
-import { prisma } from '../lib/prisma';
+import { changeMembershipStatus, prisma } from '../lib/prisma';
 import {
   asyncHandler,
   badRequest,
@@ -380,23 +380,7 @@ superAdminRouter.patch(
   asyncHandler(async (req, res) => {
     const { id, membershipId } = (req as RequestContext).params;
     const body = parse(z.object({ status: z.enum(['ACTIVE', 'SUSPENDED', 'REMOVED']) }), req.body);
-    const membership = await prisma.tenantMembership.findFirst({
-      where: { id: membershipId, tenantId: id },
-    });
-    if (!membership) throw notFound('Membership tidak ditemukan');
-    if (body.status !== 'ACTIVE') {
-      const activeAssignments = await prisma.assignment.count({
-        where: { tenantId: id, assigneeUserId: membership.userId, status: 'ACTIVE' },
-      });
-      if (activeAssignments > 0) {
-        throw conflict('Membership masih memiliki assignment aktif', 'ACTIVE_ASSIGNMENTS');
-      }
-    }
-    const updated = await prisma.tenantMembership.update({
-      where: { id: membership.id },
-      data: { status: body.status, removedAt: body.status === 'REMOVED' ? new Date() : null },
-      include: { user: { select: { id: true, name: true, email: true, phone: true, status: true } } },
-    });
+    const updated = await changeMembershipStatus({ id: membershipId, tenantId: id }, body.status);
     ok(res, serializeMembership(updated));
   })
 );

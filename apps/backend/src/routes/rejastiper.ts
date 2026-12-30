@@ -1,6 +1,6 @@
 import { Router, type Router as RouterType } from 'express';
 import type { Prisma } from '@prisma/client';
-import { lockOrder, prisma } from '../lib/prisma';
+import { lockAssignee, lockOrder, prisma } from '../lib/prisma';
 import { AppError, asyncHandler, conflict, forbidden, notFound, ok } from '../lib/http';
 import { requireMembership, type RequestContext, type StaffContext } from '../lib/context';
 import { assertAllowedImage, extractSingleFile, parseUpload, readPrivateFile, savePrivateFile } from '../lib/upload';
@@ -117,6 +117,7 @@ rejastiperRouter.post(
     const { orderId } = (req as RequestContext).params;
 
     const detail = await inTx(async (tx) => {
+      await lockAssignee(tx, staff.tenantId, staff.user.id, 'RE_JASTIPER');
       await lockOrder(tx, staff.tenantId, orderId);
       const order = await tx.order.findFirst({ where: { id: orderId, tenantId: staff.tenantId } });
       if (!order) throw notFound('Order tidak ditemukan');

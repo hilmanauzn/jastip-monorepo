@@ -1298,6 +1298,26 @@ export async function runApi(reporter, { keep = false } = {}) {
         final.assignments[0].source === (claim.status === 201 ? 'POOL_CLAIM' : 'MANUAL_ASSIGN'), detail: `claim=${claim.status} assign=${assign.status}` };
     });
 
+    test('membership: suspend dan assign paralel tidak menyisakan pelaksana nonaktif', async () => {
+      const token = ctx.demoAdmin.token;
+      const members = await request('GET', '/api/admin/members?role=RE_JASTIPER', { token });
+      const member = need(members.json.data.find(m => m.user?.name === 'Pelaksana Awal'), 'Pelaksana Awal');
+      const path = `/api/admin/orders/${ctx.order4.orderId}`;
+      const order = (await request('GET', path, { token })).json.data;
+      const expectedAssignmentId = order.assignments.find(a => a.status === 'ACTIVE').id;
+      const change = status => request('PATCH', `/api/admin/members/${member.id}`, { token, body: { status } });
+      const assign = () => request('POST', `${path}/assign`, { token, body: { assigneeUserId: member.userId, expectedAssignmentId } });
+      const [suspend, assigned] = await Promise.all([change('SUSPENDED'), assign()]);
+      const after = (await request('GET', path, { token })).json.data;
+      const active = after.assignments.filter(a => a.status === 'ACTIVE');
+      const current = (await request('GET', '/api/admin/members', { token })).json.data.find(m => m.id === member.id);
+      const won = assigned.status === 200;
+      const ok = active.length === 1 && (won
+        ? suspend.status === 409 && current.status === 'ACTIVE' && active[0].assignee.id === member.userId && (await change('REMOVED')).status === 409
+        : suspend.status === 200 && assigned.status === 400 && current.status === 'SUSPENDED' && active[0].id === expectedAssignmentId && (await assign()).status === 400);
+      return { ok, detail: `suspend=${suspend.status} assign=${assigned.status}` };
+    });
+
     test('membership: undangan lintas tenant, HP anggota, suspend lokal tanpa status global', async () => {
       const token = ctx.tenantAdmin.token;
       const invited = await request('POST', '/api/admin/rejastipers', { token, body: { email: REJ_EMAIL } });

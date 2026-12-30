@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
 import { hashPassword, normalizeEmail, normalizePhone } from '@jastip/auth';
 import { ORDER_STATUSES } from '@jastip/shared-types';
-import { lockOrder, prisma } from '../lib/prisma';
+import { changeMembershipStatus, lockAssignee, lockOrder, prisma } from '../lib/prisma';
 import {
   AppError,
   asyncHandler,
@@ -287,26 +287,9 @@ adminRouter.patch(
     const staff = staffOf(req as RequestContext);
     const body = parse(patchMemberSchema, req.body);
     const { membershipId } = (req as RequestContext).params;
-    const membership = await prisma.tenantMembership.findFirst({
-      where: { id: membershipId, tenantId: staff.tenantId, role: 'RE_JASTIPER' },
-    });
-    if (!membership) throw notFound('Membership Re-Jastiper tidak ditemukan');
-    if (body.status !== 'ACTIVE') {
-      const activeAssignments = await prisma.assignment.count({
-        where: { tenantId: staff.tenantId, assigneeUserId: membership.userId, status: 'ACTIVE' },
-      });
-      if (activeAssignments > 0) {
-        throw conflict('Re-Jastiper masih memiliki assignment aktif', 'ACTIVE_ASSIGNMENTS');
-      }
-    }
-    const updated = await prisma.tenantMembership.update({
-      where: { id: membership.id },
-      data: {
-        status: body.status,
-        removedAt: body.status === 'REMOVED' ? new Date() : null,
-      },
-      include: { user: { select: { id: true, name: true, email: true, phone: true } } },
-    });
+    const updated = await changeMembershipStatus(
+      { id: membershipId, tenantId: staff.tenantId, role: 'RE_JASTIPER' }, body.status
+    );
     ok(res, serializeMembership(updated));
   })
 );
@@ -992,23 +975,12 @@ adminRouter.post(
       throw conflict('Assign manual tidak diaktifkan untuk tenant ini', 'MANUAL_ASSIGN_DISABLED');
     }
     const detail = await inTx(async (tx) => {
+      const membership = await lockAssignee(tx, staff.tenantId, body.assigneeUserId, 'RE_JASTIPER');
       await lockOrder(tx, staff.tenantId, id);
       const order = await tx.order.findFirst({ where: { id, tenantId: staff.tenantId } });
       if (!order) throw notFound('Order tidak ditemukan');
       if (order.status !== 'READY_TO_PROCESS') {
         throw conflict('Order harus berstatus Siap Diproses', 'ORDER_INVALID_STATUS');
-      }
-      const membership = await tx.tenantMembership.findUnique({
-        where: { tenantId_userId: { tenantId: staff.tenantId, userId: body.assigneeUserId } },
-        include: { user: true },
-      });
-      if (
-        !membership ||
-        membership.status !== 'ACTIVE' ||
-        membership.role !== 'RE_JASTIPER' ||
-        membership.user.status !== 'ACTIVE'
-      ) {
-        throw badRequest('Assignee harus Re-Jastiper aktif di tenant ini');
       }
       const now = new Date();
       const active = await tx.assignment.findFirst({
@@ -1061,6 +1033,7 @@ adminRouter.post(
     const staff = staffOf(req as RequestContext);
     const { id } = (req as RequestContext).params;
     const detail = await inTx(async (tx) => {
+      await lockAssignee(tx, staff.tenantId, staff.user.id, 'ADMIN_JASTIPER');
       await lockOrder(tx, staff.tenantId, id);
       const order = await tx.order.findFirst({ where: { id, tenantId: staff.tenantId } });
       if (!order) throw notFound('Order tidak ditemukan');

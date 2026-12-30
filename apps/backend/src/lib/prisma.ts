@@ -1,5 +1,5 @@
 import { PrismaClient, type Prisma } from '@prisma/client';
-import { notFound } from './http';
+import { badRequest, conflict, notFound } from './http';
 
 // One PrismaClient per process (invariant #8).
 const globalForPrisma = globalThis as unknown as { __jastipPrisma?: PrismaClient };
@@ -10,6 +10,49 @@ export const prisma =
 
 if (process.env.NODE_ENV !== 'production') {
   globalForPrisma.__jastipPrisma = prisma;
+}
+
+export async function lockAssignee(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  userId: string,
+  role: 'ADMIN_JASTIPER' | 'RE_JASTIPER'
+) {
+  const where = { tenantId, userId, role, status: 'ACTIVE', user: { status: 'ACTIVE' } };
+  const { count } = await tx.tenantMembership.updateMany({ where, data: { updatedAt: new Date() } });
+  if (count !== 1) {
+    const message = 'Pelaksana tidak aktif di tenant ini';
+    if (role === 'RE_JASTIPER') throw badRequest(message, 'ASSIGNEE_INACTIVE');
+    throw conflict(message, 'ASSIGNEE_INACTIVE');
+  }
+  return tx.tenantMembership.findUniqueOrThrow({
+    where: { tenantId_userId: { tenantId, userId } },
+    select: { user: { select: { name: true } } },
+  });
+}
+
+export async function changeMembershipStatus(
+  where: { id: string; tenantId: string; role?: 'RE_JASTIPER' },
+  status: 'ACTIVE' | 'SUSPENDED' | 'REMOVED'
+) {
+  return prisma.$transaction(async (tx) => {
+    const { count } = await tx.tenantMembership.updateMany({
+      where, data: { status, removedAt: status === 'REMOVED' ? new Date() : null },
+    });
+    if (!count) throw notFound('Membership tidak ditemukan');
+    const membership = await tx.tenantMembership.findUniqueOrThrow({
+      where: { id: where.id, tenantId: where.tenantId },
+      include: { user: { select: { id: true, name: true, email: true, phone: true } } },
+    });
+    if (status !== 'ACTIVE') {
+      const active = await tx.assignment.findFirst({
+        where: { tenantId: where.tenantId, assigneeUserId: membership.userId, status: 'ACTIVE' },
+        select: { id: true },
+      });
+      if (active) throw conflict('Membership masih memiliki assignment aktif', 'ACTIVE_ASSIGNMENTS');
+    }
+    return membership;
+  });
 }
 
 export async function lockOrder(tx: Prisma.TransactionClient, tenantId: string, id: string) {
