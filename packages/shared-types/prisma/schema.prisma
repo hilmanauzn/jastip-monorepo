@@ -86,6 +86,7 @@ model User {
   phone        String?
   platformRole String    @default("MEMBER") @map("platform_role") // SUPER_ADMIN | MEMBER
   status       String    @default("ACTIVE") // ACTIVE | SUSPENDED
+  sessionVersion Int     @default(0) @map("session_version")
   lastLoginAt  DateTime? @map("last_login_at")
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")

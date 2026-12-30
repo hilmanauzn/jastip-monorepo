@@ -148,6 +148,7 @@ Akun staff platform. Role tenant tidak disimpan di sini, tetapi di
 | `phone` | text | Nullable, format E.164 |
 | `platform_role` | text | `SUPER_ADMIN` atau `MEMBER`; default `MEMBER` |
 | `status` | text | `ACTIVE`, `SUSPENDED`; default `ACTIVE` |
+| `session_version` | integer | Default 0. Bertambah saat suspend global atau perubahan role untuk mencabut token staff lama. |
 | `last_login_at` | timestamptz | Nullable |
 | `created_at` | timestamptz | Default now |
 | `updated_at` | timestamptz | Wajib |
@@ -540,7 +541,7 @@ Constraint:
 - Assignee wajib punya membership `ACTIVE` di tenant yang sama. Untuk
   `MANUAL_ASSIGN` dan `POOL_CLAIM`, role membership `RE_JASTIPER`. Untuk `SELF`,
   role membership `ADMIN_JASTIPER`.
-- Assign dan klaim hanya saat order `READY_TO_PROCESS`.
+- Klaim hanya saat `READY_TO_PROCESS`. Assign juga boleh untuk pemulihan `IN_PROCESS` sesuai API §7.3.
 - Reassign melepas assignment aktif lama menjadi `RELEASED` lalu membuat baru
   dalam satu transaksi.
 - Saat order `COMPLETED`, assignment aktif menjadi `COMPLETED`. Saat order

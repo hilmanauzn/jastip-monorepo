@@ -123,26 +123,16 @@ authRouter.post(
   asyncHandler(async (req, res) => {
     const token = bearerToken(req);
     if (!token) throw unauthorized();
-    let userId: string;
-    let platformRole: string;
-    try {
-      const selectClaims = await verifySelectTenantToken(token);
-      userId = selectClaims.userId;
-      platformRole = selectClaims.platformRole;
-    } catch {
-      try {
-        const accessClaims = await verifyStaffAccessToken(token);
-        userId = accessClaims.userId;
-        platformRole = accessClaims.platformRole;
-      } catch {
-        throw unauthorized('Token tidak valid');
-      }
-    }
-    if (platformRole === 'SUPER_ADMIN') throw forbidden('Super Admin tidak memilih tenant');
+    const claims = await verifySelectTenantToken(token).catch(() => verifyStaffAccessToken(token)).catch(() => {
+      throw unauthorized('Token tidak valid');
+    });
+    const { userId } = claims;
     const body = parse(selectTenantSchema, req.body);
-
     const user = await prisma.user.findUnique({ where: { id: userId } });
-    if (!user || user.status !== 'ACTIVE') throw unauthorized('Akun tidak aktif');
+    if (!user || user.status !== 'ACTIVE' || user.sessionVersion !== claims.sessionVersion || user.platformRole !== claims.platformRole) {
+      throw unauthorized('Sesi tidak valid');
+    }
+    if (user.platformRole !== 'MEMBER') throw forbidden('Super Admin tidak memilih tenant');
 
     const membership = await prisma.tenantMembership.findUnique({
       where: { tenantId_userId: { tenantId: body.tenantId, userId } },
@@ -193,15 +183,18 @@ authRouter.post(
       throw unauthorized('Refresh token tidak valid');
     }
     const user = await prisma.user.findUnique({ where: { id: claims.userId } });
-    if (!user || user.status !== 'ACTIVE') throw unauthorized('Akun tidak aktif');
+    if (!user || user.status !== 'ACTIVE' || user.sessionVersion !== claims.sessionVersion || user.platformRole !== claims.platformRole) {
+      throw unauthorized('Sesi tidak valid');
+    }
 
     let membership: { tenantId: string; role: string; tenant: { slug: string; status: string } } | null = null;
     if (claims.activeTenantId) {
+      if (user.platformRole !== 'MEMBER') throw unauthorized('Konteks tenant tidak valid');
       const found = await prisma.tenantMembership.findUnique({
         where: { tenantId_userId: { tenantId: claims.activeTenantId, userId: user.id } },
         include: { tenant: true },
       });
-      if (!found || found.status !== 'ACTIVE' || found.tenant.status !== 'ACTIVE') {
+      if (!found || found.status !== 'ACTIVE' || found.tenant.status !== 'ACTIVE' || found.role !== claims.membershipRole) {
         throw unauthorized('Membership tidak aktif');
       }
       membership = found;
@@ -243,12 +236,17 @@ authRouter.get(
       throw unauthorized('Token tidak valid');
     }
     const user = await prisma.user.findUnique({ where: { id: claims.userId } });
-    if (!user || user.status !== 'ACTIVE') throw unauthorized('Akun tidak aktif');
+    if (!user || user.status !== 'ACTIVE' || user.sessionVersion !== claims.sessionVersion || user.platformRole !== claims.platformRole) {
+      throw unauthorized('Sesi tidak valid');
+    }
     const memberships = await prisma.tenantMembership.findMany({
       where: { userId: user.id, status: 'ACTIVE', tenant: { status: 'ACTIVE' } },
       include: { tenant: true },
       orderBy: { createdAt: 'asc' },
     });
+    if (user.platformRole === 'MEMBER' && !memberships.some(m => m.tenantId === claims.activeTenantId && m.role === claims.membershipRole)) {
+      throw unauthorized('Membership tidak aktif');
+    }
     ok(res, {
       user: serializeStaffUser(user),
       activeContext: {

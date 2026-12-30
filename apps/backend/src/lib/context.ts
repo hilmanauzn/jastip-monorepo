@@ -91,11 +91,13 @@ export async function loadStaff(req: Request): Promise<StaffContext> {
   }
   const user = await prisma.user.findUnique({
     where: { id: claims.userId },
-    select: { id: true, email: true, name: true, platformRole: true, status: true },
+    select: { id: true, email: true, name: true, platformRole: true, status: true, sessionVersion: true },
   });
-  if (!user || user.status !== 'ACTIVE') throw unauthorized('Akun tidak aktif');
+  if (!user || user.status !== 'ACTIVE' || user.sessionVersion !== claims.sessionVersion || user.platformRole !== claims.platformRole) {
+    throw unauthorized('Sesi tidak valid');
+  }
 
-  if (!claims.activeTenantId || !claims.membershipRole) {
+  if (user.platformRole !== 'MEMBER' || !claims.activeTenantId || !claims.membershipRole) {
     throw forbidden('Token tidak memiliki tenant aktif');
   }
 
@@ -143,10 +145,12 @@ export async function requireSuperAdmin(req: Request, _res: Response, next: Next
     }
     const user = await prisma.user.findUnique({
       where: { id: claims.userId },
-      select: { id: true, email: true, name: true, platformRole: true, status: true },
+      select: { id: true, email: true, name: true, platformRole: true, status: true, sessionVersion: true },
     });
-    if (!user || user.status !== 'ACTIVE') throw unauthorized('Akun tidak aktif');
-    if (user.platformRole !== 'SUPER_ADMIN') throw forbidden('Khusus Super Admin');
+    if (!user || user.status !== 'ACTIVE' || user.sessionVersion !== claims.sessionVersion || user.platformRole !== claims.platformRole) {
+      throw unauthorized('Sesi tidak valid');
+    }
+    if (user.platformRole !== 'SUPER_ADMIN' || claims.activeTenantId || claims.membershipRole) throw forbidden('Khusus Super Admin');
     (req as RequestContext).staff = {
       claims,
       user,

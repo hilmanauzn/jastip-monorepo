@@ -59,6 +59,7 @@ async dan proses bisa mati.
 - Access token berlaku 15 menit. Refresh token berlaku 7 hari.
 - Access token staff berisi `userId`, `platformRole`, `activeTenantId`, dan
   `membershipRole`.
+- Token staff access, refresh dan pilih tenant wajib membawa `sessionVersion` yang cocok dengan akun. Suspend global dan perubahan role membatalkan sesi lama. Aktivasi ulang tidak memulihkan sesi. Token tanpa versi ditolak `401`.
 - Customer memakai token terpisah dengan `customerId` dan `tenantId`. Token customer
   tidak boleh memanggil API staff.
 - Tracking memakai token tracking jangka pendek (30 menit) terikat `orderId` dan
@@ -359,7 +360,7 @@ Aturan:
 | `POST` | `/api/admin/orders/:id/payments/:paymentId/verify` | Verifikasi pembayaran. Atomik membuat receipt gambar (PNG) dan resi |
 | `POST` | `/api/admin/orders/:id/payments/:paymentId/reject` | Body `{ reason }`. Tolak bukti bayar |
 | `POST` | `/api/admin/orders/:id/ready` | `PAYMENT_VERIFIED` ke `READY_TO_PROCESS` |
-| `POST` | `/api/admin/orders/:id/assign` | Body `{ assigneeUserId, expectedAssignmentId? }`. Assign/reassign manual saat `READY_TO_PROCESS` |
+| `POST` | `/api/admin/orders/:id/assign` | Body `{ assigneeUserId, expectedAssignmentId? }`. Assign/reassign manual saat `READY_TO_PROCESS` atau pemulihan `IN_PROCESS` sesuai §7.3 |
 | `POST` | `/api/admin/orders/:id/start` | Admin proses sendiri. Buat assignment `SELF` dan ubah ke `IN_PROCESS` |
 | `POST` | `/api/admin/orders/:id/proof-of-purchase` | Multipart bukti pembelian. Hanya untuk assignment `SELF` yang aktif |
 | `POST` | `/api/admin/orders/:id/complete` | `PURCHASE_PROOF_UPLOADED` ke `COMPLETED` |
@@ -381,7 +382,7 @@ Aturan aksi:
   - Order tetap `WAITING_PAYMENT`.
 - Ready: hanya dari `PAYMENT_VERIFIED`.
 - Assign:
-  - Hanya saat `READY_TO_PROCESS` dan `allow_manual_assign = true`.
+  - Wajib `allow_manual_assign = true`. Status harus `READY_TO_PROCESS`, kecuali pemulihan `IN_PROCESS` tanpa penugasan aktif setelah pelepasan `ACCOUNT_SUSPENDED` (§7.3).
   - Assignee wajib membership `RE_JASTIPER` aktif tenant.
   - Untuk penugasan pertama, kosongkan `expectedAssignmentId`. Untuk mengganti pelaksana, kirim ID assignment aktif dari detail order. Jika tidak cocok, balas `409 ASSIGNMENT_CHANGED` tanpa mengubah penugasan.
   - Assignment aktif lama dilepas menjadi `RELEASED`, lalu assignment baru dibuat.
@@ -578,6 +579,7 @@ Aturan:
 - Satu tenant hanya boleh punya satu Admin Jastiper aktif di MVP (`409` bila
   melanggar).
 - Satu user Re-Jastiper boleh menjadi anggota beberapa tenant.
+- Hanya `MEMBER` dapat memperoleh atau mengaktifkan membership. Akun `SUPER_ADMIN` aktif tidak boleh memiliki membership aktif, termasuk saat aktivasi ulang.
 - Suspend global mengembalikan `409 ACTIVE_ASSIGNMENTS` bila ada penugasan aktif di tenant mana pun. Akun tetap aktif. Untuk risiko keamanan, Super Admin dapat mengirim `{ "status": "SUSPENDED", "emergency": true }`. Sistem mencabut akses dan melepas penugasan aktif dengan alasan `ACCOUNT_SUSPENDED` dalam satu transaksi. Status order, pembayaran dan bukti tetap utuh. Aktivasi ulang tidak memulihkan penugasan.
 - Admin tenant harus memeriksa pembelian sebelum menugaskan ulang. Order `READY_TO_PROCESS` mengikuti aturan biasa. Untuk `IN_PROCESS` yang dilepas karena suspend dan tanpa pelaksana aktif, Admin dapat memakai `/assign` jika assign manual diizinkan. Pelaksana baru melanjutkan tanpa memulai ulang. Untuk `PURCHASE_PROOF_UPLOADED`, Admin dapat menyelesaikan order setelah memeriksa bukti. Penugasan yang dilepas tidak mendapat kredit selesai. Jika tidak bisa dilanjutkan, gunakan prosedur gagal dengan alasan.
 - Membership tidak di-hard-delete bila sudah dirujuk assignment. Gunakan status.

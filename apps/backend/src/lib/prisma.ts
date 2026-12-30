@@ -34,11 +34,26 @@ export async function lockAssignee(
   });
 }
 
+export async function lockMemberAccount(tx: Prisma.TransactionClient, userId: string) {
+  const { count } = await tx.user.updateMany({
+    where: { id: userId, platformRole: 'MEMBER' }, data: { updatedAt: new Date() },
+  });
+  if (!count) {
+    if (!await tx.user.findUnique({ where: { id: userId }, select: { id: true } })) throw notFound('User tidak ditemukan');
+    throw conflict('Super Admin tidak dapat menjadi anggota tenant');
+  }
+}
+
 export async function changeMembershipStatus(
   where: { id: string; tenantId: string; role?: 'RE_JASTIPER' },
   status: 'ACTIVE' | 'SUSPENDED' | 'REMOVED'
 ) {
   return prisma.$transaction(async (tx) => {
+    if (status === 'ACTIVE') {
+      const member = await tx.tenantMembership.findFirst({ where, select: { userId: true } });
+      if (!member) throw notFound('Membership tidak ditemukan');
+      await lockMemberAccount(tx, member.userId);
+    }
     const { count } = await tx.tenantMembership.updateMany({
       where, data: { status, removedAt: status === 'REMOVED' ? new Date() : null },
     });

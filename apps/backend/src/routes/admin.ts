@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
 import { hashPassword, normalizeEmail, normalizePhone } from '@jastip/auth';
 import { ORDER_STATUSES } from '@jastip/shared-types';
-import { changeMembershipStatus, lockAssignee, lockOrder, prisma } from '../lib/prisma';
+import { changeMembershipStatus, lockAssignee, lockMemberAccount, lockOrder, prisma } from '../lib/prisma';
 import {
   AppError,
   asyncHandler,
@@ -229,26 +229,17 @@ adminRouter.post(
       if (!phone) throw badRequest('Nomor HP tidak valid');
     }
 
-    const existing = await prisma.user.findUnique({ where: { email }, select: { id: true, platformRole: true } });
+    const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
     if (existing) {
-      if (existing.platformRole === 'SUPER_ADMIN') {
-        throw conflict('Email milik Super Admin tidak dapat ditambahkan sebagai Re-Jastiper');
-      }
-      const existingMembership = await prisma.tenantMembership.findUnique({
-        where: { tenantId_userId: { tenantId: staff.tenantId, userId: existing.id } },
-      });
-      if (existingMembership) throw conflict('User sudah menjadi anggota tenant ini');
-      const membership = await prisma.tenantMembership.create({
-        data: {
-          tenantId: staff.tenantId,
-          userId: existing.id,
-          role: 'RE_JASTIPER',
-          status: 'ACTIVE',
-          createdByUserId: staff.user.id,
-        },
-        include: {
-          user: { select: { id: true, name: true, email: true, phone: true } },
-        },
+      const membership = await inTx(async (tx) => {
+        await lockMemberAccount(tx, existing.id);
+        return tx.tenantMembership.create({
+          data: {
+            tenantId: staff.tenantId, userId: existing.id, role: 'RE_JASTIPER',
+            status: 'ACTIVE', createdByUserId: staff.user.id,
+          },
+          include: { user: { select: { id: true, name: true, email: true, phone: true } } },
+        });
       });
       ok(res, serializeMembership(membership), 201);
       return;

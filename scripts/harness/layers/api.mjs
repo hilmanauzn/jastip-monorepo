@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { createHmac } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import { request as httpRequest } from 'node:http';
@@ -364,7 +365,8 @@ export async function runApi(reporter, { keep = false } = {}) {
       const sel = await request('POST', '/api/auth/select-tenant', { token: data.selectionToken, body: { tenantId: demoM.tenantId } });
       const stSel = expectStatus(sel, 200);
       if (!stSel.ok) return stSel;
-      ctx.rejDemo = { token: sel.json.data.accessToken, membershipId: demoM.id, userId: demoM.userId };
+      ctx.rejDemo = { token: sel.json.data.accessToken, membershipId: demoM.id, userId: demoM.userId,
+        tenantId: demoM.tenantId, selection: data.selectionToken, refresh: sel.json.data.refreshToken };
       const switchRes = await request('POST', '/api/auth/select-tenant', { token: ctx.rejDemo.token, body: { tenantId: twoM.tenantId } });
       const stSwitch = expectStatus(switchRes, 200);
       if (!stSwitch.ok) return stSwitch;
@@ -1334,6 +1336,24 @@ export async function runApi(reporter, { keep = false } = {}) {
       return { ok, detail: ok ? '' : 'Data anggota atau isolasi suspend salah' };
     });
 
+    test('sesi staff: token tanpa versi dan token lintas role ditolak', async () => {
+      const { userId, tenantId } = ctx.rejDemo;
+      const sign = payload => {
+        const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+        const data = `${encode({ alg: 'HS256' })}.${encode({ kind: 'staff', userId, platformRole: 'MEMBER',
+          activeTenantId: tenantId, membershipRole: 'RE_JASTIPER', exp: Math.floor(Date.now() / 1000) + 600, ...payload })}`;
+        return `${data}.${createHmac('sha256', backend.env.JWT_SECRET).update(data).digest('base64url')}`;
+      };
+      const checks = await Promise.all([
+        request('GET', '/api/rejastiper/orders', { token: sign({ type: 'access' }) }),
+        request('POST', '/api/auth/refresh', { body: { refreshToken: sign({ type: 'refresh' }) } }),
+        request('POST', '/api/auth/select-tenant', { token: sign({ type: 'select' }), body: { tenantId } }),
+        request('GET', '/api/super-admin/tenants', { token: ctx.rejDemo.token }),
+        request('GET', '/api/rejastiper/orders', { token: sign({ type: 'access', sessionVersion: 0, platformRole: 'SUPER_ADMIN' }) }),
+      ]);
+      return { ok: checks.map(r => r.status).join() === '401,401,401,403,401', detail: checks.map(r => r.status).join() };
+    });
+
     test('suspend global: konflik, cabut darurat, isolasi tenant dan pemulihan order', async () => {
       const token = ctx.super.token;
       const orderPath = `/api/admin/orders/${ctx.order4.orderId}`;
@@ -1368,6 +1388,40 @@ export async function runApi(reporter, { keep = false } = {}) {
         denied.every(r => r.status === 401) && loginDenied.res.status === 403 && after.status === 200 &&
         after.json.data.every(o => o.activeAssignment?.assignee?.id !== ctx.rejDemo.userId);
       return { ok, detail: ok ? '' : 'Akses atau penugasan tidak dicabut' };
+    });
+
+    test('reaktivasi: sesi lama tetap dicabut, login baru berhasil, promosi tidak melewati membership', async () => {
+      const { userId, tenantId, selection, refresh } = ctx.rejDemo;
+      const patch = body => request('PATCH', `/api/super-admin/users/${userId}`, { token: ctx.super.token, body });
+      const check = async (access, refreshToken, select) => {
+        const results = await Promise.all([
+          request('GET', '/api/rejastiper/orders', { token: access }),
+          request('GET', '/api/auth/me', { token: access }),
+          request('POST', '/api/auth/refresh', { body: { refreshToken } }),
+          ...[access, select].map(token => request('POST', '/api/auth/select-tenant', { token, body: { tenantId } })),
+        ]);
+        return results.every(r => r.status === 401);
+      };
+      if ((await patch({ status: 'ACTIVE' })).status !== 200 || !await check(ctx.rejDemo.token, refresh, selection)) {
+        return { ok: false, detail: 'Sesi darurat masih berlaku' };
+      }
+      const fresh = await login(REJ_EMAIL, DEMO_PASSWORD);
+      const selected = await request('POST', '/api/auth/select-tenant', { token: fresh.data.selectionToken, body: { tenantId } });
+      if (selected.status !== 200) return expectStatus(selected, 200);
+      const { accessToken, refreshToken } = selected.json.data;
+      const plain = await patch({ status: 'SUSPENDED' });
+      const reactivated = await patch({ status: 'ACTIVE' });
+      if (plain.status !== 200 || reactivated.status !== 200 || !await check(accessToken, refreshToken, fresh.data.selectionToken)) {
+        return { ok: false, detail: 'Sesi suspend biasa masih berlaku' };
+      }
+      const blocked = await patch({ platformRole: 'SUPER_ADMIN' });
+      const suspended = await patch({ status: 'SUSPENDED', platformRole: 'SUPER_ADMIN' });
+      const activation = await patch({ status: 'ACTIVE' });
+      const restore = await patch({ status: 'ACTIVE', platformRole: 'MEMBER' });
+      const newLogin = await login(REJ_EMAIL, DEMO_PASSWORD);
+      const ok = blocked.status === 409 && suspended.status === 200 && activation.status === 409 && restore.status === 200 &&
+        await check(accessToken, refreshToken, fresh.data.selectionToken) && newLogin.res.status === 200 && Boolean(newLogin.data.selectionToken);
+      return { ok, detail: ok ? '' : 'Sesi lama atau konflik role tidak ditolak' };
     });
 
     test('log: token order, query, header dan body tidak dicatat', async () => {

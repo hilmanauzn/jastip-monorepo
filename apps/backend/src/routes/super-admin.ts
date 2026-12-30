@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
 import { hashPassword, normalizeEmail, normalizePhone, validateTenantSlug } from '@jastip/auth';
 import { ORDER_STATUSES } from '@jastip/shared-types';
-import { changeMembershipStatus, lockOrder, prisma } from '../lib/prisma';
+import { changeMembershipStatus, lockMemberAccount, lockOrder, prisma } from '../lib/prisma';
 import {
   asyncHandler,
   badRequest,
@@ -344,32 +344,21 @@ superAdminRouter.post(
     );
     const tenant = await prisma.tenant.findUnique({ where: { id } });
     if (!tenant) throw notFound('Tenant tidak ditemukan');
-    const user = await prisma.user.findUnique({ where: { id: body.userId } });
-    if (!user) throw notFound('User tidak ditemukan');
-    if (user.platformRole === 'SUPER_ADMIN') {
-      throw conflict('Super Admin tidak dapat dijadikan anggota tenant');
-    }
-    const existing = await prisma.tenantMembership.findUnique({
-      where: { tenantId_userId: { tenantId: id, userId: body.userId } },
-    });
-    if (existing) throw conflict('User sudah menjadi anggota tenant ini');
-    if (body.role === 'ADMIN_JASTIPER') {
-      const activeAdmin = await prisma.tenantMembership.count({
-        where: { tenantId: id, role: 'ADMIN_JASTIPER', status: 'ACTIVE' },
-      });
-      if (activeAdmin > 0) {
-        throw conflict('Tenant sudah memiliki Admin Jastiper aktif', 'ADMIN_ALREADY_EXISTS');
+    const membership = await inTx(async (tx) => {
+      await lockMemberAccount(tx, body.userId);
+      if (body.role === 'ADMIN_JASTIPER') {
+        const activeAdmin = await tx.tenantMembership.count({
+          where: { tenantId: id, role: 'ADMIN_JASTIPER', status: 'ACTIVE' },
+        });
+        if (activeAdmin) throw conflict('Tenant sudah memiliki Admin Jastiper aktif', 'ADMIN_ALREADY_EXISTS');
       }
-    }
-    const membership = await prisma.tenantMembership.create({
-      data: {
-        tenantId: id,
-        userId: body.userId,
-        role: body.role,
-        status: 'ACTIVE',
-        createdByUserId: (req as RequestContext).staff?.user.id ?? null,
-      },
-      include: { user: { select: { id: true, name: true, email: true, phone: true, status: true } } },
+      return tx.tenantMembership.create({
+        data: {
+          tenantId: id, userId: body.userId, role: body.role, status: 'ACTIVE',
+          createdByUserId: (req as RequestContext).staff?.user.id ?? null,
+        },
+        include: { user: { select: { id: true, name: true, email: true, phone: true } } },
+      });
     });
     ok(res, serializeMembership(membership), 201);
   })
@@ -658,9 +647,10 @@ superAdminRouter.patch(
         data: {
           name: body.name, phone: body.phone === undefined ? undefined : phone,
           status: body.status, platformRole: body.platformRole,
+          sessionVersion: body.status === 'SUSPENDED' || body.platformRole ? { increment: 1 } : undefined,
         },
       });
-      if (body.platformRole === 'SUPER_ADMIN' && user.status === 'ACTIVE') {
+      if (user.platformRole === 'SUPER_ADMIN' && user.status === 'ACTIVE') {
         const member = await tx.tenantMembership.findFirst({ where: { userId: id, status: 'ACTIVE' } });
         if (member) throw conflict('Nonaktifkan membership sebelum mengubah role platform');
       }

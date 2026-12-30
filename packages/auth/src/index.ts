@@ -43,6 +43,7 @@ export interface StaffAccessClaims {
   kind: 'staff';
   type: 'access';
   userId: string;
+  sessionVersion: number;
   email: string;
   name: string;
   platformRole: PlatformRole;
@@ -55,6 +56,7 @@ export interface StaffRefreshClaims {
   kind: 'staff';
   type: 'refresh';
   userId: string;
+  sessionVersion: number;
   platformRole: PlatformRole;
   activeTenantId: string | null;
   membershipRole: MembershipRole | null;
@@ -65,6 +67,7 @@ export interface SelectTenantClaims {
   kind: 'staff';
   type: 'select';
   userId: string;
+  sessionVersion: number;
   platformRole: PlatformRole;
 }
 
@@ -109,6 +112,7 @@ export interface StaffUserLike {
   email: string;
   name: string;
   platformRole: PlatformRole | string;
+  sessionVersion: number;
 }
 
 export interface MembershipLike {
@@ -123,6 +127,7 @@ export async function createStaffAccessToken(user: StaffUserLike, membership?: M
       kind: 'staff',
       type: 'access',
       userId: user.id,
+      sessionVersion: user.sessionVersion,
       email: user.email,
       name: user.name,
       platformRole: user.platformRole as PlatformRole,
@@ -140,6 +145,7 @@ export async function createStaffRefreshToken(user: StaffUserLike, membership?: 
       kind: 'staff',
       type: 'refresh',
       userId: user.id,
+      sessionVersion: user.sessionVersion,
       platformRole: user.platformRole as PlatformRole,
       activeTenantId: membership?.tenantId ?? null,
       membershipRole: (membership?.role ?? null) as MembershipRole | null,
@@ -155,6 +161,7 @@ export async function createSelectTenantToken(user: StaffUserLike): Promise<stri
       kind: 'staff',
       type: 'select',
       userId: user.id,
+      sessionVersion: user.sessionVersion,
       platformRole: user.platformRole as PlatformRole,
     } satisfies SelectTenantClaims,
     SELECT_TOKEN_EXPIRY
@@ -195,6 +202,7 @@ export async function createTrackingToken(orderId: string, tenantId: string): Pr
 export async function verifyAnyToken(token: string): Promise<AnyClaims> {
   try {
     const { payload } = await jwtVerify(token, getJwtSecret());
+    if (payload.kind === 'staff' && !Number.isSafeInteger(payload.sessionVersion)) throw new AuthTokenError();
     return payload as unknown as AnyClaims;
   } catch {
     throw new AuthTokenError();
