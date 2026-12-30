@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useSuperMonitoringOrder, useSuperMonitoringOrders, useSuperTenants } from '@jastip/api-client';
 import { ErrorText, formatRupiah, inputClass, LoadingText, Notice, RequireRole, Shell, StatusBadge } from '@/components/Bits';
+import { OrderDateRange } from '@/components/OrderDateRange';
 
 interface MonitoringDetail {
   orderNumber: string;
@@ -33,25 +34,25 @@ const STATUSES = [
 
 export default function SuperAdminMonitoringPage() {
   const tenants = useSuperTenants({ limit: 100 });
-  const [filters, setFilters] = useState({ tenantId: '', status: '', search: '', page: 1 });
-  const orders = useSuperMonitoringOrders({
-    tenantId: filters.tenantId || undefined,
-    status: filters.status || undefined,
-    search: filters.search || undefined,
-    page: filters.page,
-  });
+  const [filters, setFilters] = useState({ tenantId: '', status: '', search: '', from: '', to: '', page: 1 });
+  const orders = useSuperMonitoringOrders(filters);
   const [selectedId, setSelectedId] = useState('');
   const detail = useSuperMonitoringOrder(selectedId);
   const detailData = detail.data as unknown as MonitoringDetail | undefined;
+
+  function changeFilters(changes: Partial<typeof filters>) {
+    setSelectedId('');
+    setFilters({ ...filters, page: 1, ...changes });
+  }
 
   return (
     <RequireRole role="super">
       <Shell role="super" title="Monitoring Order (Read-Only)">
         <Notice tone="info">Monitoring lintas tenant bersifat baca saja. Super Admin tidak dapat memverifikasi pembayaran atau mengubah status order.</Notice>
-        <div className="mt-3 mb-3 flex flex-wrap gap-2">
+        <div className="mt-3 mb-3 flex flex-wrap items-end gap-2">
           <select
             value={filters.tenantId}
-            onChange={(e) => setFilters({ ...filters, tenantId: e.target.value, page: 1 })}
+            onChange={(e) => changeFilters({ tenantId: e.target.value })}
             className={`${inputClass} max-w-xs`}
             aria-label="Filter tenant"
           >
@@ -62,7 +63,7 @@ export default function SuperAdminMonitoringPage() {
           </select>
           <select
             value={filters.status}
-            onChange={(e) => setFilters({ ...filters, status: e.target.value, page: 1 })}
+            onChange={(e) => changeFilters({ status: e.target.value })}
             className={`${inputClass} max-w-xs`}
             aria-label="Filter status"
           >
@@ -72,10 +73,12 @@ export default function SuperAdminMonitoringPage() {
           </select>
           <input
             value={filters.search}
-            onChange={(e) => setFilters({ ...filters, search: e.target.value, page: 1 })}
+            onChange={(e) => changeFilters({ search: e.target.value })}
             placeholder="Cari nomor order, nama, HP"
+            aria-label="Cari nomor order, nama, HP"
             className={`${inputClass} max-w-xs`}
           />
+          <OrderDateRange from={filters.from} to={filters.to} onChange={changeFilters} />
         </div>
 
         {orders.isLoading ? <LoadingText /> : null}
@@ -94,7 +97,7 @@ export default function SuperAdminMonitoringPage() {
                 <StatusBadge status={order.status} />
               </div>
               <p className="text-xs text-muted-foreground">
-                {order.customerName} · {order.customerPhone} · {formatRupiah(order.grandTotal)} · {new Date(order.createdAt).toLocaleString('id-ID')}
+                {order.customerName} · {order.customerPhone} · {formatRupiah(order.grandTotal)} · {new Date(order.createdAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB
               </p>
               <p className="text-xs text-muted-foreground">
                 {order.itemCount} item · {order.paymentAttempts} percobaan bayar {order.resiNumber ? `· Resi ${order.resiNumber}` : ''} {order.receiptNumber ? `· Receipt ${order.receiptNumber}` : ''}
@@ -105,7 +108,7 @@ export default function SuperAdminMonitoringPage() {
 
         <div className="mt-4 flex items-center gap-2">
           <button
-            onClick={() => setFilters((f) => ({ ...f, page: Math.max(1, f.page - 1) }))}
+            onClick={() => changeFilters({ page: filters.page - 1 })}
             disabled={filters.page <= 1}
             className="min-h-[48px] rounded-md border px-3 text-sm"
           >
@@ -113,7 +116,7 @@ export default function SuperAdminMonitoringPage() {
           </button>
           <span className="text-sm">Halaman {filters.page}</span>
           <button
-            onClick={() => setFilters((f) => ({ ...f, page: f.page + 1 }))}
+            onClick={() => changeFilters({ page: filters.page + 1 })}
             disabled={orders.data ? orders.data.length < 20 : true}
             className="min-h-[48px] rounded-md border px-3 text-sm"
           >

@@ -1,14 +1,16 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { Suspense, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   adminApi,
   downloadWithAuth,
-  useAdminMembers,
+  useAdminAssignableMembers,
   useAdminOrder,
   useAdminOrderAction,
+  useAdminTenant,
   useAdminUploadProof,
   useAdminVerifyPayment,
 } from '@jastip/api-client';
@@ -20,6 +22,7 @@ import {
   ErrorText,
   formatRupiah,
   inputClass,
+  labelClass,
   LoadingText,
   Notice,
   RequireRole,
@@ -27,18 +30,60 @@ import {
   StatusBadge,
 } from '@/components/Bits';
 
+function BackToOrders() {
+  const params = useSearchParams();
+  const query = { status: params.get('status') ?? undefined, from: params.get('from') ?? undefined, to: params.get('to') ?? undefined };
+  return (
+    <Link href={{ pathname: '/admin/orders', query }} className="text-sm text-accent-ink underline">
+      Kembali ke daftar order
+    </Link>
+  );
+}
+
+function ReasonForm({ label, button, pending, submit }: {
+  label: string;
+  button: string;
+  pending: boolean;
+  submit: (reason: string) => void;
+}) {
+  const [reason, setReason] = useState('');
+  return (
+    <form className="mt-3 border-t pt-3" onSubmit={(event) => {
+      event.preventDefault();
+      if (reason.trim().length >= 3) submit(reason.trim());
+    }}>
+      <label className={labelClass}>
+        {label} (3 sampai 500 karakter)
+        <input value={reason} onChange={(event) => setReason(event.target.value)} className={inputClass} required minLength={3} maxLength={500} />
+      </label>
+      {reason.length > 0 && reason.trim().length < 3 ? (
+        <p className="text-sm text-danger-fg" role="alert">Masukkan minimal 3 karakter selain spasi.</p>
+      ) : null}
+      <button type="submit" className={`${btnDanger} mt-2 w-full`} disabled={pending || reason.trim().length < 3}>
+        {button}
+      </button>
+    </form>
+  );
+}
+
 export default function AdminOrderDetailPage({ params }: { params: { id: string } }) {
   const { id } = params;
   const queryClient = useQueryClient();
   const order = useAdminOrder(id);
-  const members = useAdminMembers('RE_JASTIPER');
+  const activeAssignment = order.data?.assignments?.find((a) => a.status === 'ACTIVE') ?? null;
+  const canAssign = order.data?.status === 'READY_TO_PROCESS' || (
+    order.data?.status === 'IN_PROCESS' && !activeAssignment &&
+    order.data.assignments?.some((a) => a.releaseReason === 'ACCOUNT_SUSPENDED')
+  );
+  const tenant = useAdminTenant(Boolean(canAssign));
+  const members = useAdminAssignableMembers(Boolean(canAssign && tenant.data?.allowManualAssign && !tenant.isFetching && !tenant.isError));
   const action = useAdminOrderAction();
   const verify = useAdminVerifyPayment();
   const upload = useAdminUploadProof();
   const fileRef = useRef<HTMLInputElement>(null);
   const [fileNote, setFileNote] = useState('');
-  const [reason, setReason] = useState('');
   const [assigneeUserId, setAssigneeUserId] = useState('');
+  const pending = action.isPending || verify.isPending || upload.isPending;
   const [message, setMessage] = useState<{ tone: 'error' | 'success' | 'info'; text: string } | null>(null);
   const [verifyInfo, setVerifyInfo] = useState<{ resiNumber: string; trackingPath: string; trackingToken: string } | null>(null);
 
@@ -107,10 +152,11 @@ export default function AdminOrderDetailPage({ params }: { params: { id: string 
   const data = order.data;
   const waiting = data.status === 'WAITING_PAYMENT';
   const terminal = data.status === 'COMPLETED' || data.status === 'FAILED_EXPIRED';
-  const activeAssignment = data.assignments?.find((a) => a.status === 'ACTIVE') ?? null;
   const isSelfAssignment = activeAssignment?.source === 'SELF';
-  const submittedPayment = data.payments?.find((p) => p.status === 'SUBMITTED') || null;
-  const activeRejastipers = (members.data || []).filter((m) => m.status === 'ACTIVE' && m.role === 'RE_JASTIPER');
+  const activeRejastipers = members.data?.filter((member) =>
+    member.status === 'ACTIVE' && member.role === 'RE_JASTIPER' && member.user && member.userId !== activeAssignment?.assignee?.id
+  ) ?? [];
+  const selectedAssignee = activeRejastipers.find((member) => member.userId === assigneeUserId);
 
   return (
     <RequireRole role="admin">
@@ -119,7 +165,11 @@ export default function AdminOrderDetailPage({ params }: { params: { id: string 
         title={`Order ${data.orderNumber}`}
         actions={
           <button
-            onClick={() => queryClient.invalidateQueries({ queryKey: ['admin', 'order', id] })}
+            onClick={() => {
+              void queryClient.invalidateQueries({ queryKey: ['admin', 'order', id] });
+              void queryClient.invalidateQueries({ queryKey: ['admin', 'tenant'] });
+              void queryClient.invalidateQueries({ queryKey: ['admin', 'members', 'assignable'] });
+            }}
             className={btnSecondary}
           >
             Refresh
@@ -127,7 +177,7 @@ export default function AdminOrderDetailPage({ params }: { params: { id: string 
         }
       >
         <div className="mb-3">
-          <Link href="/admin/orders" className="text-sm text-accent-ink underline">← Kembali ke daftar order</Link>
+          <Suspense fallback={<LoadingText />}><BackToOrders /></Suspense>
         </div>
 
         {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
@@ -148,7 +198,7 @@ export default function AdminOrderDetailPage({ params }: { params: { id: string 
               </div>
               <p className="mt-2 text-sm">Customer: <strong>{data.customer.name}</strong> · {data.customer.phone}</p>
               {data.customer.note ? <p className="text-sm text-muted-foreground">Catatan: {data.customer.note}</p> : null}
-              <p className="mt-1 text-sm text-muted-foreground">Dibuat: {new Date(data.createdAt).toLocaleString('id-ID')}</p>
+              <p className="mt-1 text-sm text-muted-foreground">Dibuat: {new Date(data.createdAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB</p>
               {data.failureReason ? <p className="mt-2 text-sm text-danger-fg">Alasan gagal: {data.failureReason}</p> : null}
             </section>
 
@@ -189,23 +239,16 @@ export default function AdminOrderDetailPage({ params }: { params: { id: string 
                     </a>
                   ) : null}
                   {waiting && payment.status === 'SUBMITTED' ? (
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      <button onClick={() => handleVerify(payment.id)} disabled={verify.isPending} className={btnPrimary}>
+                    <div className="mt-2">
+                      <button onClick={() => handleVerify(payment.id)} disabled={pending} className={btnPrimary}>
                         {verify.isPending ? 'Memverifikasi…' : 'Verifikasi Pembayaran'}
                       </button>
-                      <button
-                        onClick={() => {
-                          if (reason.trim().length < 3) {
-                            setMessage({ tone: 'error', text: 'Isi alasan penolakan minimal 3 karakter di kolom alasan di bawah.' });
-                            return;
-                          }
-                          void runAction(() => action.mutateAsync({ orderId: id, type: 'reject', paymentId: payment.id, reason: reason.trim() }), 'Bukti bayar ditolak');
-                        }}
-                        disabled={action.isPending}
-                        className={btnDanger}
-                      >
-                        Tolak Bukti Bayar
-                      </button>
+                      <ReasonForm
+                        label="Alasan penolakan"
+                        button="Tolak Bukti Bayar"
+                        pending={pending}
+                        submit={(reason) => runAction(() => action.mutateAsync({ orderId: id, type: 'reject', paymentId: payment.id, reason }), 'Bukti bayar ditolak')}
+                      />
                     </div>
                   ) : null}
                 </article>
@@ -246,97 +289,63 @@ export default function AdminOrderDetailPage({ params }: { params: { id: string 
               {terminal ? <p className="text-sm text-muted-foreground">Order sudah final, tidak ada aksi perubahan status.</p> : null}
 
               {data.status === 'PAYMENT_VERIFIED' ? (
-                <button onClick={() => runAction(() => action.mutateAsync({ orderId: id, type: 'ready' }), 'Order ditandai Siap Diproses')} disabled={action.isPending} className={`${btnPrimary} w-full`}>
+                <button onClick={() => runAction(() => action.mutateAsync({ orderId: id, type: 'ready' }), 'Order ditandai Siap Diproses')} disabled={pending} className={`${btnPrimary} w-full`}>
                   Tandai Siap Diproses
                 </button>
               ) : null}
 
-              {data.status === 'READY_TO_PROCESS' || (data.status === 'IN_PROCESS' && !activeAssignment && data.assignments?.some(a => a.releaseReason === 'ACCOUNT_SUSPENDED')) ? (
+              {canAssign ? (
                 <div className="space-y-3">
                   {data.status === 'IN_PROCESS' && <Notice tone="info">Periksa pembelian sebelum menugaskan pelaksana baru. Jangan beli barang yang sama dua kali.</Notice>}
                   {data.status === 'READY_TO_PROCESS' && !activeAssignment ? (
-                    <button onClick={() => runAction(() => action.mutateAsync({ orderId: id, type: 'start' }), 'Order mulai diproses sendiri')} disabled={action.isPending} className={`${btnPrimary} w-full`}>
+                    <button onClick={() => runAction(() => action.mutateAsync({ orderId: id, type: 'start' }), 'Order mulai diproses sendiri')} disabled={pending} className={`${btnPrimary} w-full`}>
                       Proses Sendiri
                     </button>
                   ) : null}
-                  <div>
-                    <label className="mb-1 block text-sm font-medium" htmlFor="assignee">Assign ke Re-Jastiper</label>
-                    <select id="assignee" value={assigneeUserId} onChange={(e) => setAssigneeUserId(e.target.value)} className={inputClass}>
-                      <option value="">Pilih Re-Jastiper</option>
-                      {activeRejastipers.map((member) => (
-                        <option key={member.userId} value={member.userId}>{member.user?.name} ({member.user?.email})</option>
-                      ))}
-                    </select>
-                    <button
-                      onClick={() => {
-                        if (!assigneeUserId) {
-                          setMessage({ tone: 'error', text: 'Pilih Re-Jastiper terlebih dahulu' });
-                          return;
-                        }
-                        void runAction(() => action.mutateAsync({ orderId: id, type: 'assign', assigneeUserId, expectedAssignmentId: activeAssignment?.id ?? null }), 'Order di-assign ke Re-Jastiper');
-                      }}
-                      disabled={action.isPending}
-                      className={`${btnSecondary} mt-2 w-full`}
-                    >
-                      Assign / Reassign
-                    </button>
-                  </div>
+                  {tenant.isError ? (
+                    <ErrorText message="Gagal memuat pengaturan tenant. Muat ulang order." />
+                  ) : tenant.isFetching ? (
+                    <LoadingText />
+                  ) : !tenant.data?.allowManualAssign ? (
+                    <p className="text-sm text-muted-foreground">Penugasan manual tidak aktif untuk tenant ini.</p>
+                  ) : members.isError ? (
+                    <ErrorText message="Gagal memuat pilihan Re-Jastiper. Muat ulang order." />
+                  ) : members.isFetching ? (
+                    <LoadingText />
+                  ) : activeRejastipers.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">Tidak ada Re-Jastiper yang bisa ditugaskan.</p>
+                  ) : (
+                    <div>
+                      <label className={labelClass} htmlFor="assignee">Assign ke Re-Jastiper</label>
+                      <select id="assignee" value={selectedAssignee?.userId ?? ''} onChange={(e) => setAssigneeUserId(e.target.value)} className={inputClass}>
+                        <option value="">Pilih Re-Jastiper</option>
+                        {activeRejastipers.map((member) => (
+                          <option key={member.userId} value={member.userId}>{member.user?.name} ({member.user?.email})</option>
+                        ))}
+                      </select>
+                      <button
+                        onClick={() => runAction(async () => {
+                          await action.mutateAsync({ orderId: id, type: 'assign', assigneeUserId, expectedAssignmentId: activeAssignment?.id ?? null });
+                          setAssigneeUserId('');
+                        }, 'Order di-assign ke Re-Jastiper')}
+                        disabled={pending || !selectedAssignee}
+                        className={`${btnSecondary} mt-2 w-full`}
+                      >
+                        Assign / Reassign
+                      </button>
+                    </div>
+                  )}
                 </div>
               ) : null}
 
-              {!terminal && !waiting ? (
-                <div className="mt-3 border-t pt-3">
-                  <label className="mb-1 block text-sm font-medium" htmlFor="reason">Alasan (wajib untuk tolak/gagal)</label>
-                  <input id="reason" value={reason} onChange={(e) => setReason(e.target.value)} className={inputClass} placeholder="Alasan penolakan atau gagal/kadaluarsa" />
-                  {waiting && submittedPayment ? (
-                    <button
-                      onClick={() => {
-                        if (reason.trim().length < 3) {
-                          setMessage({ tone: 'error', text: 'Alasan minimal 3 karakter' });
-                          return;
-                        }
-                        void runAction(() => action.mutateAsync({ orderId: id, type: 'reject', paymentId: submittedPayment.id, reason: reason.trim() }), 'Bukti bayar ditolak');
-                      }}
-                      disabled={action.isPending}
-                      className={`${btnDanger} mt-2 w-full`}
-                    >
-                      Tolak Bukti Bayar
-                    </button>
-                  ) : null}
-                  <button
-                    onClick={() => {
-                      if (reason.trim().length < 3) {
-                        setMessage({ tone: 'error', text: 'Alasan minimal 3 karakter' });
-                        return;
-                      }
-                      void runAction(() => action.mutateAsync({ orderId: id, type: 'fail', reason: reason.trim() }), 'Order ditandai Gagal/Kadaluarsa');
-                    }}
-                    disabled={action.isPending}
-                    className={`${btnDanger} mt-2 w-full`}
-                  >
-                    Tandai Gagal/Kadaluarsa
-                  </button>
-                </div>
-              ) : null}
-
-              {waiting && !submittedPayment ? (
-                <div className="mt-3 border-t pt-3">
-                  <label className="mb-1 block text-sm font-medium" htmlFor="reason-waiting">Alasan gagal/kadaluarsa</label>
-                  <input id="reason-waiting" value={reason} onChange={(e) => setReason(e.target.value)} className={inputClass} />
-                  <button
-                    onClick={() => {
-                      if (reason.trim().length < 3) {
-                        setMessage({ tone: 'error', text: 'Alasan minimal 3 karakter' });
-                        return;
-                      }
-                      void runAction(() => action.mutateAsync({ orderId: id, type: 'fail', reason: reason.trim() }), 'Order ditandai Gagal/Kadaluarsa');
-                    }}
-                    disabled={action.isPending}
-                    className={`${btnDanger} mt-2 w-full`}
-                  >
-                    Tandai Gagal/Kadaluarsa
-                  </button>
-                </div>
+              {!terminal ? (
+                <ReasonForm
+                  key={id}
+                  label="Alasan gagal/kadaluarsa"
+                  button="Tandai Gagal/Kadaluarsa"
+                  pending={pending}
+                  submit={(reason) => runAction(() => action.mutateAsync({ orderId: id, type: 'fail', reason }), 'Order ditandai Gagal/Kadaluarsa')}
+                />
               ) : null}
             </section>
 
@@ -366,7 +375,7 @@ export default function AdminOrderDetailPage({ params }: { params: { id: string 
                   <form onSubmit={handleUpload} className="space-y-2">
                     <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="block w-full text-sm" required />
                     <input value={fileNote} onChange={(e) => setFileNote(e.target.value)} placeholder="Catatan (opsional)" className={inputClass} />
-                    <button type="submit" disabled={upload.isPending} className={`${btnPrimary} w-full`}>
+                    <button type="submit" disabled={pending} className={`${btnPrimary} w-full`}>
                       {upload.isPending ? 'Mengunggah…' : 'Unggah Bukti'}
                     </button>
                   </form>
@@ -376,7 +385,7 @@ export default function AdminOrderDetailPage({ params }: { params: { id: string 
                 {data.status === 'PURCHASE_PROOF_UPLOADED' ? (
                   <button
                     onClick={() => runAction(() => action.mutateAsync({ orderId: id, type: 'complete' }), 'Order ditandai Selesai')}
-                    disabled={action.isPending}
+                    disabled={pending}
                     className={`${btnPrimary} mt-3 w-full`}
                   >
                     Tandai Selesai

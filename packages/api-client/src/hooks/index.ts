@@ -176,8 +176,8 @@ export function useAdminSummary() {
   return useQuery({ queryKey: ['admin', 'summary'], queryFn: () => adminApi.dashboardSummary() });
 }
 
-export function useAdminTenant() {
-  return useQuery({ queryKey: ['admin', 'tenant'], queryFn: () => adminApi.getTenant() });
+export function useAdminTenant(enabled = true) {
+  return useQuery({ queryKey: ['admin', 'tenant'], queryFn: adminApi.getTenant, enabled, staleTime: 0 });
 }
 
 export function useUpdateAdminTenant() {
@@ -190,6 +190,15 @@ export function useUpdateAdminTenant() {
 
 export function useAdminMembers(role = 'RE_JASTIPER') {
   return useQuery({ queryKey: ['admin', 'members', role], queryFn: () => adminApi.listMembers(role) });
+}
+
+export function useAdminAssignableMembers(enabled: boolean) {
+  return useQuery({
+    queryKey: ['admin', 'members', 'assignable'],
+    queryFn: adminApi.listAssignableMembers,
+    enabled,
+    staleTime: 0,
+  });
 }
 
 export function useAddRejastiper() {
@@ -283,9 +292,10 @@ export function useDeleteCustomMenu() {
   return useMutation({ mutationFn: (id: string) => adminApi.deleteCustomMenu(id), onSuccess: invalidate });
 }
 
-export function useAdminOrders(params: { status?: string; search?: string; page?: number; limit?: number } = {}) {
+export function useAdminOrders(params: NonNullable<Parameters<typeof adminApi.listOrders>[0]> = {}) {
   return useQuery({
     queryKey: ['admin', 'orders', params],
+    enabled: !params.from || !params.to || params.from <= params.to,
     queryFn: async () => (await adminApi.listOrders(params)).data,
   });
 }
@@ -496,9 +506,10 @@ export function useSuperUserAction() {
   });
 }
 
-export function useSuperMonitoringOrders(params: { tenantId?: string; status?: string; search?: string; page?: number } = {}) {
+export function useSuperMonitoringOrders(params: NonNullable<Parameters<typeof superAdminApi.monitoringOrders>[0]> = {}) {
   return useQuery({
     queryKey: ['super', 'monitoring', params],
+    enabled: !params.from || !params.to || params.from <= params.to,
     queryFn: async () => (await superAdminApi.monitoringOrders(params)).data,
   });
 }

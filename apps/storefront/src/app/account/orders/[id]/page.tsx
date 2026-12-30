@@ -3,17 +3,18 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { devTenantHost, storefrontApi, tokenStore } from '@jastip/api-client';
+import { ApiError, devTenantHost, storefrontApi, tokenStore } from '@jastip/api-client';
 import { ErrorBox, Loading, Money, Shell, StatusBadge } from '@/components/Bits';
 import { apiUrl, downloadBlob } from '@/lib/download';
 
 export default function CustomerOrderDetailPage({ params }: { params: { id: string } }) {
   const { id } = params;
   const [downloadError, setDownloadError] = useState('');
+  const signedIn = Boolean(tokenStore.getCustomerAccess());
   const order = useQuery({
     queryKey: ['storefront', 'me-order', id],
     queryFn: () => storefrontApi.meOrder(id),
-    enabled: Boolean(tokenStore.getCustomerAccess()),
+    enabled: signedIn,
     retry: false,
   });
 
@@ -32,13 +33,21 @@ export default function CustomerOrderDetailPage({ params }: { params: { id: stri
   }
 
   if (order.isLoading) return <Shell><Loading /></Shell>;
-  if (order.isError || !order.data) {
+  if (!signedIn || (order.error instanceof ApiError && order.error.status === 401)) {
     return (
       <Shell>
         <div className="rounded-lg border bg-card p-6 text-center">
-          <p className="text-sm text-muted-foreground">Order tidak ditemukan atau Anda belum masuk.</p>
+          <p className="text-sm text-muted-foreground">Silakan masuk untuk melihat detail order.</p>
           <Link href="/account/login" className="mt-3 inline-flex min-h-[48px] items-center rounded-md bg-primary px-4 font-medium text-primary-foreground">Masuk</Link>
         </div>
+      </Shell>
+    );
+  }
+  if (order.isError || !order.data) {
+    return (
+      <Shell title="Detail Order">
+        <ErrorBox message={order.error?.message || 'Gagal memuat order.'} onRetry={() => order.refetch()} />
+        <Link href="/account/orders" className="mt-3 inline-flex min-h-[48px] items-center text-accent-ink underline">Kembali ke riwayat order</Link>
       </Shell>
     );
   }

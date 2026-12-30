@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCustomerLogout, useCustomerMe, useCustomerOrders } from '@jastip/api-client';
+import { ApiError, tokenStore, useCustomerLogout, useCustomerMe, useCustomerOrders } from '@jastip/api-client';
 import { ErrorBox, Loading, Money, Shell, StatusBadge } from '@/components/Bits';
 
 export default function CustomerOrdersPage() {
@@ -12,7 +12,10 @@ export default function CustomerOrdersPage() {
   const logout = useCustomerLogout();
 
   if (me.isLoading) return <Shell><Loading /></Shell>;
-  if (me.isError) {
+  if (me.isError && !(me.error instanceof ApiError && me.error.status === 401)) {
+    return <Shell title="Riwayat Order"><ErrorBox message="Gagal memuat akun." onRetry={() => me.refetch()} /></Shell>;
+  }
+  if (!tokenStore.getCustomerAccess() || !me.data || me.isError) {
     return (
       <Shell title="Riwayat Order">
         <div className="rounded-lg border bg-card p-6 text-center">
@@ -31,16 +34,15 @@ export default function CustomerOrdersPage() {
           <p className="text-sm text-muted-foreground">Masuk sebagai {me.data?.customer.name}</p>
         </div>
         <button
-          onClick={async () => {
-            await logout.mutateAsync();
-            router.push('/account/login');
-          }}
-          className="min-h-[48px] rounded-md border px-3 text-sm"
+          onClick={() => logout.mutate(undefined, { onSuccess: () => router.push('/account/login') })}
+          disabled={logout.isPending}
+          className="min-h-[48px] rounded-md border px-3 text-sm disabled:opacity-60"
         >
           Keluar
         </button>
       </div>
 
+      {logout.isError ? <ErrorBox message="Gagal keluar. Coba lagi." /> : null}
       {orders.isLoading ? <Loading /> : null}
       {orders.isError ? <ErrorBox message="Gagal memuat riwayat order." onRetry={() => orders.refetch()} /> : null}
       {orders.data && orders.data.length === 0 ? (

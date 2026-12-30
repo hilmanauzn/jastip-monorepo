@@ -626,6 +626,7 @@ export const adminApi = {
   updateTenant: (data: Partial<Pick<AdminTenantDto, 'name' | 'description' | 'logoUrl' | 'primaryColor' | 'contactWhatsapp' | 'jastipFeePerItem' | 'allowManualAssign' | 'allowPoolClaim'>>) =>
     apiData<AdminTenantDto>('/api/admin/tenant', { method: 'PATCH', body: data }),
   listMembers: (role?: string) => apiData<MembershipDto[]>(`/api/admin/members${qs({ role })}`),
+  listAssignableMembers: () => apiData<MembershipDto[]>('/api/admin/members?assignable=true'),
   addRejastiper: (data: { email: string; name?: string; phone?: string; password?: string }) =>
     apiData<MembershipDto>('/api/admin/rejastipers', { method: 'POST', body: data }),
   updateMember: (membershipId: string, status: 'ACTIVE' | 'SUSPENDED' | 'REMOVED') =>
