@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Backoffice · Pilih tenant aktif · Mockup NOTA</title>
+  <link rel="stylesheet" href="../../packages/ui/src/design-system/tokens.css">
+  <link rel="stylesheet" href="mockup.css">
+</head>
+<body class="mockup">
+  <header class="mockup-bar">
+    <span class="brand">NOTA · Mockup</span>
+    <span class="route">https://admin.jastip.example/select-tenant</span>
+    <span>Re-Jastiper multi-tenant</span>
+    <span class="note"><span class="mockup-tag">Data contoh</span><a href="index.html">Katalog mockup</a></span>
+  </header>
+  <main class="bo-app" data-surface="backoffice"><div class="auth-shell"><div class="card" style="width:100%;max-width:520px">
+        <div class="row mb-3">
+          <span class="brand-mark" aria-hidden="true">DA</span>
+          <div><strong>Dimas Anggara</strong><div class="small muted">dimas@contoh.id</div></div>
+        </div>
+        <h1 style="font-size:22px;margin-bottom:4px">Pilih tenant aktif</h1>
+        <p class="small muted">Semua data order mengikuti tenant aktif. Anda bisa berpindah lagi dari menu akun.</p>
+        <div class="tenant-list mt-4">
+          <a class="tenant-option" href="rejastiper-dashboard.html">
+            <div><strong>Dapur Jajan Bandung</strong><span>dapurjajan.jastip.example · Re-Jastiper</span></div>
+            <span class="btn primary sm" aria-hidden="true">Pilih</span>
+          </a>
+          <a class="tenant-option" href="rejastiper-dashboard.html">
+            <div><strong>Jastip Kampus Dago</strong><span>jastipdago.jastip.example · Re-Jastiper</span></div>
+            <span class="btn secondary sm" aria-hidden="true">Pilih</span>
+          </a>
+        </div>
+        <div class="callout info mt-4">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg>
+          <div><strong>Isolasi tenant.</strong><span>Setelah memilih tenant, token aktif menyimpan tenant tersebut. Order tenant lain tidak terlihat.</span></div>
+        </div>
+        <a class="btn ghost block mt-3" href="backoffice-login.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H5v16h5"/><path d="M14 8l4 4-4 4M8 12h10"/></svg><span>Keluar</span></a>
+      </div></div></main>
+</body>
+</html>

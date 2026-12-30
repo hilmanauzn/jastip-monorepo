@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Storefront · Checkout · Mockup NOTA</title>
+  <link rel="stylesheet" href="../../packages/ui/src/design-system/tokens.css">
+  <link rel="stylesheet" href="mockup.css">
+</head>
+<body class="mockup">
+  <header class="mockup-bar">
+    <span class="brand">NOTA · Mockup</span>
+    <span class="route">https://dapurjajan.jastip.example/checkout</span>
+    <span>Customer / Guest</span>
+    <span class="note"><span class="mockup-tag">Data contoh</span><a href="index.html">Katalog mockup</a></span>
+  </header>
+  <main class="sf-app" data-surface="storefront"><header class="sf-topbar">
+    <div class="row grow" style="gap:6px">
+      <a class="icon-btn" href="storefront-cart.html" aria-label="Kembali ke keranjang"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+      <div class="sf-brandline grow">
+        <div class="grow">
+          <strong>Checkout</strong>
+          <span>Dapur Jajan Bandung</span>
+        </div>
+      </div>
+    </div>
+    
+  </header><div class="sf-wrap narrow">
+    <h1 class="sr-only">Checkout</h1>
+    <section class="card mt-3">
+      <h2 class="card-title">Ringkasan order</h2>
+      <div class="stack tight">
+        <div class="between small">
+              <span>Seblak Jeletot × 2</span>
+              <strong class="tabular">Rp50.000</strong>
+            </div><div class="between small">
+              <span>Batagor Riri Komplit × 1</span>
+              <strong class="tabular">Rp30.000</strong>
+            </div>
+      </div>
+      <hr class="divider">
+      <div class="summary">
+    <div class="summary-row"><span>Subtotal menu</span><span>Rp65.000</span></div>
+    <div class="summary-row"><span>Total fee jastip</span><span>Rp15.000</span></div>
+    <div class="summary-row total"><span>Total tagihan</span><span>Rp80.000</span></div>
+  </div>
+    </section>
+
+    <section class="card mt-4" aria-labelledby="checkout-customer-title">
+      <h2 class="card-title" id="checkout-customer-title">Data customer</h2>
+      <p class="small muted">Guest checkout tidak perlu akun. Akun opsional agar riwayat order tersimpan.</p>
+      <div class="form-grid mt-3">
+        <div class="field">
+          <label class="label" for="checkout-name">Nama lengkap</label>
+          <input class="input" id="checkout-name" name="name" autocomplete="name" value="Rani Puspita" required>
+        </div>
+        <div class="field">
+          <label class="label" for="checkout-phone">Nomor HP/WhatsApp</label>
+          <input class="input" id="checkout-phone" name="phone" inputmode="tel" autocomplete="tel" value="0812-3456-7890" required>
+          <span class="helper">Dipakai untuk verifikasi saat tracking order. Format disimpan sebagai +62.</span>
+        </div>
+        <div class="field">
+          <label class="label" for="checkout-note">Catatan (opsional)</label>
+          <textarea class="textarea" id="checkout-note" name="note" placeholder="Contoh: beli seblak level 3, tanpa sosis"></textarea>
+        </div>
+      </div>
+      <div class="callout neutral mt-3">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-6 8-6s8 2 8 6"/></svg>
+        <div><strong>Sudah punya akun tenant ini?</strong><span><a href="storefront-account.html#login">Masuk atau buat akun</a> agar order masuk riwayat. Tetap bisa lanjut sebagai tamu.</span></div>
+      </div>
+    </section>
+
+    <div class="callout info mt-4">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5L16 9"/></svg>
+      <div><strong>Pembayaran QRIS statis, verifikasi manual.</strong><span>Setelah order dibuat, Anda melihat QRIS tenant, instruksi, dan form unggah bukti bayar. Total final dihitung ulang server.</span></div>
+    </div>
+
+    <div class="sticky-cta">
+      <button class="btn primary lg block" type="button">Buat Order</button>
+      <p class="small muted mt-2" style="text-align:center;margin-bottom:0">Tombol nonaktif saat request berjalan untuk mencegah double submit.</p>
+    </div>
+  </div></main>
+</body>
+</html>

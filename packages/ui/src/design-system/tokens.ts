@@ -1,377 +1,495 @@
 /**
- * Jastip Design System Tokens v2.1
+ * Jastip Design System "NOTA" v3.0
  * Last Updated: 2026-12-30
  *
- * Theme: Shopping Friendly • Casual • Easy to Use • Not Stiff
+ * Two surfaces, one neutral core:
+ * - storefront: warm paper, tenant brand accent, mobile-first customer flow.
+ * - backoffice: cool chalk, Daun green primary, operational density for admin
+ *   and Re-Jastiper, read-only density for Super Admin.
  *
- * Warm, inviting, retail-native — feels like a modern POS/shop app
- * Not cold corporate software
- *
- * Accessibility: action/text pairings in `semanticColors` use WCAG AA
- * (>= 4.5:1) palette steps: primary[700], accent[700], success[700],
- * warning[700], muted text slate[500]. Verify with `pnpm harness --only=design`.
+ * CSS custom properties live in `tokens.css` next to this file and mirror these
+ * values. Every text/background pair below meets WCAG 2.1 AA (>= 4.5:1); control
+ * borders meet 3:1. Run `node design/check.mjs` to re-verify contrast and links.
  */
 
-// ============================================
-// COLOR PALETTE — Warm & Friendly
-// ============================================
-
-// Primary: Warm Teal (retail-friendly, not corporate blue)
 export const colors = {
-  primary: {
-    50: '#f0fdfa',
-    100: '#ccfbf1',
-    200: '#99f6e4',
-    300: '#5eead4',
-    400: '#2dd4bf',
-    500: '#14b8a6',
-    600: '#0d9488',  // PRIMARY ACTION — warm teal
-    700: '#0f766e',
-    800: '#115e59',
-    900: '#134e4a',
-    950: '#042f2e',
+  ink: {
+    950: '#161A17',
+    900: '#1F2621',
+    800: '#2B322D',
+    700: '#3A433D',
+    600: '#4B544E',
+    500: '#5E6A62',
+    400: '#7C877F',
+    300: '#A8B1AA',
+    200: '#CFD6D1',
+    100: '#E6EBE8',
+    50: '#F2F5F3',
   },
-
-  // Accent: Sunny Orange (cart, order total, jastip fee — appetite stimulating)
-  accent: {
-    50: '#fff7ed',
-    100: '#ffedd5',
-    200: '#fed7aa',
-    300: '#fdba74',
-    400: '#fb923c',
-    500: '#f97316',  // ACCENT — sunny orange
-    600: '#ea580c',
-    700: '#c2410c',
-    800: '#9a340f',
-    900: '#7c2d12',
+  paper: {
+    50: '#FFF9EE',
+    100: '#FBF3E4',
+    200: '#F2E7D5',
+    300: '#E4D5BE',
+    400: '#D2BE9F',
+    500: '#B6A080',
   },
-
-  // Background: Warm Cream (not cold gray)
-  cream: {
-    50: '#fefcf7',   // PAGE BACKGROUND
-    100: '#fdf8f0',  // SURFACE, secondary backgrounds
-    200: '#f5ebe0',  // BORDERS, dividers
-    300: '#e8dcc8',  // STRONGER borders, focus rings
-    400: '#dcc8b0',
-    500: '#c9b090',
-    600: '#b09070',
-    700: '#8d6e54',
-    800: '#705640',
-    900: '#5c4532',
+  white: '#FFFFFF',
+  daun: {
+    50: '#EAF4EF',
+    100: '#D3E8DC',
+    200: '#A8D1BC',
+    300: '#6DB497',
+    400: '#3A9575',
+    600: '#176B50',
+    700: '#0F5A43',
+    800: '#0B4433',
+    900: '#083326',
   },
-
-  // Text: Soft Slate (not harsh gray/black)
-  slate: {
-    50: '#f8fafc',
-    100: '#f1f5f9',
-    200: '#e2e8f0',
-    300: '#cbd5e1',
-    400: '#94a3b8',  // MUTED text, placeholders
-    500: '#64748b',  // HELPER text
-    600: '#475569',  // BODY text
-    700: '#334155',
-    800: '#1e293b',
-    900: '#0f172a',  // PRIMARY text — soft black
-    950: '#020617',
-  },
-
-  // Status: Semantic & Warm
-  success: {
-    50: '#f0fdf4',
-    100: '#dcfce7',  // SUCCESS BACKGROUND
-    500: '#22c55e',
-    600: '#16a34a',  // SUCCESS UI elements (on colored bg)
-    700: '#15803d',  // SUCCESS TEXT on white (WCAG AA 4.5:1)
-    800: '#166534',  // SUCCESS TEXT on white - even safer
+  sambal: {
+    50: '#FDF0EA',
+    100: '#FADCCF',
+    200: '#F3B69E',
+    300: '#E98A68',
+    400: '#DC6540',
+    600: '#B93E1C',
+    700: '#9E3318',
+    800: '#7E2812',
+    900: '#5E1E0D',
   },
   warning: {
-    50: '#fffbeb',
-    100: '#fef3c7',  // WARNING BACKGROUND
-    500: '#f59e0b',
-    600: '#d97706',  // WARNING UI elements (on colored bg)
-    700: '#b45309',  // WARNING TEXT on white (WCAG AA 4.5:1)
-    800: '#92400e',  // WARNING TEXT on white - even safer
-  },
-  error: {
-    50: '#fef2f2',
-    100: '#fef2f2',  // ERROR BACKGROUND
-    500: '#ef4444',
-    600: '#dc2626',  // ERROR — destructive, failed
-    700: '#b91c1c',
+    bg: '#FFF4D6',
+    border: '#E7C56A',
+    fg: '#5C3B00',
+    solid: '#7A4E00',
+    solidHover: '#5F3D00',
   },
   info: {
-    50: '#eff6ff',
-    100: '#dbeafe',  // INFO BACKGROUND
-    500: '#3b82f6',
-    600: '#2563eb',  // INFO — neutral info
-    700: '#1d4ed8',
+    bg: '#E8F2F8',
+    border: '#9FC7DC',
+    fg: '#164A6A',
+    solid: '#1A577C',
+    solidHover: '#12445F',
   },
-
-  // Legacy aliases (for gradual migration)
-  neutral: {
-    50: '#fefcf7',
-    100: '#fdf8f0',
-    200: '#f5ebe0',
-    300: '#e8dcc8',
-    400: '#dcc8b0',
-    500: '#c9b090',
-    600: '#b09070',
-    700: '#8d6e54',
-    800: '#705640',
-    900: '#5c4532',
-    950: '#4a3728',
+  success: {
+    bg: '#E6F3EA',
+    border: '#9FD0AF',
+    fg: '#17613A',
+    solid: '#1B6B3F',
+    solidHover: '#124E2D',
   },
-};
-
-// ============================================
-// RADIUS SCALE — Friendlier (Rounder)
-// ============================================
-
-export const borderRadius = {
-  sm: '0.375rem',   // 6px  — badges, pills, checkboxes
-  md: '0.625rem',   // 10px — inputs, selects, buttons, badges
-  lg: '0.875rem',   // 14px — cards, tables, dropdowns
-  xl: '1.25rem',    // 20px — modals, main panels
-  '2xl': '1.75rem', // 28px — main modal/panel, hero sections
-  full: '9999px',   // avatars, status pills, FAB
-};
-
-// ============================================
-// SPACING SCALE — Generous Base (6px)
-// ============================================
-
-export const spacing = {
-  0: '0',
-  1: '0.375rem',   // 6px
-  2: '0.75rem',    // 12px
-  3: '1.125rem',   // 18px
-  4: '1.5rem',     // 24px
-  5: '1.875rem',   // 30px
-  6: '2.25rem',    // 36px
-  8: '3rem',       // 48px
-  10: '3.75rem',   // 60px
-  12: '4.5rem',    // 72px
-  16: '6rem',      // 96px
-  20: '7.5rem',    // 120px
-  24: '9rem',      // 144px
-};
-
-// ============================================
-// SHADOWS — Soft, Warm, Layered
-// ============================================
-
-export const shadows = {
-  sm: '0 1px 3px 0 rgb(15 23 42 / 0.06), 0 1px 2px -1px rgb(15 23 42 / 0.06)',      // cards, input focus
-  md: '0 4px 12px -2px rgb(15 23 42 / 0.08), 0 2px 6px -2px rgb(15 23 42 / 0.06)',   // modals, dropdowns
-  lg: '0 12px 24px -4px rgb(15 23 42 / 0.10), 0 4px 12px -4px rgb(15 23 42 / 0.06)', // major overlays, sheets
-  xl: '0 20px 40px -6px rgb(15 23 42 / 0.12), 0 8px 16px -6px rgb(15 23 42 / 0.08)', // rare: full-screen modal
-  '2xl': '0 25px 50px -12px rgb(15 23 42 / 0.15)',
-  inner: 'inset 0 2px 4px 0 rgb(15 23 42 / 0.05)',
-  none: 'none',
-};
-
-// ============================================
-// TRANSITIONS — Springy & Natural
-// ============================================
-
-export const transitions = {
-  // cubic-bezier(0.34, 1.56, 0.64, 1) = gentle spring
-  fast: '150ms cubic-bezier(0.34, 1.56, 0.64, 1)',   // hover, focus
-  normal: '200ms cubic-bezier(0.34, 1.56, 0.64, 1)', // open/close, dropdown, modal
-  slow: '300ms cubic-bezier(0.34, 1.56, 0.64, 1)',   // complex, sheets
-};
-
-// ============================================
-// TYPOGRAPHY — Relaxed & Readable
-// ============================================
+  danger: {
+    bg: '#FCEBE9',
+    border: '#E8A8A2',
+    fg: '#8F1F16',
+    solid: '#A92A20',
+    solidHover: '#861C15',
+  },
+  process: {
+    bg: '#E9EDEA',
+    border: '#C2CCC6',
+    fg: '#2B322D',
+    solid: '#2B322D',
+    solidHover: '#3A433D',
+  },
+} as const;
 
 export const typography = {
-  fontSans: '"IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-  fontMono: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+  fontFamily: {
+    sans: '"Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    mono: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace',
+  },
+  fontSize: {
+    xs: '0.75rem',
+    sm: '0.8125rem',
+    base: '0.9375rem',
+    md: '1rem',
+    lg: '1.125rem',
+    xl: '1.25rem',
+    '2xl': '1.5rem',
+    '3xl': '1.875rem',
+    '4xl': '2.25rem',
+  },
   lineHeight: {
-    tight: '1.3',     // headings
-    normal: '1.6',    // body text — relaxed
-    relaxed: '1.8',   // generous reading
+    tight: 1.2,
+    snug: 1.35,
+    normal: 1.55,
   },
   fontWeight: {
-    normal: '400',
-    medium: '500',
-    semibold: '600',
-    bold: '700',
+    regular: 400,
+    medium: 500,
+    semibold: 600,
+    bold: 700,
+    extrabold: 800,
   },
-  // Base font size scale (mobile-first)
-  fontSize: {
-    xs: '0.75rem',    // 12px — labels, captions
-    sm: '0.875rem',   // 14px — secondary text
-    base: '1rem',     // 16px — body (was 14px)
-    lg: '1.125rem',   // 18px — large body
-    xl: '1.25rem',    // 20px — small headings
-    '2xl': '1.5rem',  // 24px — headings
-    '3xl': '1.875rem',// 30px — large headings
-    '4xl': '2.25rem', // 36px — hero
+  // Storefront headline drops one step on narrow screens; backoffice titles stay compact.
+  storefront: {
+    title: 'clamp(1.75rem, 6vw, 2.25rem)',
+    section: '1.25rem',
+    body: '0.9375rem',
   },
-};
+  backoffice: {
+    pageTitle: '1.5rem',
+    sectionTitle: '1rem',
+    body: '0.875rem',
+    table: '0.875rem',
+  },
+} as const;
 
-// ============================================
-// BREAKPOINTS — Mobile-First
-// ============================================
+export const spacing = {
+  1: '4px',
+  2: '8px',
+  3: '12px',
+  4: '16px',
+  5: '20px',
+  6: '24px',
+  8: '32px',
+  10: '40px',
+  12: '48px',
+  16: '64px',
+} as const;
+
+export const borderRadius = {
+  xs: '6px',
+  sm: '8px',
+  md: '10px',
+  lg: '14px',
+  xl: '18px',
+  '2xl': '24px',
+  pill: '999px',
+  control: {
+    storefront: '10px',
+    backoffice: '8px',
+  },
+  card: {
+    storefront: '14px',
+    backoffice: '10px',
+  },
+} as const;
+
+export const shadows = {
+  1: '0 1px 2px rgba(22, 26, 23, 0.06), 0 0 0 1px rgba(22, 26, 23, 0.03)',
+  2: '0 6px 18px rgba(22, 26, 23, 0.10)',
+  3: '0 18px 48px rgba(22, 26, 23, 0.16)',
+  raised: '0 6px 18px rgba(22, 26, 23, 0.10)',
+  overlay: '0 18px 48px rgba(22, 26, 23, 0.16)',
+} as const;
+
+export const transitions = {
+  duration: {
+    fast: '120ms',
+    base: '160ms',
+    slow: '240ms',
+  },
+  easing: {
+    out: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+  },
+  motion: {
+    // MOTION dial = 1. Only state feedback (color, border, focus, press); no decorative loops.
+    default: 'color 160ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1), border-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1)',
+    reduced: 'none',
+  },
+} as const;
 
 export const breakpoints = {
-  sm: '640px',
+  // Mobile-first: content breaks, not device names.
+  sm: '480px',
   md: '768px',
   lg: '1024px',
   xl: '1280px',
-  '2xl': '1536px',
-};
-
-// ============================================
-// Z-INDEX SCALE
-// ============================================
-
-export const zIndex = {
-  hide: -1,
-  auto: 'auto',
-  base: 0,
-  docked: 10,
-  dropdown: 100,
-  sticky: 200,
-  modal: 300,
-  popover: 400,
-  tooltip: 500,
-  toast: 600,
-};
-
-// ============================================
-// TOUCH TARGETS — Accessibility
-// ============================================
+  sidebar: '1024px',
+  contentMax: '1440px',
+  storefrontMax: '1040px',
+  storefrontColumn: '640px',
+} as const;
 
 export const touchTargets = {
-  min: '48px',        // minimum touch target (WCAG)
-  comfortable: '56px', // comfortable touch target
-  spacious: '64px',   // primary actions, FAB
-};
+  min: '48px',      // PRD baseline
+  compact: '44px',  // dense backoffice controls, still >= WCAG 2.5.8
+  gap: '8px',
+} as const;
 
-// ============================================
-// SEMANTIC COLOR MAPPINGS (for Tailwind config)
-// ============================================
+export const zIndex = {
+  sticky: 20,
+  nav: 30,
+  overlay: 40,
+  modal: 50,
+  toast: 60,
+} as const;
 
 export const semanticColors = {
-  // Backgrounds
-  'bg-page': 'colors.cream[50]',
-  'bg-surface': 'colors.cream[100]',
-  'bg-card': '#ffffff',
-  'bg-input': '#ffffff',
-  
-  // Borders
-  'border-default': 'colors.cream[200]',
-  'border-strong': 'colors.cream[300]',
-  'border-focus': 'colors.primary[600]',
-  'border-error': 'colors.error[600]',
-  
-  // Text
-  'text-primary': 'colors.slate[900]',
-  'text-secondary': 'colors.slate[600]',
-  'text-muted': 'colors.slate[500]',
-  'text-inverse': '#ffffff',
-  
-  // Actions — AA contrast with white text
-  'btn-primary-bg': 'colors.primary[700]',
-  'btn-primary-hover': 'colors.primary[800]',
-  'btn-primary-text': '#ffffff',
-  'btn-secondary-bg': 'colors.cream[100]',
-  'btn-secondary-hover': 'colors.cream[200]',
-  'btn-secondary-text': 'colors.slate[900]',
-  'btn-accent-bg': 'colors.accent[700]',
-  'btn-accent-hover': 'colors.accent[800]',
-  'btn-accent-text': '#ffffff',
-  'btn-ghost-hover': 'colors.cream[100]',
-  'btn-destructive-bg': 'colors.error[600]',
-  'btn-destructive-hover': 'colors.error[700]',
-  
-  // Status
-  'status-success': 'colors.success[600]',
-  'status-success-bg': 'colors.success[100]',
-  'status-warning': 'colors.warning[600]',
-  'status-warning-bg': 'colors.warning[100]',
-  'status-error': 'colors.error[600]',
-  'status-error-bg': 'colors.error[100]',
-  'status-info': 'colors.info[600]',
-  'status-info-bg': 'colors.info[100]',
-  
-  // Rings (focus)
-  'ring-primary': 'colors.primary[600]',
-  'ring-error': 'colors.error[600]',
-  'ring-success': 'colors.success[600]',
-  'ring-offset': '#ffffff',
-};
+  storefront: {
+    background: colors.paper[50],
+    surface: colors.white,
+    subtle: colors.paper[100],
+    border: '#EBE2D2',
+    borderStrong: '#D9CBB5',
+    controlBorder: '#8C7D66', // 3.82:1 on paper, 4.01:1 on white
+    textPrimary: colors.ink[950],
+    textSecondary: colors.ink[600],
+    textMuted: colors.ink[500], // 5.40:1 on paper, 5.65:1 on white
+    placeholder: '#6B7670',    // 4.72:1 on white
+    tenantBrand: {
+      solid: colors.sambal[600],
+      hover: colors.sambal[700],
+      soft: colors.sambal[50],
+      ink: colors.sambal[700],
+    },
+    accent: colors.sambal[700],
+    accentContrast: colors.white,
+    focusRing: colors.sambal[700],
+  },
+  backoffice: {
+    background: '#F2F5F3',
+    surface: colors.white,
+    subtle: colors.ink[50],
+    border: '#D6DFD9',
+    borderStrong: '#B9C6BF',
+    controlBorder: '#7A877F', // 3.42:1 on backoffice background, 3.75:1 on white
+    textPrimary: colors.ink[950],
+    textSecondary: colors.ink[600],
+    textMuted: '#55615A',     // 6.47:1 on white
+    placeholder: '#6B7670',
+    accent: colors.daun[700],
+    accentHover: colors.daun[800],
+    accentContrast: colors.white,
+    accentSoft: colors.daun[50],
+    accentInk: colors.daun[700],
+    focusRing: colors.daun[700],
+    sidebar: {
+      background: '#13201B',
+      text: '#E7EFEA',
+      muted: '#A7B8AF',
+      active: '#1E3A2F',
+      hover: '#193027',
+      border: '#24372E',
+      focus: '#B7E4D0',
+    },
+  },
+  status: {
+    WAITING_PAYMENT: {
+      label: 'Menunggu Pembayaran',
+      bg: colors.warning.bg,
+      border: colors.warning.border,
+      fg: colors.warning.fg,
+      solid: colors.warning.solid,
+    },
+    PAYMENT_VERIFIED: {
+      label: 'Pembayaran Diverifikasi',
+      bg: colors.info.bg,
+      border: colors.info.border,
+      fg: colors.info.fg,
+      solid: colors.info.solid,
+    },
+    READY_TO_PROCESS: {
+      label: 'Siap Diproses',
+      bg: colors.daun[50],
+      border: colors.daun[200],
+      fg: colors.daun[700],
+      solid: colors.daun[700],
+    },
+    IN_PROCESS: {
+      label: 'Diproses',
+      bg: colors.process.bg,
+      border: colors.process.border,
+      fg: colors.process.fg,
+      solid: colors.process.solid,
+    },
+    PURCHASE_PROOF_UPLOADED: {
+      label: 'Bukti Pembelian Diunggah',
+      bg: colors.sambal[50],
+      border: colors.sambal[200],
+      fg: colors.sambal[700],
+      solid: colors.sambal[700],
+    },
+    COMPLETED: {
+      label: 'Selesai',
+      bg: colors.success.bg,
+      border: colors.success.border,
+      fg: colors.success.fg,
+      solid: colors.success.solid,
+    },
+    FAILED_EXPIRED: {
+      label: 'Gagal/Kadaluarsa',
+      bg: colors.danger.bg,
+      border: colors.danger.border,
+      fg: colors.danger.fg,
+      solid: colors.danger.solid,
+    },
+  },
+} as const;
 
-// ============================================
-// COMPONENT DEFAULTS — Theme Personality
-// ============================================
+export const statusOrder = [
+  'WAITING_PAYMENT',
+  'PAYMENT_VERIFIED',
+  'READY_TO_PROCESS',
+  'IN_PROCESS',
+  'PURCHASE_PROOF_UPLOADED',
+  'COMPLETED',
+  'FAILED_EXPIRED',
+] as const;
+
+export type OrderStatus = (typeof statusOrder)[number];
+
+export const paymentStatus = {
+  SUBMITTED: { label: 'Menunggu Verifikasi', tone: 'waiting' },
+  VERIFIED: { label: 'Terverifikasi', tone: 'completed' },
+  REJECTED: { label: 'Ditolak', tone: 'failed' },
+} as const;
 
 export const componentDefaults = {
   button: {
-    height: {
-      sm: '40px',   // comfortable
-      md: '48px',   // standard (touch-friendly)
-      lg: '56px',   // spacious
-      icon: '48px',
-    },
-    radius: 'md',   // 10px
-    fontWeight: 'medium',
-    letterSpacing: '0.01em',
+    minHeight: touchTargets.min,
+    radius: { storefront: borderRadius.control.storefront, backoffice: borderRadius.control.backoffice },
+    paddingX: '16px',
+    fontSize: typography.fontSize.md,
+    fontWeight: typography.fontWeight.semibold,
   },
   input: {
-    height: '48px',  // touch-friendly
-    radius: 'md',    // 10px
-    padding: '0 16px',
-    fontSize: 'base', // 16px — prevents zoom on iOS
-    fontWeight: 'normal',
+    minHeight: touchTargets.min,
+    radius: { storefront: borderRadius.control.storefront, backoffice: borderRadius.control.backoffice },
+    borderWidth: '1px',
+    fontSize: '16px', // avoids mobile zoom, still comfortable on desktop
   },
   card: {
-    radius: 'xl',    // 20px
-    padding: '24px', // space-4 (24px)
-    shadow: 'sm',
-    hoverShadow: 'md',
-    hoverLift: '2px',
+    radius: { storefront: borderRadius.card.storefront, backoffice: borderRadius.card.backoffice },
+    borderWidth: '1px',
+    padding: '16px',
   },
-  modal: {
-    radius: '2xl',   // 28px
-    padding: '32px', // space-5 (30px) + 
-    shadow: 'lg',
-    backdrop: 'rgba(15, 23, 42, 0.4)', // warm dark
+  menuCard: {
+    imageAspect: '4 / 3',
+    priceSplit: 'Harga menu and fee jastip are always separate rows and never one combined price.',
   },
-  badge: {
-    radius: 'full',
-    padding: '4px 10px',
-    fontSize: 'xs',
-    fontWeight: 'semibold',
+  orderSummary: {
+    rows: ['Subtotal menu', 'Total fee jastip', 'Total tagihan'],
+    // Example contract from PRD A-01: menu 20.000 x 2 + fee 5.000 x 2 = 40.000 + 10.000 = 50.000.
+    feeRule: 'flat Rupiah per unit quantity, one value per tenant, calculated server-side',
+  },
+  receipt: {
+    output: 'PNG',
+    width: '720px reference canvas',
+    numbering: ['ORD-YYYYMMDD-XXXXXX', 'RCP-YYYYMMDD-XXXXXX', 'JST-YYYYMMDD-XXXXXX'],
   },
   table: {
-    rowHeight: '56px',      // comfortable
-    rowHeightCompact: '48px',
-    headerHeight: '48px',
-    radius: 'lg',           // 14px
-    borderColor: 'colors.cream[200]',
+    // Below 768px, rows become stacked label-value cards; no hidden overflow.
+    reflowBreakpoint: breakpoints.md,
   },
-  emptyState: {
-    illustrationSize: '120px',
-    titleSize: 'xl',        // 20px
-    descriptionSize: 'base', // 16px
-    actionSize: 'md',       // 48px height
-  },
+} as const;
+
+export const brandDefaults = {
+  fallback: colors.sambal[600],
+  resolvedBy: 'resolveTenantBrand',
+} as const;
+
+export type ResolvedTenantBrand = {
+  solid: string;
+  hover: string;
+  soft: string;
+  ink: string;
+  onSolid: '#FFFFFF';
 };
+
+const clampByte = (value: number) => Math.min(255, Math.max(0, Math.round(value)));
+
+const parseHex = (hex: string): [number, number, number] => {
+  const clean = hex.replace('#', '').trim();
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return [185, 62, 28];
+  return [
+    parseInt(clean.slice(0, 2), 16),
+    parseInt(clean.slice(2, 4), 16),
+    parseInt(clean.slice(4, 6), 16),
+  ];
+};
+
+const toHex = (rgb: [number, number, number]) =>
+  `#${rgb.map((channel) => clampByte(channel).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+
+const mix = (a: [number, number, number], b: [number, number, number], amount: number): [number, number, number] => [
+  a[0] + (b[0] - a[0]) * amount,
+  a[1] + (b[1] - a[1]) * amount,
+  a[2] + (b[2] - a[2]) * amount,
+];
+
+const relativeLuminance = (rgb: [number, number, number]) => {
+  const linear = rgb.map((channel) => {
+    const value = channel / 255;
+    return value <= 0.03928 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+};
+
+export const contrastRatio = (foreground: string, background: string) => {
+  const fg = relativeLuminance(parseHex(foreground));
+  const bg = relativeLuminance(parseHex(background));
+  return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+};
+
+/**
+ * Tenant `primary_color` is free-form from settings. Never trust it as a
+ * button background or link text until it passes AA against white and paper:
+ * - darken toward ink until white text reaches 4.5:1;
+ * - derive ink text by darkening toward ink until paper reaches 4.5:1;
+ * - keep tints as a 10% mix on white for soft backgrounds.
+ */
+export const resolveTenantBrand = (inputHex?: string | null): ResolvedTenantBrand => {
+  const base = parseHex(inputHex ?? brandDefaults.fallback);
+  const ink = parseHex(colors.ink[950]);
+  const white = parseHex(colors.white);
+  const paper = parseHex(colors.paper[50]);
+
+  let solid = base;
+  for (let step = 0; step <= 10; step += 1) {
+    const candidate = mix(base, ink, step * 0.08);
+    if (contrastRatio(toHex(candidate), '#FFFFFF') >= 4.5) {
+      solid = candidate;
+      break;
+    }
+  }
+
+  let inkColor = solid;
+  for (let step = 1; step <= 8; step += 1) {
+    const candidate = mix(solid, ink, step * 0.1);
+    if (contrastRatio(toHex(candidate), toHex(paper)) >= 4.5) {
+      inkColor = candidate;
+      break;
+    }
+  }
+
+  const hover = mix(solid, ink, 0.18);
+  const soft = mix(base, white, 0.88);
+
+  return {
+    solid: toHex(solid),
+    hover: toHex(hover),
+    soft: toHex(soft),
+    ink: toHex(inkColor),
+    onSolid: '#FFFFFF',
+  };
+};
+
+export const designSystem = {
+  name: 'NOTA',
+  version: '3.0',
+  updated: '2026-12-30',
+  dials: { energy: 2, rhythm: 2, motion: 1 },
+} as const;
 
 export default {
   colors,
-  borderRadius,
+  typography,
   spacing,
+  borderRadius,
   shadows,
   transitions,
-  typography,
   breakpoints,
-  zIndex,
   touchTargets,
+  zIndex,
   semanticColors,
+  statusOrder,
+  paymentStatus,
   componentDefaults,
+  brandDefaults,
+  designSystem,
+  resolveTenantBrand,
+  contrastRatio,
 };

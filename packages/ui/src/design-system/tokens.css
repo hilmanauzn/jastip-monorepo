@@ -1,0 +1,262 @@
+/*
+ * Jastip Design System "NOTA" v3.0
+ * Last Updated: 2026-12-30
+ * Source of truth for CSS custom properties. Tokens in tokens.ts mirror this file.
+ *
+ * Two contexts share one neutral core:
+ * - [data-surface="storefront"]: customer storefront, warm paper, tenant brand accent.
+ * - [data-surface="backoffice"]: admin, Re-Jastiper, and Super Admin workspace, cool chalk, Daun green.
+ *
+ * Contrast: every text/background pair documented in DESIGN.md meets WCAG 2.1 AA.
+ * Control borders meet 3:1 against their surface. Decorative dividers are lighter.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Core neutrals */
+  --ink-950: #161A17;
+  --ink-900: #1F2621;
+  --ink-800: #2B322D;
+  --ink-700: #3A433D;
+  --ink-600: #4B544E;
+  --ink-500: #5E6A62;
+  --ink-400: #7C877F;
+  --ink-300: #A8B1AA;
+  --ink-200: #CFD6D1;
+  --ink-100: #E6EBE8;
+  --ink-50: #F2F5F3;
+
+  --paper-50: #FFF9EE;
+  --paper-100: #FBF3E4;
+  --paper-200: #F2E7D5;
+  --paper-300: #E4D5BE;
+  --paper-400: #D2BE9F;
+  --paper-500: #B6A080;
+  --white: #FFFFFF;
+
+  /* Daun: trust and operational primary */
+  --daun-50: #EAF4EF;
+  --daun-100: #D3E8DC;
+  --daun-200: #A8D1BC;
+  --daun-300: #6DB497;
+  --daun-400: #3A9575;
+  --daun-600: #176B50;
+  --daun-700: #0F5A43;
+  --daun-800: #0B4433;
+  --daun-900: #083326;
+
+  /* Sambal: warmth, appetite, and attention */
+  --sambal-50: #FDF0EA;
+  --sambal-100: #FADCCF;
+  --sambal-200: #F3B69E;
+  --sambal-300: #E98A68;
+  --sambal-400: #DC6540;
+  --sambal-600: #B93E1C;
+  --sambal-700: #9E3318;
+  --sambal-800: #7E2812;
+  --sambal-900: #5E1E0D;
+
+  /* Status tones (bg + fg >= 4.5:1, white on solid >= 4.5:1) */
+  --warning-bg: #FFF4D6;
+  --warning-border: #E7C56A;
+  --warning-fg: #5C3B00;
+  --warning-solid: #7A4E00;
+  --warning-solid-hover: #5F3D00;
+
+  --info-bg: #E8F2F8;
+  --info-border: #9FC7DC;
+  --info-fg: #164A6A;
+  --info-solid: #1A577C;
+  --info-solid-hover: #12445F;
+
+  --success-bg: #E6F3EA;
+  --success-border: #9FD0AF;
+  --success-fg: #17613A;
+  --success-solid: #1B6B3F;
+  --success-solid-hover: #124E2D;
+
+  --danger-bg: #FCEBE9;
+  --danger-border: #E8A8A2;
+  --danger-fg: #8F1F16;
+  --danger-solid: #A92A20;
+  --danger-solid-hover: #861C15;
+
+  --process-bg: #E9EDEA;
+  --process-border: #C2CCC6;
+  --process-fg: #2B322D;
+  --process-solid: #2B322D;
+  --process-solid-hover: #3A433D;
+
+  /* Typography */
+  --font-sans: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+
+  --text-xs: 0.75rem;      /* 12px, metadata, helper */
+  --text-sm: 0.8125rem;    /* 13px, labels, table meta */
+  --text-base: 0.9375rem;  /* 15px, body mobile */
+  --text-md: 1rem;         /* 16px, body desktop, inputs on mobile */
+  --text-lg: 1.125rem;     /* 18px, card titles */
+  --text-xl: 1.25rem;      /* 20px, section titles */
+  --text-2xl: 1.5rem;      /* 24px, page titles */
+  --text-3xl: 1.875rem;    /* 30px, storefront title */
+  --text-4xl: 2.25rem;     /* 36px, hero desktop */
+
+  --leading-tight: 1.2;
+  --leading-snug: 1.35;
+  --leading-normal: 1.55;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --weight-extrabold: 800;
+
+  /* Spacing scale (4px base) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Radii: hierarchy tool, not everything pill */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-2xl: 24px;
+  --radius-pill: 999px;
+
+  /* Elevation: only raised surfaces and overlays */
+  --shadow-1: 0 1px 2px rgba(22, 26, 23, 0.06), 0 0 0 1px rgba(22, 26, 23, 0.03);
+  --shadow-2: 0 6px 18px rgba(22, 26, 23, 0.10);
+  --shadow-3: 0 18px 48px rgba(22, 26, 23, 0.16);
+
+  /* Interaction */
+  --tap-min: 48px;
+  --tap-compact: 44px;
+  --duration-fast: 120ms;
+  --duration-base: 160ms;
+  --duration-slow: 240ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --focus-width: 2px;
+  --focus-offset: 2px;
+
+  /* Layers */
+  --z-sticky: 20;
+  --z-nav: 30;
+  --z-overlay: 40;
+  --z-modal: 50;
+  --z-toast: 60;
+
+  /* Status tokens, shared across roles */
+  --status-waiting-bg: var(--warning-bg);
+  --status-waiting-border: var(--warning-border);
+  --status-waiting-fg: var(--warning-fg);
+  --status-verified-bg: var(--info-bg);
+  --status-verified-border: var(--info-border);
+  --status-verified-fg: var(--info-fg);
+  --status-ready-bg: var(--daun-50);
+  --status-ready-border: var(--daun-200);
+  --status-ready-fg: var(--daun-700);
+  --status-processing-bg: var(--process-bg);
+  --status-processing-border: var(--process-border);
+  --status-processing-fg: var(--process-fg);
+  --status-proof-bg: var(--sambal-50);
+  --status-proof-border: var(--sambal-200);
+  --status-proof-fg: var(--sambal-700);
+  --status-completed-bg: var(--success-bg);
+  --status-completed-border: var(--success-border);
+  --status-completed-fg: var(--success-fg);
+  --status-failed-bg: var(--danger-bg);
+  --status-failed-border: var(--danger-border);
+  --status-failed-fg: var(--danger-fg);
+}
+
+/* Customer-facing storefront: warm paper, tenant brand accent. */
+[data-surface="storefront"] {
+  --tenant-brand-solid: #B93E1C;
+  --tenant-brand-hover: #9E3318;
+  --tenant-brand-soft: #FDF0EA;
+  --tenant-brand-ink: #9E3318;
+
+  --surface-bg: var(--paper-50);
+  --surface-card: var(--white);
+  --surface-subtle: var(--paper-100);
+  --surface-border: #EBE2D2;
+  --surface-border-strong: #D9CBB5;
+  --surface-border-control: #8C7D66;
+
+  --text-primary: var(--ink-950);
+  --text-secondary: var(--ink-600);
+  --text-muted: var(--ink-500);
+  --text-placeholder: #6B7670;
+  --text-on-dark: #FFF9EE;
+
+  --accent: var(--tenant-brand-solid);
+  --accent-hover: var(--tenant-brand-hover);
+  --accent-contrast: var(--white);
+  --accent-soft: var(--tenant-brand-soft);
+  --accent-ink: var(--tenant-brand-ink);
+  --trust: var(--daun-700);
+  --trust-soft: var(--daun-50);
+
+  --focus-ring: var(--tenant-brand-ink);
+  --nav-bg: var(--white);
+  --nav-border: var(--surface-border);
+  --radius-control: var(--radius-md);
+  --radius-card: var(--radius-lg);
+  --shadow-raised: var(--shadow-2);
+}
+
+/* Backoffice: cool chalk, neutral surfaces, Daun green primary. */
+[data-surface="backoffice"] {
+  --surface-bg: #F2F5F3;
+  --surface-card: var(--white);
+  --surface-subtle: var(--ink-50);
+  --surface-border: #D6DFD9;
+  --surface-border-strong: #B9C6BF;
+  --surface-border-control: #7A877F;
+
+  --text-primary: var(--ink-950);
+  --text-secondary: var(--ink-600);
+  --text-muted: #55615A;
+  --text-placeholder: #6B7670;
+  --text-on-dark: #E7EFEA;
+
+  --accent: var(--daun-700);
+  --accent-hover: var(--daun-800);
+  --accent-contrast: var(--white);
+  --accent-soft: var(--daun-50);
+  --accent-ink: var(--daun-700);
+  --trust: var(--daun-700);
+  --trust-soft: var(--daun-50);
+
+  --focus-ring: var(--daun-700);
+  --nav-bg: #13201B;
+  --nav-border: #24372E;
+  --sidebar-bg: #13201B;
+  --sidebar-text: #E7EFEA;
+  --sidebar-muted: #A7B8AF;
+  --sidebar-active: #1E3A2F;
+  --sidebar-hover: #193027;
+  --sidebar-border: #24372E;
+  --sidebar-focus: #B7E4D0;
+  --radius-control: var(--radius-sm);
+  --radius-card: var(--radius-md);
+  --shadow-raised: var(--shadow-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+    --duration-slow: 0ms;
+  }
+}
