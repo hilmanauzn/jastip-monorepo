@@ -70,7 +70,7 @@ export default function CatalogPage() {
             <h1 className="text-xl font-semibold">{tenant?.name}</h1>
             {tenant?.description ? <p className="mt-1 text-sm text-muted-foreground">{tenant.description}</p> : null}
             {tenant?.contactWhatsapp ? (
-              <a href={`https://wa.me/${tenant.contactWhatsapp.replace(/[^\d]/g, '')}`} className="mt-2 inline-block text-sm text-primary underline">
+              <a href={`https://wa.me/${tenant.contactWhatsapp.replace(/[^\d]/g, '')}`} className="mt-2 inline-block text-sm text-accent-ink underline">
                 Hubungi WhatsApp
               </a>
             ) : null}

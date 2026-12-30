@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useStorefrontOrder, useUploadPaymentProof } from '@jastip/api-client';
-import { ErrorBox, Loading, Money, Shell } from '@/components/Bits';
+import { ErrorBox, Loading, Money, Shell, StatusBadge } from '@/components/Bits';
 import { apiUrl, downloadBlob } from '@/lib/download';
 import { devTenantHost } from '@jastip/api-client';
 
@@ -71,7 +71,9 @@ export default function OrderPage({ params }: { params: { accessToken: string } 
       <div className="mb-3 flex items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-semibold">Order {data.orderNumber}</h1>
-          <p className="text-sm text-muted-foreground">Status: {data.statusLabel}</p>
+          <div className="mt-1">
+            <StatusBadge status={data.status} label={data.statusLabel} />
+          </div>
         </div>
         <button onClick={() => queryClient.invalidateQueries({ queryKey: ['storefront', 'order', accessToken] })} className="min-h-[48px] rounded-md border px-3 text-sm">
           Refresh
@@ -104,8 +106,10 @@ export default function OrderPage({ params }: { params: { accessToken: string } 
           <h2 className="mb-2 font-semibold">Pembayaran QRIS</h2>
           <p className="mb-2 text-sm">Bayar tepat sebesar <strong><Money value={data.grandTotal} /></strong> ke QRIS berikut:</p>
           <div className="mb-2 flex justify-center">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={apiUrl(data.qris.qrisImageUrl)} alt="QRIS pembayaran tenant" className="max-h-72 w-auto rounded-md border" />
+            <div className="rounded-md bg-white p-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={apiUrl(data.qris.qrisImageUrl)} alt="QRIS pembayaran tenant" className="max-h-72 w-auto rounded-md" />
+            </div>
           </div>
           <p className="text-sm">Merchant: {data.qris.merchantName || data.qris.label}</p>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -118,7 +122,7 @@ export default function OrderPage({ params }: { params: { accessToken: string } 
             </p>
           ) : null}
           {latest?.status === 'REJECTED' ? (
-            <p className="mt-3 rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+            <p className="mt-3 rounded-md bg-danger-bg p-3 text-sm text-danger-fg">
               Bukti bayar ditolak: {latest.rejectionReason || 'tanpa alasan'}. Silakan unggah ulang bukti bayar.
             </p>
           ) : null}
@@ -153,12 +157,12 @@ export default function OrderPage({ params }: { params: { accessToken: string } 
               Lacak Order
             </Link>
           </div>
-          {downloadError ? <p className="mt-2 text-sm text-destructive">{downloadError}</p> : null}
+          {downloadError ? <p className="mt-2 text-sm text-danger-fg">{downloadError}</p> : null}
         </section>
       ) : null}
 
       {data.failureReason ? (
-        <p className="mb-3 rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+        <p className="mb-3 rounded-md bg-danger-bg p-3 text-sm text-danger-fg">
           Order gagal/kadaluarsa: {data.failureReason}
         </p>
       ) : null}

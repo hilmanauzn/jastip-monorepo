@@ -26,7 +26,7 @@ export default function RejastiperOrdersPage() {
             <button
               key={value}
               onClick={() => setStatus(value)}
-              className={`min-h-[44px] rounded-md px-3 text-sm ${status === value ? 'bg-primary text-primary-foreground' : 'border'}`}
+              className={`min-h-[48px] rounded-md px-3 text-sm ${status === value ? 'bg-primary text-primary-foreground' : 'border'}`}
             >
               {label}
             </button>

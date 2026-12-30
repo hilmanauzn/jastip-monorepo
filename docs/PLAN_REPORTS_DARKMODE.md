@@ -1,8 +1,10 @@
 # Rencana & Status — Laporan `/admin/reports` dan Dark Mode MVP
 
-**Status**: Backend/API laporan sudah diselaraskan dengan PM v2.1 (`docs/API.md` §5.5,
-`docs/DATA_MODEL.md` §3.19, `docs/PAGES.md` §4.8). UI `/admin/reports`, token dark
-NOTA, dan mockup menunggu SHA designer; token desain tidak diubah di sini.  
+**Status**: Terintegrasi dengan cabang designer (NOTA v3.1, token light+dark,
+mockup `/admin/reports` + dark) dan PM v2.1. Backend/API `GET /api/admin/reports/summary`
+dan halaman `/admin/reports` sudah jalan; dark mode storefront + backoffice sudah
+terpasang (toggle, persist localStorage, `data-theme`, tanpa flash, font lokal).
+Tahap ini selesai; sisa uji manual PM/QA.  
 **Tanggal**: 2026-12-30  
 **Dokumen acuan**: PRD v2.1 (D-01, D-03, D-04, D-06, D-09), `docs/API.md` §5.5,
 `docs/DATA_MODEL.md` §3.19, `docs/PAGES.md` §1.1, §4.8, `TEST_CASES.md` ADM-17/18, UI-02/03.
@@ -135,8 +137,9 @@ Langkah setelah SHA designer:
 - Jangan mengubah `docs/PRD.md`, `docs/API.md`, `docs/PAGES.md`,
   `docs/DATA_MODEL.md`, `DESIGN.md`, mockup, atau token desain sebelum designer
   selesai; koordinasi lewat tracker/rani.
-- UI `/admin/reports` dan dark mode menyentuh layout/navigasi kedua app; merge
-  setelah SHA designer/PM untuk menghindari konflik dengan cabang designer.
+- UI `/admin/reports` dan dark mode sudah di-merge dari `feature/designer`
+  (`a4f99c7`) dan dibangun di `apps/dashboard` / `apps/storefront`; token NOTA
+  diimpor dari `packages/ui/src/design-system/tokens.css`.
 - Laporan memakai agregasi aplikasi dalam rentang tanggal (kompatibel PostgreSQL
   dan SQLite harness); bila volume order MVP membesar, optimasi query lanjutan
   bisa dipertimbangkan tanpa mengubah kontrak API.

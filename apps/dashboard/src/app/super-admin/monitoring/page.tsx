@@ -107,7 +107,7 @@ export default function SuperAdminMonitoringPage() {
           <button
             onClick={() => setFilters((f) => ({ ...f, page: Math.max(1, f.page - 1) }))}
             disabled={filters.page <= 1}
-            className="min-h-[44px] rounded-md border px-3 text-sm"
+            className="min-h-[48px] rounded-md border px-3 text-sm"
           >
             Sebelumnya
           </button>
@@ -115,7 +115,7 @@ export default function SuperAdminMonitoringPage() {
           <button
             onClick={() => setFilters((f) => ({ ...f, page: f.page + 1 }))}
             disabled={orders.data ? orders.data.length < 20 : true}
-            className="min-h-[44px] rounded-md border px-3 text-sm"
+            className="min-h-[48px] rounded-md border px-3 text-sm"
           >
             Berikutnya
           </button>
@@ -131,7 +131,7 @@ export default function SuperAdminMonitoringPage() {
                 <p><strong>{detailData.orderNumber}</strong> · {detailData.tenant.name} ({detailData.tenant.slug})</p>
                 <p>Status: {detailData.status} · Grand total: {formatRupiah(detailData.grandTotal)}</p>
                 <p>Customer: {detailData.customer.name} · {detailData.customer.phone}</p>
-                {detailData.failureReason ? <p className="text-destructive">Gagal: {detailData.failureReason}</p> : null}
+                {detailData.failureReason ? <p className="text-danger-fg">Gagal: {detailData.failureReason}</p> : null}
                 <div>
                   <h3 className="font-medium">Item</h3>
                   <ul className="list-inside list-disc">

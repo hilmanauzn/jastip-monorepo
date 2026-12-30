@@ -62,8 +62,10 @@ export default function AdminQrisPage() {
             <h2 className="mb-2 font-semibold">QRIS Aktif</h2>
             {active ? (
               <div className="space-y-2 text-sm">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={apiAssetUrl(active.qrisImageUrl)} alt="QRIS aktif" className="max-h-72 rounded-md border" />
+                <div className="inline-block rounded-md bg-white p-3">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={apiAssetUrl(active.qrisImageUrl)} alt="QRIS aktif" className="max-h-72 rounded-md" />
+                </div>
                 <p className="font-medium">{active.label} · {active.merchantName || '-'}</p>
                 <p className="text-xs text-muted-foreground">Aktif sejak {new Date(active.createdAt).toLocaleString('id-ID')}</p>
               </div>

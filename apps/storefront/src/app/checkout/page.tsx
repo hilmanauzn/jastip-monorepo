@@ -110,12 +110,12 @@ export default function CheckoutPage() {
         </div>
         {!customer.data ? (
           <p className="text-xs text-muted-foreground">
-            Checkout sebagai guest. Punya akun? <Link href="/account/login" className="text-primary underline">Masuk</Link> atau <Link href="/account/register" className="text-primary underline">buat akun</Link>.
+            Checkout sebagai guest. Punya akun? <Link href="/account/login" className="text-accent-ink underline">Masuk</Link> atau <Link href="/account/register" className="text-accent-ink underline">buat akun</Link>.
           </p>
         ) : (
           <p className="text-xs text-muted-foreground">Login sebagai {customer.data.customer.name} · order akan terhubung ke akun.</p>
         )}
-        {formError ? <p className="text-sm text-destructive" role="alert">{formError}</p> : null}
+        {formError ? <p className="text-sm text-danger-fg" role="alert">{formError}</p> : null}
         <button type="submit" disabled={createOrder.isPending} className="min-h-[48px] w-full rounded-md bg-primary px-4 font-medium text-primary-foreground disabled:opacity-60">
           {createOrder.isPending ? 'Memproses…' : 'Buat Order'}
         </button>

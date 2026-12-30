@@ -91,7 +91,7 @@ export default function RejastiperOrderDetailPage({ params }: { params: { id: st
     <RequireRole role="rejastiper">
       <Shell role="rejastiper" title={`Order ${data.orderNumber}`}>
         <div className="mb-3">
-          <Link href="/rejastiper/orders" className="text-sm text-primary underline">← Kembali</Link>
+          <Link href="/rejastiper/orders" className="text-sm text-accent-ink underline">← Kembali</Link>
         </div>
         {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
 
@@ -105,7 +105,7 @@ export default function RejastiperOrderDetailPage({ params }: { params: { id: st
               <p className="mt-2 text-sm">Customer: <strong>{data.customer.name}</strong> · {data.customer.phone}</p>
               {data.customer.note ? <p className="text-sm text-muted-foreground">Catatan: {data.customer.note}</p> : null}
               {data.resi ? <p className="text-sm">Resi: {data.resi.resiNumber}</p> : null}
-              {data.failureReason ? <p className="text-sm text-destructive">Alasan gagal: {data.failureReason}</p> : null}
+              {data.failureReason ? <p className="text-sm text-danger-fg">Alasan gagal: {data.failureReason}</p> : null}
             </section>
 
             <section className="rounded-lg border bg-card p-4">

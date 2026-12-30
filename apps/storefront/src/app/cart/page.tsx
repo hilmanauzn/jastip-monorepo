@@ -53,7 +53,7 @@ export default function CartPage() {
                     <p className="mt-1 text-sm">Harga menu: <Money value={item.price} /></p>
                     <p className="text-sm text-muted-foreground">Fee jastip/unit: <Money value={item.jastipFeePerItem} /></p>
                   </div>
-                  <button onClick={() => update(item.menuId, 0)} className="min-h-[48px] px-2 text-sm text-destructive underline">
+                  <button onClick={() => update(item.menuId, 0)} className="min-h-[48px] px-2 text-sm text-danger-fg underline">
                     Hapus
                   </button>
                 </div>

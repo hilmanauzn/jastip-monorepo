@@ -74,7 +74,7 @@ export default function SuperAdminTenantsPage() {
               {(tenants.data || []).map((tenant) => (
                 <article key={tenant.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-3 text-sm">
                   <div>
-                    <Link href={`/super-admin/tenants/${tenant.id}`} className="font-semibold text-primary underline">{tenant.name}</Link>
+                    <Link href={`/super-admin/tenants/${tenant.id}`} className="font-semibold text-accent-ink underline">{tenant.name}</Link>
                     <p className="text-xs text-muted-foreground">
                       slug {tenant.slug} · {tenant.domains.find((d) => d.isPrimary)?.hostname || '-'} · {tenant.status}
                     </p>

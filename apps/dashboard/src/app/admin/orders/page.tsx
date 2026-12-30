@@ -58,9 +58,9 @@ export default function AdminOrdersPage() {
         </div>
 
         <div className="mt-4 flex items-center gap-2">
-          <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1} className="min-h-[44px] rounded-md border px-3 text-sm">Sebelumnya</button>
+          <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1} className="min-h-[48px] rounded-md border px-3 text-sm">Sebelumnya</button>
           <span className="text-sm">Halaman {page}</span>
-          <button onClick={() => setPage((p) => p + 1)} disabled={orders.data ? orders.data.length < 20 : true} className="min-h-[44px] rounded-md border px-3 text-sm">Berikutnya</button>
+          <button onClick={() => setPage((p) => p + 1)} disabled={orders.data ? orders.data.length < 20 : true} className="min-h-[48px] rounded-md border px-3 text-sm">Berikutnya</button>
         </div>
       </Shell>
     </RequireRole>

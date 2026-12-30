@@ -77,7 +77,7 @@ export default function AdminMenusPage() {
       <Shell role="admin" title="Menu & Etalase">
         <p className="mb-3 text-sm text-muted-foreground">
           Fee jastip flat tenant saat ini: <strong>{formatRupiah(tenant.data?.jastipFeePerItem ?? 0)}</strong> per unit. Ubah di{' '}
-          <a href="/admin/settings" className="text-primary underline">Pengaturan</a>.
+          <a href="/admin/settings" className="text-accent-ink underline">Pengaturan</a>.
         </p>
         <div className="mb-4 flex gap-2">
           {(
@@ -90,7 +90,7 @@ export default function AdminMenusPage() {
             <button
               key={value}
               onClick={() => setTab(value)}
-              className={`min-h-[44px] rounded-md px-3 text-sm ${tab === value ? 'bg-primary text-primary-foreground' : 'border'}`}
+              className={`min-h-[48px] rounded-md px-3 text-sm ${tab === value ? 'bg-primary text-primary-foreground' : 'border'}`}
             >
               {label}
             </button>

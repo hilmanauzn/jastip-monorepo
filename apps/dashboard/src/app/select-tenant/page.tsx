@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { staffAuthApi, tokenStore, type MembershipDto } from '@jastip/api-client';
-import { btnPrimary, ErrorText, saveLoginContext } from '@/components/Bits';
+import { btnPrimary, ErrorText, saveLoginContext, ThemeToggle } from '@/components/Bits';
 
 export default function SelectTenantPage() {
   const router = useRouter();
@@ -68,8 +68,11 @@ export default function SelectTenantPage() {
   }
 
   return (
-    <main className="mx-auto max-w-2xl px-4 py-8">
-      <h1 className="mb-1 text-2xl font-semibold">Pilih Tenant Aktif</h1>
+    <main className="relative mx-auto max-w-2xl px-4 py-8">
+      <div className="absolute right-4 top-4">
+        <ThemeToggle />
+      </div>
+      <h1 className="mb-1 text-2xl font-bold">Pilih Tenant Aktif</h1>
       <p className="mb-4 text-sm text-muted-foreground">Data yang tampil hanya milik tenant yang dipilih.</p>
       {error ? <ErrorText message={error} /> : null}
       {loading ? <p className="text-sm text-muted-foreground">Memuat…</p> : null}

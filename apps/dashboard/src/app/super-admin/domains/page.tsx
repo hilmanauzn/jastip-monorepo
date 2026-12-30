@@ -13,7 +13,7 @@ export default function SuperAdminDomainsPage() {
         </Notice>
         <div className="mt-3 overflow-x-auto rounded-lg border bg-card">
           <table className="w-full text-left text-sm">
-            <thead className="border-b bg-secondary/50 text-xs text-muted-foreground">
+            <thead className="border-b bg-secondary text-xs text-muted-foreground">
               <tr>
                 <th className="p-3">Hostname</th>
                 <th className="p-3">Tenant</th>

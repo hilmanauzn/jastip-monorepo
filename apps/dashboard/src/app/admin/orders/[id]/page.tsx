@@ -127,7 +127,7 @@ export default function AdminOrderDetailPage({ params }: { params: { id: string 
         }
       >
         <div className="mb-3">
-          <Link href="/admin/orders" className="text-sm text-primary underline">← Kembali ke daftar order</Link>
+          <Link href="/admin/orders" className="text-sm text-accent-ink underline">← Kembali ke daftar order</Link>
         </div>
 
         {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
@@ -149,7 +149,7 @@ export default function AdminOrderDetailPage({ params }: { params: { id: string 
               <p className="mt-2 text-sm">Customer: <strong>{data.customer.name}</strong> · {data.customer.phone}</p>
               {data.customer.note ? <p className="text-sm text-muted-foreground">Catatan: {data.customer.note}</p> : null}
               <p className="mt-1 text-sm text-muted-foreground">Dibuat: {new Date(data.createdAt).toLocaleString('id-ID')}</p>
-              {data.failureReason ? <p className="mt-2 text-sm text-destructive">Alasan gagal: {data.failureReason}</p> : null}
+              {data.failureReason ? <p className="mt-2 text-sm text-danger-fg">Alasan gagal: {data.failureReason}</p> : null}
             </section>
 
             <section className="rounded-lg border bg-card p-4">
@@ -181,10 +181,10 @@ export default function AdminOrderDetailPage({ params }: { params: { id: string 
                     <span className="text-xs uppercase">{payment.status}</span>
                   </div>
                   {payment.customerNote ? <p className="text-muted-foreground">Catatan: {payment.customerNote}</p> : null}
-                  {payment.rejectionReason ? <p className="text-destructive">Ditolak: {payment.rejectionReason}</p> : null}
+                  {payment.rejectionReason ? <p className="text-danger-fg">Ditolak: {payment.rejectionReason}</p> : null}
                   <p className="text-xs text-muted-foreground">{new Date(payment.submittedAt).toLocaleString('id-ID')}</p>
                   {payment.proofUrl ? (
-                    <a href={apiAssetUrl(payment.proofUrl)} target="_blank" rel="noreferrer" className="mt-1 inline-block text-primary underline">
+                    <a href={apiAssetUrl(payment.proofUrl)} target="_blank" rel="noreferrer" className="mt-1 inline-block text-accent-ink underline">
                       Lihat bukti bayar
                     </a>
                   ) : null}

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { devTenantHost, storefrontApi, tokenStore } from '@jastip/api-client';
-import { ErrorBox, Loading, Money, Shell } from '@/components/Bits';
+import { ErrorBox, Loading, Money, Shell, StatusBadge } from '@/components/Bits';
 import { apiUrl, downloadBlob } from '@/lib/download';
 
 export default function CustomerOrderDetailPage({ params }: { params: { id: string } }) {
@@ -48,12 +48,14 @@ export default function CustomerOrderDetailPage({ params }: { params: { id: stri
     <Shell title={data.statusLabel}>
       <div className="mb-3 flex items-center justify-between gap-2">
         <h1 className="text-xl font-semibold">Order {data.orderNumber}</h1>
-        <Link href="/account/orders" className="text-sm text-primary underline">Kembali</Link>
+        <Link href="/account/orders" className="text-sm text-accent-ink underline">Kembali</Link>
       </div>
       <section className="mb-3 rounded-lg border bg-card p-4">
-        <p className="text-sm">Status: <strong>{data.statusLabel}</strong></p>
+        <div className="mt-1">
+          <StatusBadge status={data.status} label={data.statusLabel} />
+        </div>
         {data.resi ? <p className="text-sm">Resi: <strong>{data.resi.resiNumber}</strong></p> : null}
-        {data.failureReason ? <p className="mt-2 rounded-md bg-destructive/10 p-2 text-sm text-destructive">Alasan gagal: {data.failureReason}</p> : null}
+        {data.failureReason ? <p className="mt-2 rounded-md bg-danger-bg p-2 text-sm text-danger-fg">Alasan gagal: {data.failureReason}</p> : null}
       </section>
       <section className="mb-3 rounded-lg border bg-card p-4">
         <h2 className="mb-2 font-semibold">Item</h2>
@@ -74,7 +76,7 @@ export default function CustomerOrderDetailPage({ params }: { params: { id: stri
           <h2 className="mb-2 font-semibold">Receipt</h2>
           <p className="text-sm">Nomor receipt: {data.receipt.receiptNumber}</p>
           <button onClick={downloadReceipt} className="mt-2 min-h-[48px] rounded-md bg-primary px-4 font-medium text-primary-foreground">Unduh Receipt (PNG)</button>
-          {downloadError ? <p className="mt-2 text-sm text-destructive">{downloadError}</p> : null}
+          {downloadError ? <p className="mt-2 text-sm text-danger-fg">{downloadError}</p> : null}
         </section>
       ) : null}
       {data.proofs.length > 0 ? (

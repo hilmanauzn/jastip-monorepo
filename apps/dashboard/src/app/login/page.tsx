@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { staffAuthApi } from '@jastip/api-client';
-import { btnPrimary, ErrorText, inputClass, labelClass, saveLoginContext } from '@/components/Bits';
+import { btnPrimary, ErrorText, inputClass, labelClass, saveLoginContext, ThemeToggle } from '@/components/Bits';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -41,8 +41,14 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-8">
-      <h1 className="mb-1 text-2xl font-semibold">Masuk Backoffice Jastip</h1>
+    <main className="relative mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-8">
+      <div className="absolute right-4 top-4">
+        <ThemeToggle />
+      </div>
+      <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-md bg-primary text-sm font-bold text-primary-foreground" aria-hidden="true">
+        JT
+      </span>
+      <h1 className="mb-1 text-2xl font-bold">Masuk Backoffice Jastip</h1>
       <p className="mb-4 text-sm text-muted-foreground">Super Admin, Admin Jastiper, atau Re-Jastiper.</p>
       <form onSubmit={submit} className="space-y-3 rounded-lg border bg-card p-4">
         <div>

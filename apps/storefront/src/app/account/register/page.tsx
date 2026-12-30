@@ -55,12 +55,12 @@ export default function CustomerRegisterPage() {
           <label htmlFor="password" className="mb-1 block text-sm font-medium">Password</label>
           <input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="min-h-[48px] w-full rounded-md border px-3" required />
         </div>
-        {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
+        {error ? <p className="text-sm text-danger-fg" role="alert">{error}</p> : null}
         <button type="submit" disabled={register.isPending} className="min-h-[48px] w-full rounded-md bg-primary px-4 font-medium text-primary-foreground disabled:opacity-60">
           {register.isPending ? 'Memproses…' : 'Daftar'}
         </button>
         <p className="text-sm text-muted-foreground">
-          Sudah punya akun? <Link href="/account/login" className="text-primary underline">Masuk</Link>
+          Sudah punya akun? <Link href="/account/login" className="text-accent-ink underline">Masuk</Link>
         </p>
       </form>
     </Shell>

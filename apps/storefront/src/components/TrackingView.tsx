@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import type { TrackingOrderDto } from '@jastip/api-client';
 import { devTenantHost } from '@jastip/api-client';
-import { Money } from '@/components/Bits';
+import { Money, StatusBadge } from '@/components/Bits';
 import { apiUrl, downloadBlob } from '@/lib/download';
 
 export function TrackingView({ order, trackingToken }: { order: TrackingOrderDto; trackingToken: string }) {
@@ -26,9 +26,11 @@ export function TrackingView({ order, trackingToken }: { order: TrackingOrderDto
     <div className="space-y-3">
       <section className="rounded-lg border bg-card p-4">
         <h2 className="text-lg font-semibold">Order {order.orderNumber}</h2>
-        <p className="text-sm">Status: <strong>{order.statusLabel}</strong></p>
+        <div className="mt-1">
+          <StatusBadge status={order.status} label={order.statusLabel} />
+        </div>
         {order.resi ? <p className="text-sm">Nomor resi: <strong>{order.resi.resiNumber}</strong></p> : null}
-        {order.failureReason ? <p className="mt-2 rounded-md bg-destructive/10 p-2 text-sm text-destructive">Alasan gagal: {order.failureReason}</p> : null}
+        {order.failureReason ? <p className="mt-2 rounded-md bg-danger-bg p-2 text-sm text-danger-fg">Alasan gagal: {order.failureReason}</p> : null}
       </section>
 
       <section className="rounded-lg border bg-card p-4">
@@ -53,7 +55,7 @@ export function TrackingView({ order, trackingToken }: { order: TrackingOrderDto
           <button onClick={downloadReceipt} className="mt-2 min-h-[48px] rounded-md bg-primary px-4 font-medium text-primary-foreground">
             Unduh Receipt (PNG)
           </button>
-          {downloadError ? <p className="mt-2 text-sm text-destructive">{downloadError}</p> : null}
+          {downloadError ? <p className="mt-2 text-sm text-danger-fg">{downloadError}</p> : null}
         </section>
       ) : null}
 

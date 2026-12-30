@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCustomerLogout, useCustomerMe, useCustomerOrders } from '@jastip/api-client';
-import { ErrorBox, Loading, Money, Shell } from '@/components/Bits';
+import { ErrorBox, Loading, Money, Shell, StatusBadge } from '@/components/Bits';
 
 export default function CustomerOrdersPage() {
   const router = useRouter();
@@ -57,7 +57,7 @@ export default function CustomerOrdersPage() {
           <Link key={order.id} href={`/account/orders/${order.id}`} className="block rounded-lg border bg-card p-4">
             <div className="flex items-center justify-between gap-2">
               <p className="font-semibold">{order.orderNumber}</p>
-              <span className="rounded-full bg-secondary px-2 py-1 text-xs">{order.statusLabel}</span>
+              <StatusBadge status={order.status} label={order.statusLabel} />
             </div>
             <p className="mt-1 text-sm text-muted-foreground">{new Date(order.createdAt).toLocaleString('id-ID')}</p>
             <p className="mt-1 text-sm"><Money value={order.grandTotal} /></p>

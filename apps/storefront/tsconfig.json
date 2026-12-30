@@ -7,6 +7,7 @@
       "@/*": ["./src/*"],
       "@jastip/shared-types": ["../../packages/shared-types/src"],
       "@jastip/ui": ["../../packages/ui/src"],
+      "@jastip/ui/tokens": ["../../packages/ui/src/design-system/tokens"],
       "@jastip/api-client": ["../../packages/api-client/src"]
     },
     "allowJs": true,
