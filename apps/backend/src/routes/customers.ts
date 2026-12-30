@@ -78,6 +78,10 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
 
 // POST /api/customers
 router.post('/', async (req: AuthenticatedRequest, res: Response) => {
+  if (!req.user || !hasPermission(req.user.role, 'customer:create')) {
+    return res.status(403).json({ success: false, error: 'Insufficient permissions' });
+  }
+
   try {
     const data = createCustomerSchema.parse(req.body);
     const tenantId = req.user!.role === 'SUPER_ADMIN' ? req.body.tenantId : req.user!.tenantId;
@@ -97,12 +101,23 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
 
 // PATCH /api/customers/:id
 router.patch('/:id', async (req: AuthenticatedRequest, res: Response) => {
+  if (!req.user || !hasPermission(req.user.role, 'customer:update')) {
+    return res.status(403).json({ success: false, error: 'Insufficient permissions' });
+  }
+
   try {
     const data = updateCustomerSchema.parse(req.body);
-    const tenantId = req.user!.role === 'SUPER_ADMIN' ? undefined : req.user!.tenantId;
+    const tenantId = req.user.role === 'SUPER_ADMIN' ? undefined : req.user.tenantId;
+
+    const existing = await prisma.customer.findFirst({
+      where: { id: req.params.id, ...(tenantId ? { tenantId } : {}) },
+    });
+    if (!existing) {
+      return res.status(404).json({ success: false, error: 'Customer not found' });
+    }
 
     const customer = await prisma.customer.update({
-      where: { id: req.params.id, ...(tenantId ? { tenantId } : {}) },
+      where: { id: req.params.id },
       data,
     });
 
@@ -117,9 +132,20 @@ router.patch('/:id', async (req: AuthenticatedRequest, res: Response) => {
 
 // DELETE /api/customers/:id
 router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
-  const tenantId = req.user!.role === 'SUPER_ADMIN' ? undefined : req.user!.tenantId;
+  if (!req.user || !hasPermission(req.user.role, 'customer:delete')) {
+    return res.status(403).json({ success: false, error: 'Insufficient permissions' });
+  }
 
-  await prisma.customer.delete({ where: { id: req.params.id, ...(tenantId ? { tenantId } : {}) } });
+  const tenantId = req.user.role === 'SUPER_ADMIN' ? undefined : req.user.tenantId;
+
+  const existing = await prisma.customer.findFirst({
+    where: { id: req.params.id, ...(tenantId ? { tenantId } : {}) },
+  });
+  if (!existing) {
+    return res.status(404).json({ success: false, error: 'Customer not found' });
+  }
+
+  await prisma.customer.delete({ where: { id: req.params.id } });
   return res.json({ success: true, message: 'Customer deleted' });
 });
 

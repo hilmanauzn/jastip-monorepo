@@ -119,6 +119,10 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
 
 // POST /api/menu
 router.post('/', async (req: AuthenticatedRequest, res: Response) => {
+  if (!req.user || !hasPermission(req.user.role, 'menu:create')) {
+    return res.status(403).json({ success: false, error: 'Insufficient permissions' });
+  }
+
   try {
     const data = createMenuItemSchema.parse(req.body);
     const tenantId = req.user!.role === 'SUPER_ADMIN' ? req.body.tenantId : req.user!.tenantId;
@@ -146,15 +150,26 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
 
 // PATCH /api/menu/:id
 router.patch('/:id', async (req: AuthenticatedRequest, res: Response) => {
+  if (!req.user || !hasPermission(req.user.role, 'menu:update')) {
+    return res.status(403).json({ success: false, error: 'Insufficient permissions' });
+  }
+
   try {
     const data = updateMenuItemSchema.parse(req.body);
-    const tenantId = req.user!.role === 'SUPER_ADMIN' ? undefined : req.user!.tenantId;
+    const tenantId = req.user.role === 'SUPER_ADMIN' ? undefined : req.user.tenantId;
 
     const updateData: any = { ...data };
     if (data.addons) updateData.addons = JSON.stringify(data.addons);
 
-    const item = await prisma.menuItem.update({
+    const existing = await prisma.menuItem.findFirst({
       where: { id: req.params.id, ...(tenantId ? { tenantId } : {}) },
+    });
+    if (!existing) {
+      return res.status(404).json({ success: false, error: 'Menu item not found' });
+    }
+
+    const item = await prisma.menuItem.update({
+      where: { id: req.params.id },
       data: updateData,
     });
 
@@ -169,10 +184,21 @@ router.patch('/:id', async (req: AuthenticatedRequest, res: Response) => {
 
 // DELETE /api/menu/:id (soft delete)
 router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
-  const tenantId = req.user!.role === 'SUPER_ADMIN' ? undefined : req.user!.tenantId;
+  if (!req.user || !hasPermission(req.user.role, 'menu:delete')) {
+    return res.status(403).json({ success: false, error: 'Insufficient permissions' });
+  }
+
+  const tenantId = req.user.role === 'SUPER_ADMIN' ? undefined : req.user.tenantId;
+
+  const existing = await prisma.menuItem.findFirst({
+    where: { id: req.params.id, ...(tenantId ? { tenantId } : {}) },
+  });
+  if (!existing) {
+    return res.status(404).json({ success: false, error: 'Menu item not found' });
+  }
 
   await prisma.menuItem.update({
-    where: { id: req.params.id, ...(tenantId ? { tenantId } : {}) },
+    where: { id: req.params.id },
     data: { isAvailable: false },
   });
 
@@ -181,6 +207,10 @@ router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
 
 // POST /api/menu/bulk
 router.post('/bulk', async (req: AuthenticatedRequest, res: Response) => {
+  if (!req.user || !hasPermission(req.user.role, 'menu:create')) {
+    return res.status(403).json({ success: false, error: 'Insufficient permissions' });
+  }
+
   try {
     const { items } = bulkMenuSchema.parse(req.body);
     const tenantId = req.user!.role === 'SUPER_ADMIN' ? req.body.tenantId : req.user!.tenantId;

@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -391,12 +390,9 @@ export default function LoginForm() {
                           Simpan status login di perangkat ini
                         </span>
                       </label>
-                      <Link
-                        href="/auth/forgot-password"
-                        className="text-sm text-primary hover:text-primary/80 font-medium transition-colors touch-target"
-                      >
-                        Lupa kata sandi?
-                      </Link>
+                      <span className="text-sm text-muted-foreground">
+                        Lupa kata sandi? Hubungi admin
+                      </span>
                     </div>
 
                     {/* Submit button */}
@@ -443,15 +439,9 @@ export default function LoginForm() {
                       }}
                     />
 
-                    {/* Register link */}
+                    {/* Accounts are created by tenant admins */}
                     <p className="text-sm text-muted-foreground text-center">
-                      Belum punya akun?{" "}
-                      <Link
-                        href="/auth/register"
-                        className="text-primary hover:text-primary/80 font-medium transition-colors touch-target"
-                      >
-                        Daftar sekarang
-                      </Link>
+                      Akun dibuat oleh admin toko.
                     </p>
                   </motion.div>
                 )}

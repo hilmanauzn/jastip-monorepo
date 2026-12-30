@@ -44,7 +44,7 @@ const POS_COLORS = {
 export default function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirect = searchParams.get('redirect') || '/pos';
+  const redirect = searchParams.get('redirect') || '/';
   const { mutate: login, isPending, error: apiError } = useLogin();
   const [showPassword, setShowPassword] = useState(false);
   const [formError, setFormError] = useState('');

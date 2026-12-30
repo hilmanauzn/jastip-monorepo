@@ -161,8 +161,16 @@ router.get('/:id', async (req: AuthenticatedRequest & { params: { id: string } }
       delete updateData.password;
     }
 
-    const user = await prisma.user.update({
+    const existing = await prisma.user.findFirst({
       where: { id: req.params.id, ...(tenantId ? { tenantId } : {}) },
+      select: { id: true },
+    });
+    if (!existing) {
+      return res.status(404).json({ success: false, error: 'User not found' });
+    }
+
+    const user = await prisma.user.update({
+      where: { id: req.params.id },
       data: updateData,
       select: {
         id: true,
@@ -187,7 +195,15 @@ router.get('/:id', async (req: AuthenticatedRequest & { params: { id: string } }
 (router.delete as any)('/:id', async (req: AuthenticatedRequest & { params: { id: string } }, res: Response): Promise<Response> => {
   const tenantId = req.user!.role === 'SUPER_ADMIN' ? undefined : req.user!.tenantId;
 
-  await prisma.user.delete({ where: { id: req.params.id, ...(tenantId ? { tenantId } : {}) } });
+  const existing = await prisma.user.findFirst({
+    where: { id: req.params.id, ...(tenantId ? { tenantId } : {}) },
+    select: { id: true },
+  });
+  if (!existing) {
+    return res.status(404).json({ success: false, error: 'User not found' });
+  }
+
+  await prisma.user.delete({ where: { id: req.params.id } });
   return res.json({ success: true, message: 'User deleted' });
 });
 

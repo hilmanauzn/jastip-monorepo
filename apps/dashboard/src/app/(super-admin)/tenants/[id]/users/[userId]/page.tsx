@@ -43,7 +43,7 @@ export default function UserDetailPage() {
     return (
       <div className="text-center py-12">
         <p className="text-gray-500">User tidak ditemukan</p>
-        <Link href={`/dashboard/tenants/${tenantId}/users`} className="mt-4 inline-block text-primary hover:underline">
+        <Link href={`/tenants/${tenantId}/users`} className="mt-4 inline-block text-primary hover:underline">
           Kembali ke daftar user
         </Link>
       </div>
@@ -93,7 +93,7 @@ export default function UserDetailPage() {
     deleteUser.mutate(userId, {
       onSuccess: () => {
         setDeleteDialogOpen(false);
-        router.push(`/dashboard/tenants/${tenantId}/users`);
+        router.push(`/tenants/${tenantId}/users`);
         router.refresh();
       },
     });
@@ -116,7 +116,7 @@ export default function UserDetailPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="flex items-center gap-4">
           <Link
-            href={`/dashboard/tenants/${tenantId}/users`}
+            href={`/tenants/${tenantId}/users`}
             className="p-2 rounded-lg hover:bg-gray-100 transition-colors"
           >
             <ArrowLeft className="h-5 w-5 text-gray-600" />
@@ -220,7 +220,7 @@ export default function UserDetailPage() {
           <h3 className="font-semibold text-gray-900">Aksi Cepat</h3>
           <div className="space-y-2">
             <Link
-              href={`/dashboard/tenants/${tenantId}/users/${userId}/edit`}
+              href={`/tenants/${tenantId}/users/${userId}/edit`}
               className="flex items-center gap-3 px-3 py-2 text-sm text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
             >
               <Edit className="h-5 w-5 text-gray-400" />

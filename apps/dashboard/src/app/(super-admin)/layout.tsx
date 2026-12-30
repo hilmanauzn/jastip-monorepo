@@ -7,28 +7,14 @@ import { useMe, useLogout, useTenants } from '@jastip/api-client';
 import { cn } from '@jastip/ui';
 import {
   LayoutDashboard,
-  Users,
-  Store,
-  Settings,
-  Menu,
-  ShoppingCart,
-  BarChart2,
   LogOut,
   ChevronRight,
   Building2,
-  CreditCard,
-  FileText,
 } from 'lucide-react';
 
 const navigation = [
   { name: 'Overview', href: '/dashboard', icon: LayoutDashboard },
-  { name: 'Toko', href: '/dashboard/tenants', icon: Building2, roles: ['SUPER_ADMIN'] },
-  { name: 'Global Rules', href: '/dashboard/global-rules', icon: CreditCard, roles: ['SUPER_ADMIN'] },
-  { name: 'Menu', href: '/dashboard/menu', icon: Menu, roles: ['ADMIN_TENANT', 'SUPER_ADMIN'] },
-  { name: 'Rules', href: '/dashboard/rules', icon: CreditCard, roles: ['ADMIN_TENANT', 'SUPER_ADMIN'] },
-  { name: 'Orders', href: '/dashboard/orders', icon: ShoppingCart, roles: ['ADMIN_TENANT', 'SUPER_ADMIN', 'STAFF'] },
-  { name: 'Analytics', href: '/dashboard/analytics', icon: BarChart2, roles: ['ADMIN_TENANT', 'SUPER_ADMIN', 'STAFF'] },
-  { name: 'Pengaturan', href: '/dashboard/settings', icon: Settings, roles: ['ADMIN_TENANT', 'SUPER_ADMIN'] },
+  { name: 'Toko', href: '/tenants', icon: Building2, roles: ['SUPER_ADMIN'] },
 ];
 
 export default function SuperAdminLayout({

@@ -108,6 +108,10 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
 
 // POST /api/restaurants
 router.post('/', async (req: AuthenticatedRequest, res: Response) => {
+  if (!req.user || !hasPermission(req.user.role, 'restaurant:create')) {
+    return res.status(403).json({ success: false, error: 'Insufficient permissions' });
+  }
+
   try {
     const data = createRestaurantSchema.parse(req.body);
     const tenantId = req.user!.role === 'SUPER_ADMIN' ? req.body.tenantId : req.user!.tenantId;
@@ -127,12 +131,23 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
 
 // PATCH /api/restaurants/:id
 router.patch('/:id', async (req: AuthenticatedRequest, res: Response) => {
+  if (!req.user || !hasPermission(req.user.role, 'restaurant:update')) {
+    return res.status(403).json({ success: false, error: 'Insufficient permissions' });
+  }
+
   try {
     const data = updateRestaurantSchema.parse(req.body);
-    const tenantId = req.user!.role === 'SUPER_ADMIN' ? undefined : req.user!.tenantId;
+    const tenantId = req.user.role === 'SUPER_ADMIN' ? undefined : req.user.tenantId;
+
+    const existing = await prisma.restaurant.findFirst({
+      where: { id: req.params.id, ...(tenantId ? { tenantId } : {}) },
+    });
+    if (!existing) {
+      return res.status(404).json({ success: false, error: 'Restaurant not found' });
+    }
 
     const restaurant = await prisma.restaurant.update({
-      where: { id: req.params.id, ...(tenantId ? { tenantId } : {}) },
+      where: { id: req.params.id },
       data,
     });
 
@@ -147,10 +162,21 @@ router.patch('/:id', async (req: AuthenticatedRequest, res: Response) => {
 
 // DELETE /api/restaurants/:id (soft delete)
 router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
-  const tenantId = req.user!.role === 'SUPER_ADMIN' ? undefined : req.user!.tenantId;
+  if (!req.user || !hasPermission(req.user.role, 'restaurant:delete')) {
+    return res.status(403).json({ success: false, error: 'Insufficient permissions' });
+  }
+
+  const tenantId = req.user.role === 'SUPER_ADMIN' ? undefined : req.user.tenantId;
+
+  const existing = await prisma.restaurant.findFirst({
+    where: { id: req.params.id, ...(tenantId ? { tenantId } : {}) },
+  });
+  if (!existing) {
+    return res.status(404).json({ success: false, error: 'Restaurant not found' });
+  }
 
   await prisma.restaurant.update({
-    where: { id: req.params.id, ...(tenantId ? { tenantId } : {}) },
+    where: { id: req.params.id },
     data: { isActive: false },
   });
 
@@ -159,6 +185,10 @@ router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
 
 // POST /api/restaurants/:id/jastip-override
 router.post('/:id/jastip-override', async (req: AuthenticatedRequest, res: Response) => {
+  if (!req.user || !hasPermission(req.user.role, 'restaurant:update')) {
+    return res.status(403).json({ success: false, error: 'Insufficient permissions' });
+  }
+
   const schema = z.object({ fee: z.number().int().nonnegative(), createdBy: z.string().optional() });
   const { fee, createdBy } = schema.parse(req.body);
 
@@ -175,7 +205,11 @@ router.post('/:id/jastip-override', async (req: AuthenticatedRequest, res: Respo
 
 // DELETE /api/restaurants/:id/jastip-override
 router.delete('/:id/jastip-override', async (req: AuthenticatedRequest, res: Response) => {
-  const tenantId = req.user!.role === 'SUPER_ADMIN' ? undefined : req.user!.tenantId;
+  if (!req.user || !hasPermission(req.user.role, 'restaurant:update')) {
+    return res.status(403).json({ success: false, error: 'Insufficient permissions' });
+  }
+
+  const tenantId = req.user.role === 'SUPER_ADMIN' ? undefined : req.user.tenantId;
 
   await prisma.jastipOverride.delete({
     where: { tenantId_restaurantId: { tenantId: tenantId!, restaurantId: req.params.id } },

@@ -45,7 +45,7 @@ export default function TenantDetailPage() {
     return (
       <div className="text-center py-12">
         <p className="text-gray-500">Toko tidak ditemukan</p>
-        <Link href="/dashboard/tenants" className="mt-4 inline-block text-primary hover:underline">
+        <Link href="/tenants" className="mt-4 inline-block text-primary hover:underline">
           Kembali ke daftar toko
         </Link>
       </div>
@@ -84,7 +84,7 @@ export default function TenantDetailPage() {
     deleteTenant.mutate(tenantId, {
       onSuccess: () => {
         setDeleteDialogOpen(false);
-        router.push('/dashboard/tenants');
+        router.push('/tenants');
         router.refresh();
       },
     });
@@ -103,7 +103,7 @@ export default function TenantDetailPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="flex items-center gap-4">
           <Link
-            href="/dashboard/tenants"
+            href="/tenants"
             className="p-2 rounded-lg hover:bg-gray-100 transition-colors"
           >
             <ArrowLeft className="h-5 w-5 text-gray-600" />
@@ -229,7 +229,7 @@ export default function TenantDetailPage() {
 
         <TabsContent value="users" className="space-y-4">
           <div className="flex justify-end">
-            <Link href={`/dashboard/tenants/${tenantId}/users/new`}>
+            <Link href={`/tenants/${tenantId}/users/new`}>
               <Button size="sm">
                 <Plus className="h-4 w-4 mr-1" />
                 Tambah User
@@ -242,14 +242,6 @@ export default function TenantDetailPage() {
         </TabsContent>
 
         <TabsContent value="restaurants" className="space-y-4">
-          <div className="flex justify-end">
-            <Link href={`/dashboard/restaurants/new?tenantId=${tenantId}`}>
-              <Button size="sm">
-                <Plus className="h-4 w-4 mr-1" />
-                Tambah Restoran
-              </Button>
-            </Link>
-          </div>
           <Card>
             <p className="p-6 text-center text-gray-500">Halaman kelola restoran akan diimplementasikan di step selanjutnya</p>
           </Card>

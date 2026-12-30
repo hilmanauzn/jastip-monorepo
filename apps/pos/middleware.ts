@@ -4,7 +4,7 @@ import type { NextRequest } from 'next/server';
 export function middleware(request: NextRequest) {
   const token = request.cookies.get('access_token')?.value;
   const isLogin = request.nextUrl.pathname === '/login';
-  const isPos = request.nextUrl.pathname.startsWith('/pos');
+  const isPos = request.nextUrl.pathname === '/';
 
   // Allow static assets and API routes
   if (
@@ -25,12 +25,12 @@ export function middleware(request: NextRequest) {
 
   // Redirect to POS if accessing login with valid token
   if (isLogin && token) {
-    return NextResponse.redirect(new URL('/pos', request.url));
+    return NextResponse.redirect(new URL('/', request.url));
   }
 
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ['/pos/:path*', '/login'],
+  matcher: ['/', '/login'],
 };

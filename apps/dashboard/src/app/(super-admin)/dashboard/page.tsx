@@ -26,10 +26,6 @@ import {
   Users,
   ShoppingCart,
   DollarSign,
-  Menu,
-  Package,
-  BarChart3,
-  Settings,
   Store,
   Plus,
   RefreshCw,
@@ -50,32 +46,8 @@ const QUICK_ACTIONS = [
   {
     icon: Building2,
     label: 'Kelola Toko',
-    href: '/dashboard/tenants',
+    href: '/tenants',
     show: (role: string) => role === 'SUPER_ADMIN',
-  },
-  {
-    icon: Menu,
-    label: 'Kelola Menu',
-    href: '/dashboard/menu',
-    show: () => true,
-  },
-  {
-    icon: Package,
-    label: 'Pesanan',
-    href: '/dashboard/orders',
-    show: () => true,
-  },
-  {
-    icon: BarChart3,
-    label: 'Analitik',
-    href: '/dashboard/analytics',
-    show: () => true,
-  },
-  {
-    icon: Settings,
-    label: 'Pengaturan',
-    href: '/dashboard/settings',
-    show: () => true,
   },
 ];
 
@@ -226,11 +198,13 @@ export default function DashboardPage() {
             >
               <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             </Button>
-            <Link href="/dashboard/menu">
-              <Button size="sm" className="rounded-lg bg-indigo-600 hover:bg-indigo-700">
-                <Plus className="h-4 w-4" />
-              </Button>
-            </Link>
+            {isSuperAdmin && (
+              <Link href="/tenants/new">
+                <Button size="sm" className="rounded-lg bg-indigo-600 hover:bg-indigo-700">
+                  <Plus className="h-4 w-4" />
+                </Button>
+              </Link>
+            )}
             <Avatar
               src={user.image || undefined}
               alt={user.name}
@@ -366,11 +340,6 @@ export default function DashboardPage() {
         <div>
           <div className="flex items-center justify-between mb-2">
             <h2 className="text-sm font-bold text-gray-900 dark:text-white">Pesanan Terbaru</h2>
-            <Link href="/dashboard/orders">
-              <button className="text-xs text-indigo-600 dark:text-indigo-400 font-medium flex items-center gap-1">
-                Lihat semua <ChevronRight className="h-3 w-3" />
-              </button>
-            </Link>
           </div>
           <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-700 overflow-hidden">
             {recentOrders.length > 0 ? (
@@ -414,11 +383,6 @@ export default function DashboardPage() {
           <div>
             <div className="flex items-center justify-between mb-2">
               <h2 className="text-sm font-bold text-gray-900 dark:text-white">Menu Terlaris</h2>
-              <Link href="/dashboard/menu">
-                <button className="text-xs text-indigo-600 dark:text-indigo-400 font-medium flex items-center gap-1">
-                  Lihat semua <ChevronRight className="h-3 w-3" />
-                </button>
-              </Link>
             </div>
             <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-700 overflow-hidden">
               {topItemsData.map((item, index) => (
@@ -450,7 +414,7 @@ export default function DashboardPage() {
           <div>
             <div className="flex items-center justify-between mb-2">
               <h2 className="text-sm font-bold text-gray-900 dark:text-white">Revenue per Toko</h2>
-              <Link href="/dashboard/tenants">
+              <Link href="/tenants">
                 <button className="text-xs text-indigo-600 dark:text-indigo-400 font-medium flex items-center gap-1">
                   Lihat semua <ChevronRight className="h-3 w-3" />
                 </button>

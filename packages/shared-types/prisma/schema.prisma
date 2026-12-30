@@ -55,7 +55,7 @@ model User {
 // ============================================
 
 model Restaurant {
-  id          String   @id
+  id          String   @id @default(cuid())
   name        String
   jastipFee   Int
   multiple    Int      @default(1)
@@ -89,7 +89,7 @@ model MenuCategory {
 }
 
 model MenuItem {
-  id               String   @id
+  id               String   @id @default(cuid())
   externalId       String?  @unique
   restaurantId     String
   restaurant       Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)

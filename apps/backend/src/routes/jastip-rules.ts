@@ -29,6 +29,10 @@ const tenantRuleSchema = z.object({
 
 // GET /api/jastip-rules/global
 router.get('/global', async (req: AuthenticatedRequest, res: Response) => {
+  if (!req.user) {
+    return res.status(401).json({ success: false, error: 'Not authenticated' });
+  }
+
   const rule = await prisma.jastipRuleGlobal.findFirst({ where: { isActive: true } });
   return res.json({ success: true, data: rule });
 });
@@ -58,7 +62,14 @@ router.patch('/global', async (req: AuthenticatedRequest, res: Response) => {
 
 // GET /api/jastip-rules/tenant
 router.get('/tenant', async (req: AuthenticatedRequest, res: Response) => {
-  const tenantId = req.user!.role === 'SUPER_ADMIN' ? req.query.tenantId as string : req.user!.tenantId;
+  if (!req.user) {
+    return res.status(401).json({ success: false, error: 'Not authenticated' });
+  }
+  if (!hasPermission(req.user.role, 'rule:read')) {
+    return res.status(403).json({ success: false, error: 'Insufficient permissions' });
+  }
+
+  const tenantId = req.user.role === 'SUPER_ADMIN' ? req.query.tenantId as string : req.user.tenantId;
 
   const rule = await prisma.jastipRuleTenant.findUnique({ where: { tenantId } });
   

@@ -203,6 +203,8 @@ router.post('/preview', async (req: AuthenticatedRequest, res: Response) => {
         restaurantId: restaurantId === 'manual' ? null : restaurantId,
         restaurantName: restaurant?.name || 'Manual Item',
         subtotal: restSubtotal,
+        subtotalTaxable: restSubtotal,
+        subtotalNonTax: 0,
         calculatedFee: jastipFee,
         overrideFee: override?.fee || null,
         finalFee,
@@ -246,6 +248,10 @@ router.post('/preview', async (req: AuthenticatedRequest, res: Response) => {
 
 // POST /api/orders
 router.post('/', async (req: AuthenticatedRequest, res: Response) => {
+  if (!req.user || !hasPermission(req.user.role, 'order:create')) {
+    return res.status(403).json({ success: false, error: 'Insufficient permissions' });
+  }
+
   try {
     const data = createOrderSchema.parse(req.body);
     const tenantId = req.user!.role === 'SUPER_ADMIN' ? req.body.tenantId : req.user!.tenantId;
@@ -298,13 +304,25 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
 
 // PATCH /api/orders/:id/status
 router.patch('/:id/status', async (req: AuthenticatedRequest, res: Response) => {
+  if (!req.user || !hasPermission(req.user.role, 'order:update')) {
+    return res.status(403).json({ success: false, error: 'Insufficient permissions' });
+  }
+
   const schema = z.object({ status: z.enum(['DRAFT', 'CONFIRMED', 'PREPARING', 'READY', 'DELIVERED', 'CANCELLED']) });
   const { status } = schema.parse(req.body);
 
-  const tenantId = req.user!.role === 'SUPER_ADMIN' ? undefined : req.user!.tenantId;
+  const tenantId = req.user.role === 'SUPER_ADMIN' ? undefined : req.user.tenantId;
+
+  const existing = await prisma.order.findFirst({
+    where: { id: req.params.id, ...(tenantId ? { tenantId } : {}) },
+    select: { id: true },
+  });
+  if (!existing) {
+    return res.status(404).json({ success: false, error: 'Order not found' });
+  }
 
   const order = await prisma.order.update({
-    where: { id: req.params.id, ...(tenantId ? { tenantId } : {}) },
+    where: { id: req.params.id },
     data: { status },
     include: { items: true, restaurantFees: true },
   });
@@ -314,13 +332,25 @@ router.patch('/:id/status', async (req: AuthenticatedRequest, res: Response) => 
 
 // PATCH /api/orders/:id/payment
 router.patch('/:id/payment', async (req: AuthenticatedRequest, res: Response) => {
+  if (!req.user || !hasPermission(req.user.role, 'order:update')) {
+    return res.status(403).json({ success: false, error: 'Insufficient permissions' });
+  }
+
   const schema = z.object({ paymentStatus: z.enum(['UNPAID', 'PARTIAL', 'PAID', 'REFUNDED']) });
   const { paymentStatus } = schema.parse(req.body);
 
-  const tenantId = req.user!.role === 'SUPER_ADMIN' ? undefined : req.user!.tenantId;
+  const tenantId = req.user.role === 'SUPER_ADMIN' ? undefined : req.user.tenantId;
+
+  const existing = await prisma.order.findFirst({
+    where: { id: req.params.id, ...(tenantId ? { tenantId } : {}) },
+    select: { id: true },
+  });
+  if (!existing) {
+    return res.status(404).json({ success: false, error: 'Order not found' });
+  }
 
   const order = await prisma.order.update({
-    where: { id: req.params.id, ...(tenantId ? { tenantId } : {}) },
+    where: { id: req.params.id },
     data: { paymentStatus },
     include: { items: true, restaurantFees: true },
   });
@@ -330,10 +360,22 @@ router.patch('/:id/payment', async (req: AuthenticatedRequest, res: Response) =>
 
 // DELETE /api/orders/:id (soft delete)
 router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
-  const tenantId = req.user!.role === 'SUPER_ADMIN' ? undefined : req.user!.tenantId;
+  if (!req.user || !hasPermission(req.user.role, 'order:delete')) {
+    return res.status(403).json({ success: false, error: 'Insufficient permissions' });
+  }
+
+  const tenantId = req.user.role === 'SUPER_ADMIN' ? undefined : req.user.tenantId;
+
+  const existing = await prisma.order.findFirst({
+    where: { id: req.params.id, ...(tenantId ? { tenantId } : {}) },
+    select: { id: true },
+  });
+  if (!existing) {
+    return res.status(404).json({ success: false, error: 'Order not found' });
+  }
 
   await prisma.order.update({
-    where: { id: req.params.id, ...(tenantId ? { tenantId } : {}) },
+    where: { id: req.params.id },
     data: { status: 'CANCELLED' },
   });
 

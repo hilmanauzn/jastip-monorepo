@@ -16,7 +16,14 @@ const updateSettingsSchema = z.object({
 
 // GET /api/settings
 router.get('/', async (req: AuthenticatedRequest, res: Response) => {
-  const tenantId = req.user!.role === 'SUPER_ADMIN' ? req.query.tenantId as string : req.user!.tenantId;
+  if (!req.user) {
+    return res.status(401).json({ success: false, error: 'Not authenticated' });
+  }
+  if (!hasPermission(req.user.role, 'settings:read')) {
+    return res.status(403).json({ success: false, error: 'Insufficient permissions' });
+  }
+
+  const tenantId = req.user.role === 'SUPER_ADMIN' ? req.query.tenantId as string : req.user.tenantId;
 
   const settings = await prisma.settings.findUnique({ where: { tenantId } });
   

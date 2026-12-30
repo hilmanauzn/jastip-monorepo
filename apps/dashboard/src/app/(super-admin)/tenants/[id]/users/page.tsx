@@ -96,14 +96,14 @@ export default function UserListPage() {
       render: (row) => (
         <div className="flex items-center justify-center gap-2">
           <Link
-            href={`/dashboard/tenants/${tenantId}/users/${row.id}`}
+            href={`/tenants/${tenantId}/users/${row.id}`}
             className="p-1.5 rounded hover:bg-primary/10 text-primary transition-colors"
             title="Lihat Detail"
           >
             <Eye className="h-4 w-4" />
           </Link>
           <Link
-            href={`/dashboard/tenants/${tenantId}/users/${row.id}/edit`}
+            href={`/tenants/${tenantId}/users/${row.id}/edit`}
             className="p-1.5 rounded hover:bg-blue-100 text-blue-600 transition-colors"
             title="Edit"
           >
@@ -127,7 +127,7 @@ export default function UserListPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <Link
-            href={`/dashboard/tenants/${tenantId}`}
+            href={`/tenants/${tenantId}`}
             className="inline-flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900 mb-2"
           >
             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -139,7 +139,7 @@ export default function UserListPage() {
           <p className="text-sm text-gray-500 mt-1">Kelola admin dan staff untuk toko ini</p>
         </div>
         <Link
-          href={`/dashboard/tenants/${tenantId}/users/new`}
+          href={`/tenants/${tenantId}/users/new`}
           className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors"
         >
           <Plus className="h-4 w-4" />
@@ -183,7 +183,7 @@ export default function UserListPage() {
           title: 'Belum ada user',
           description: 'Klik tombol "Tambah User" untuk menambahkan admin atau staff.',
           action: (
-            <Link href={`/dashboard/tenants/${tenantId}/users/new`}>
+            <Link href={`/tenants/${tenantId}/users/new`}>
               <Button>Tambah User</Button>
             </Link>
           ),

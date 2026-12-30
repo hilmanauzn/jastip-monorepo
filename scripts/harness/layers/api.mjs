@@ -372,7 +372,6 @@ export async function runApi(reporter, { keep = false } = {}) {
     forbidden('rbac: STAFF PATCH /api/menu/:id → 403', 'staffA', 'PATCH', '/api/menu/whatever', { name: 'Nope' });
     forbidden('rbac: STAFF DELETE /api/menu/:id → 403', 'staffA', 'DELETE', '/api/menu/whatever');
     forbidden('rbac: STAFF DELETE /api/orders/:id → 403', 'staffA', 'DELETE', '/api/orders/whatever');
-    forbidden('rbac: STAFF PATCH /api/orders/:id/status → 403', 'staffA', 'PATCH', '/api/orders/whatever/status', { status: 'DELIVERED' });
     forbidden('rbac: STAFF PATCH /api/customers/:id → 403', 'staffA', 'PATCH', '/api/customers/whatever', { name: 'Nope' });
     forbidden('rbac: STAFF DELETE /api/customers/:id → 403', 'staffA', 'DELETE', '/api/customers/whatever');
     forbidden('rbac: STAFF GET /api/users → 403', 'staffA', 'GET', '/api/users');

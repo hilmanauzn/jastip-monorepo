@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Plus, Search, Filter, MoreVertical, Edit, Trash2, Eye, Users, Building2, DollarSign, Calendar } from 'lucide-react';
+import { Plus, Search, Filter, MoreVertical, Trash2, Eye, Users, Building2, DollarSign, Calendar } from 'lucide-react';
 import { DataTable, Column } from '@jastip/ui';
 import { useTenants, useDeleteTenant } from '@jastip/api-client';
 import { Modal } from '@jastip/ui';
@@ -125,21 +125,14 @@ export default function TenantListPage() {
       render: (row) => (
         <div className="flex items-center justify-center gap-2">
           <Link
-            href={`/dashboard/tenants/${row.id}`}
+            href={`/tenants/${row.id}`}
             className="p-1.5 rounded hover:bg-primary/10 text-primary transition-colors"
             title="Lihat Detail"
           >
             <Eye className="h-4 w-4" />
           </Link>
           <Link
-            href={`/dashboard/tenants/${row.id}/edit`}
-            className="p-1.5 rounded hover:bg-blue-100 text-blue-600 transition-colors"
-            title="Edit"
-          >
-            <Edit className="h-4 w-4" />
-          </Link>
-          <Link
-            href={`/dashboard/tenants/${row.id}/users`}
+            href={`/tenants/${row.id}/users`}
             className="p-1.5 rounded hover:bg-green-100 text-green-600 transition-colors"
             title="Kelola User"
           >
@@ -166,7 +159,7 @@ export default function TenantListPage() {
           <p className="text-sm text-gray-500 mt-1">Kelola tenant, user, dan pengaturan toko</p>
         </div>
         <Link
-          href="/dashboard/tenants/new"
+          href="/tenants/new"
           className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors"
         >
           <Plus className="h-4 w-4" />
