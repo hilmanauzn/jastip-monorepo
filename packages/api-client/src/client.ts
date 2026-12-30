@@ -594,6 +594,28 @@ export interface AdminTenantMenuDto {
   jastipFeePerItem: number;
 }
 
+export interface AdminReportsDto {
+  range: { from: string; to: string; timezone: string };
+  orders: {
+    total: number;
+    byStatus: Record<string, number>;
+    completedGrandTotal: number;
+    completedJastipTotal: number;
+  };
+  rejastipers: Array<{
+    userId: string;
+    name: string;
+    completedOrders: number;
+    activeOrders: number;
+    lastActiveAt: string | null;
+  }>;
+  self: {
+    completedOrders: number;
+    activeOrders: number;
+    lastActiveAt: string | null;
+  };
+}
+
 export const adminApi = {
   getTenant: () => apiData<AdminTenantDto>('/api/admin/tenant'),
   updateTenant: (data: Partial<Pick<AdminTenantDto, 'name' | 'description' | 'logoUrl' | 'primaryColor' | 'contactWhatsapp' | 'jastipFeePerItem' | 'allowManualAssign' | 'allowPoolClaim'>>) =>
@@ -658,6 +680,8 @@ export const adminApi = {
   failOrder: (orderId: string, reason: string) =>
     apiData<OrderDetailDto>(`/api/admin/orders/${orderId}/fail`, { method: 'POST', body: { reason } }),
   receiptPath: (orderId: string) => `/api/admin/orders/${orderId}/receipt`,
+  getReportSummary: (params: { from?: string; to?: string } = {}) =>
+    apiData<AdminReportsDto>(`/api/admin/reports/summary${qs(params)}`),
 };
 
 // ============================================

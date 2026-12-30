@@ -269,6 +269,7 @@ export const PERMISSIONS: PermissionsMap = {
     'proof:upload',
     'proof:read',
     'receipt:read',
+    'report:read',
   ],
   RE_JASTIPER: [
     'pool:read',

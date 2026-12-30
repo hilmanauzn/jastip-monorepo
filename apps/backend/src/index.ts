@@ -8,6 +8,7 @@ import { existsSync } from 'node:fs';
 import { authRouter } from './routes/auth';
 import { superAdminRouter } from './routes/super-admin';
 import { adminRouter } from './routes/admin';
+import { adminReportsRouter } from './routes/admin-reports';
 import { rejastiperRouter } from './routes/rejastiper';
 import { storefrontRouter } from './routes/storefront';
 import { errorHandler } from './lib/http';
@@ -101,6 +102,7 @@ app.get('/api/files/private/*', (req, res, next) => {
 
 app.use('/api/auth', authRouter);
 app.use('/api/super-admin', superAdminRouter);
+app.use('/api/admin/reports', adminReportsRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api/rejastiper', rejastiperRouter);
 app.use('/api/storefront', storefrontRouter);

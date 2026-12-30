@@ -313,6 +313,13 @@ export function useAdminVerifyPayment() {
   });
 }
 
+export function useAdminReports(params: { from?: string; to?: string } = {}) {
+  return useQuery({
+    queryKey: ['admin', 'reports', params],
+    queryFn: () => adminApi.getReportSummary(params),
+  });
+}
+
 export function useAdminUploadProof() {
   const invalidate = useInvalidate([['admin', 'order'], ['admin', 'orders'], ['admin', 'summary']]);
   return useMutation({

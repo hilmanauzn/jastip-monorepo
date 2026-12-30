@@ -660,7 +660,8 @@ export async function runApi(reporter, { keep = false } = {}) {
       const stFile = expectStatus(fileRes, 200);
       if (!stFile.ok) return stFile;
       const isPng = fileRes.contentType.includes('image/png') && fileRes.buffer?.subarray(0, 4).toString('hex') === '89504e47';
-      const tampered = await request('GET', `${proofPath.slice(0, -1)}0`);
+      const lastChar = proofPath.slice(-1);
+      const tampered = await request('GET', `${proofPath.slice(0, -1)}${lastChar === '0' ? '1' : '0'}`);
       const stTamper = expectStatus(tampered, 403);
       return { ok: found && isPng && stTamper.ok, detail: found && isPng && stTamper.ok ? '' : 'proof privat gagal' };
     });
@@ -1108,6 +1109,81 @@ export async function runApi(reporter, { keep = false } = {}) {
       const cat3 = await request('GET', '/api/storefront/catalog', { headers: SF('harness-a') });
       const back = (cat3.json?.data || []).some((i) => i.menuId === ctx.globalMenuA);
       return { ok: hiddenCustom && stillGlobal && hiddenStoreMenu && back, detail: hiddenCustom && stillGlobal && hiddenStoreMenu && back ? '' : 'filter katalog gagal' };
+    });
+
+    test('reports: GET /api/admin/reports/summary sesuai PM v2.1 (status, rejastiper, self, tanpa PII/ekspor)', async () => {
+      const adminToken = need(ctx.demoAdmin?.token, 'demo admin token');
+      const reports = await request('GET', '/api/admin/reports/summary', { token: adminToken });
+      const st = expectStatus(reports, 200);
+      if (!st.ok) return st;
+      const d = reports.json.data;
+      const statusKeys = Object.keys(d.orders?.byStatus || {});
+      const byStatusOk =
+        d.orders?.total === 5 &&
+        statusKeys.length === 7 &&
+        d.orders?.byStatus?.COMPLETED === 2 &&
+        d.orders?.byStatus?.FAILED_EXPIRED === 1 &&
+        d.orders?.byStatus?.WAITING_PAYMENT === 1 &&
+        d.orders?.byStatus?.READY_TO_PROCESS === 1 &&
+        d.orders?.byStatus?.PAYMENT_VERIFIED === 0 &&
+        d.orders?.byStatus?.IN_PROCESS === 0 &&
+        d.orders?.byStatus?.PURCHASE_PROOF_UPLOADED === 0 &&
+        d.orders?.completedGrandTotal === 75000 &&
+        d.orders?.completedJastipTotal === 15000;
+      const rangeOk = d.range?.timezone === 'Asia/Jakarta' && /^\d{4}-\d{2}-\d{2}$/.test(d.range?.from) && /^\d{4}-\d{2}-\d{2}$/.test(d.range?.to);
+      const rejList = d.rejastipers || [];
+      const rejDemo = rejList.find((r) => r.name === 'Re-Jastiper Demo');
+      const rejB = rejList.find((r) => r.name === 'Re B');
+      const rejOk =
+        rejDemo?.completedOrders === 1 &&
+        rejDemo?.activeOrders === 1 &&
+        typeof rejDemo?.lastActiveAt === 'string' &&
+        rejB?.completedOrders === 0 &&
+        rejB?.activeOrders === 0 &&
+        rejB?.lastActiveAt === null &&
+        rejList.every((row, idx) => idx === 0 || rejList[idx - 1].completedOrders >= row.completedOrders);
+      const selfOk = d.self?.completedOrders === 1 && d.self?.activeOrders === 0 && typeof d.self?.lastActiveAt === 'string';
+      const noExtras =
+        !('summary' in d) &&
+        !('series' in d) &&
+        !('topMenus' in d) &&
+        !('topStores' in d) &&
+        !('customerName' in d) &&
+        !JSON.stringify(d).includes('Harness Customer') &&
+        !JSON.stringify(d).includes('081234567890');
+      if (!byStatusOk || !rangeOk || !rejOk || !selfOk || !noExtras) {
+        return { ok: false, detail: JSON.stringify({ byStatusOk, rangeOk, rejOk, selfOk, noExtras, d }) };
+      }
+
+      const otherTenant = await request('GET', '/api/admin/reports/summary', { token: need(ctx.tenantAdmin?.token, 'admin A token') });
+      const stO = expectStatus(otherTenant, 200);
+      if (!stO.ok) return stO;
+      const isolated =
+        otherTenant.json.data.orders?.total === 0 &&
+        otherTenant.json.data.rejastipers?.length === 0 &&
+        otherTenant.json.data.self?.completedOrders === 0 &&
+        otherTenant.json.data.self?.lastActiveAt === null;
+
+      const rejDenied = await request('GET', '/api/admin/reports/summary', { token: need(ctx.rejDemo?.token, 'rejDemo token') });
+      const stR = expectStatus(rejDenied, 403);
+      if (!stR.ok) return stR;
+      const superDenied = await request('GET', '/api/admin/reports/summary', { token: need(ctx.super?.token, 'super token') });
+      const stS = expectStatus(superDenied, 403);
+      if (!stS.ok) return stS;
+
+      const badDate = await request('GET', '/api/admin/reports/summary?from=bukan-tanggal', { token: adminToken });
+      const stBad = expectStatus(badDate, 400);
+      if (!stBad.ok) return stBad;
+      const reverse = await request('GET', '/api/admin/reports/summary?from=2026-12-30&to=2026-12-01', { token: adminToken });
+      const stRev = expectStatus(reverse, 400);
+      if (!stRev.ok) return stRev;
+
+      const noRoot = await request('GET', '/api/admin/reports', { token: adminToken });
+      if (!expectStatus(noRoot, 404).ok) return { ok: false, detail: `root reports ${noRoot.status}` };
+      const noExport = await request('GET', '/api/admin/reports/export', { token: adminToken });
+      if (!expectStatus(noExport, 404).ok) return { ok: false, detail: `export reports ${noExport.status}` };
+
+      return { ok: isolated, detail: isolated ? '' : 'isolasi laporan tenant A gagal' };
     });
 
     test('keamanan: response user/member/tenant tidak membocorkan passwordHash', async () => {

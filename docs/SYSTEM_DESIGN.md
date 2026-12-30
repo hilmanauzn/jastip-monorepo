@@ -212,6 +212,7 @@ Path lengkap ada di `docs/API.md`. Ringkasan modul:
 | `/api/auth` | Publik/token | `login`, `select-tenant`, `refresh`, `logout`, `me` |
 | `/api/storefront` | Host tenant; token order/customer/tracking | `context`, `catalog`, `orders`, `orders/:token`, `orders/:token/payments`, `orders/:token/receipt`, `tracking/verify`, `tracking/order`, `auth/register|login|logout|me`, `me/orders` |
 | `/api/admin` | Staff + `ADMIN_JASTIPER` aktif | tenant, members/rejastipers, dashboard, qris-accounts, global-menus, tenant-menus, custom-menus, orders + aksi status, receipt |
+| `/api/admin/reports` | Staff `ADMIN_JASTIPER` + permission `report:read` | `GET /summary?from&to` — ringkasan order per 7 status + total nilai/fee order selesai + performa Re-Jastiper aktif + `self` (SELF) dalam rentang WIB; tanpa PII customer, menu/Toko, tren, atau ekspor (D-09). Detail & rencana UI/dark mode di `docs/PLAN_REPORTS_DARKMODE.md`. |
 | `/api/rejastiper` | Staff + `RE_JASTIPER` aktif | dashboard, pool, pool/:orderId/claim, orders, orders/:id, start, proof-of-purchase |
 | `/api/super-admin` | Staff `platformRole=SUPER_ADMIN` | tenants, domains, stores, menus global, users, memberships, monitoring read-only |
 
