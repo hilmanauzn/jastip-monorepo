@@ -82,13 +82,17 @@ orchestrator (depth 1) can spawn specialists (depth 2).
 
 | Agent | Tools | Spawns | Owns |
 |---|---|---|---|
-| `orchestrator` | read-only + `bash` + `task`/`wait` | `scout`, `implementer`, `harness-verifier`, `reviewer`, `security-reviewer` | Planning, slicing, delegation, integration, final harness gate. Never edits app code. |
+| `orchestrator` | read-only + `bash` + `task`/`wait` | `scout`, `designer`, `programmer`, `implementer`, `harness-verifier`, `reviewer`, `security-reviewer`, `product-manager` | Planning, slicing, delegation, integration, final harness gate. Never edits app code. |
+| `designer` | read + edit/write + `bash` + `lsp`/`ast_edit` | none | Design system & UX: `DESIGN.md`, `apps/*/DESIGN.md`, `packages/ui/UI_RULES.md`, `tokens.ts`, `design/mockups/*.svg`, UI components/stories; version/date sync, WCAG AA contrast, `pnpm harness --only=design`; never business logic/backend. |
+| `programmer` | read + edit/write + `bash` + `lsp`/`ast_edit` | none | Features/fixes in `apps/**` and `packages/**` per PRD & DESIGN; focused checks only, full gate goes to `harness-verifier`/`orchestrator`; never edits design docs/PRDs. |
+| `product-manager` | read + edit/write + `bash` | none | Owns `PRD-01..08`, `PROJECT_PLAN.md`, `STATUS.md`, `QUICK_REFERENCE.md`; guards scope, priorities, acceptance criteria; never edits product code. |
 | `implementer` | read + edit/write + `bash` + `lsp`/`ast_edit` | none | One bounded code slice; scoped checks only, no full harness. |
 | `harness-verifier` | read + edit/write + `bash` | none | `scripts/harness/**` and `AGENTS.md`; runs layers, adds regression checks, never edits product code. |
 | `scout` / `reviewer` / `security-reviewer` | bundled read-only | bundled | Exploration, diff review, security audit. |
 
-Flow: main session → `orchestrator` → parallel `implementer` slices with
-disjoint write sets → `harness-verifier`/`reviewer` → orchestrator runs the
+Flow: main session → `orchestrator` → parallel slices (`designer` for design
+system/UX, `programmer`/`implementer` for product code) with disjoint write
+sets → `harness-verifier`/`reviewer` → orchestrator runs the
 full `pnpm harness` after the last edit. Shared contracts (Prisma schema,
 `packages/auth` permissions, API shapes, route URLs) are changed sequentially,
 never in parallel. Children get no conversation context: every `task` call
