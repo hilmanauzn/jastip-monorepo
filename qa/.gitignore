@@ -1,4 +1,4 @@
-qa/reports/
-qa/e2e/.env
-qa/e2e/.env.*
-!qa/e2e/.env.example
+reports/
+e2e/.env
+e2e/.env.*
+!e2e/.env.example
