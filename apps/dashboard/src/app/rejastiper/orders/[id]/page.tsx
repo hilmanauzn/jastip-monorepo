@@ -8,6 +8,7 @@ import {
   useRejastiperOrder,
   useRejastiperOrderAction,
 } from '@jastip/api-client';
+import { ORDER_STATUS_LABELS, type OrderStatus } from '@jastip/shared-types';
 import {
   apiAssetUrl,
   btnPrimary,
@@ -142,8 +143,7 @@ export default function RejastiperOrderDetailPage({ params }: { params: { id: st
               <ol className="space-y-2 text-sm">
                 {data.timeline.map((item, idx) => (
                   <li key={idx} className="border-l-2 border-primary pl-3">
-                    <p className="font-medium">{item.toStatusLabel || item.toStatus}</p>
-                    {item.note ? <p className="text-muted-foreground">{item.note}</p> : null}
+                    <p className="font-medium">{ORDER_STATUS_LABELS[item.toStatus as OrderStatus] ?? item.toStatus}</p>
                     <p className="text-xs text-muted-foreground">{new Date(item.createdAt).toLocaleString('id-ID')}</p>
                   </li>
                 ))}

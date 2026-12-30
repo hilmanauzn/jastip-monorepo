@@ -797,7 +797,9 @@ export const adminApi = {
 // RE-JASTIPER
 // ============================================
 
-export type RejastiperOrderDetailDto = Omit<OrderDetailDto, 'payments' | 'latestPayment'>;
+export type RejastiperOrderDetailDto = Omit<OrderDetailDto, 'payments' | 'latestPayment' | 'timeline'> & {
+  timeline: Pick<TimelineDto, 'toStatus' | 'createdAt'>[];
+};
 
 export interface PoolOrderDto {
   id: string;

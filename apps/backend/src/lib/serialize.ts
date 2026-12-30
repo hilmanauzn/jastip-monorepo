@@ -22,7 +22,7 @@ export const rejastiperOrderDetailInclude = {
   customer: { select: { id: true, name: true, phone: true, email: true } },
   receipt: true,
   resiTracking: true,
-  statusHistory: { orderBy: { createdAt: 'asc' } },
+  statusHistory: { orderBy: { createdAt: 'asc' }, select: { toStatus: true, createdAt: true } },
   assignments: {
     orderBy: { assignedAt: 'desc' },
     include: {
@@ -38,6 +38,7 @@ export const rejastiperOrderDetailInclude = {
 
 export const orderDetailInclude = {
   ...rejastiperOrderDetailInclude,
+  statusHistory: { orderBy: { createdAt: 'asc' } },
   payments: { orderBy: { submittedAt: 'desc' } },
 } as const;
 
@@ -148,12 +149,32 @@ export async function serializeOrderDetail(
   order: OrderWithRelations,
   opts: { receiptUrl?: string; includeAdminMeta?: boolean } = {}
 ) {
-  const detail = await serializeRejastiperOrderDetail(order, opts);
+  const detail = await serializeOrderFields(order, opts);
   const payments = await Promise.all(order.payments.map(mapPayment));
-  return { ...detail, payments, latestPayment: payments[0] ?? null };
+  return {
+    ...detail,
+    payments,
+    latestPayment: payments[0] ?? null,
+    timeline: order.statusHistory.map((h) => ({
+      id: h.id,
+      fromStatus: h.fromStatus,
+      toStatus: h.toStatus,
+      actorRole: h.actorRole,
+      note: h.note,
+      metadata: fromJsonField(h.metadata),
+      createdAt: h.createdAt,
+    })),
+  };
 }
 
 export async function serializeRejastiperOrderDetail(order: RejastiperOrder, opts: { receiptUrl?: string }) {
+  return {
+    ...await serializeOrderFields(order, opts),
+    timeline: order.statusHistory.map(({ toStatus, createdAt }) => ({ toStatus, createdAt })),
+  };
+}
+
+async function serializeOrderFields(order: RejastiperOrder, opts: { receiptUrl?: string }) {
   const proofs = await Promise.all(order.proofs.map(mapProof));
   return {
     id: order.id,
@@ -228,15 +249,6 @@ export async function serializeRejastiperOrderDetail(order: RejastiperOrder, opt
       assignedBy: assignment.assignedByUser
         ? { id: assignment.assignedByUser.id, name: assignment.assignedByUser.name }
         : null,
-    })),
-    timeline: order.statusHistory.map((h) => ({
-      id: h.id,
-      fromStatus: h.fromStatus,
-      toStatus: h.toStatus,
-      actorRole: h.actorRole,
-      note: h.note,
-      metadata: fromJsonField(h.metadata),
-      createdAt: h.createdAt,
     })),
   };
 }

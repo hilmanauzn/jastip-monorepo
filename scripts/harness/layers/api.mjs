@@ -1087,6 +1087,8 @@ export async function runApi(reporter, { keep = false } = {}) {
       const stC1 = expectStatus(claim1, 201);
       if (!stC1.ok) return stC1;
       const okClaim = !/"(payments|latestPayment|proofUrl)":/.test(JSON.stringify(claim1.json.data)) &&
+        claim1.json.data.timeline.every(entry => Object.keys(entry).sort().join() === 'createdAt,toStatus') &&
+        !JSON.stringify(claim1.json.data).includes(pay.json.data.id) &&
         claim1.json.data.assignments?.some((a) => a.status === 'ACTIVE' && a.source === 'POOL_CLAIM');
 
       const addUser = await request('POST', '/api/admin/rejastipers', {

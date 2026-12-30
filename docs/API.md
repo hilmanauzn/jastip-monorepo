@@ -506,6 +506,7 @@ mengembalikan `404`.
 Aturan:
 
 - Respons klaim, detail, mulai dan unggah bukti pembelian tidak memuat pembayaran atau tautan bukti bayar. Bukti pembelian tetap tersedia.
+- Timeline keempat respons hanya berisi `toStatus` dan `createdAt` per entri. Admin tetap menerima catatan dan metadata lengkap.
 - Pool hanya menampilkan ringkasan item, nomor order, dan catatan order. Nama dan
   nomor HP customer disembunyikan sebelum klaim.
 - Claim:
