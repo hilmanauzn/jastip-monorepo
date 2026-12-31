@@ -36,6 +36,28 @@ const PNG_BYTES = Buffer.from([
   0x44, 0xae, 0x42, 0x60, 0x82,
 ]);
 
+function malformedPdf(pageCount) {
+  const pages = Array.from({ length: pageCount }, (_, index) => index + 3);
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    `<< /Type /Pages /Count ${pageCount} /Kids [${pages.map(id => `${id} 0 R`).join(' ')}] >>`,
+    ...pages.map(id => `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << >> /Contents ${id + pageCount} 0 R >>`),
+    ...pages.map(id => {
+      const stream = id === pages.at(-1) ? 'q (broken string' : '0 0 10 10 re f';
+      return `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`;
+    }),
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offsets = objects.map((object, index) => {
+    const offset = pdf.length;
+    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+    return `${String(offset).padStart(10, '0')} 00000 n \n`;
+  });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.join('')}`;
+  return Buffer.from(`${pdf}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+}
+
 function pngBlob() {
   return new Blob([PNG_BYTES], { type: 'image/png' });
 }
@@ -717,6 +739,15 @@ export async function runApi(reporter, { keep = false } = {}) {
         malformed.append('senderName', 'Budi');
         const result = await request('POST', `/api/storefront/orders/${token}/payments`, { headers: SF('demo'), form: malformed });
         if (result.status !== 400) return { ok: false, detail: `Bukti rusak ${type}: ${result.status}` };
+      }
+      for (const pages of [1, 20]) {
+        const form = new FormData();
+        form.append('proof', new Blob([malformedPdf(pages)], { type: 'application/pdf' }), 'proof.pdf');
+        form.append('senderName', 'Budi');
+        const result = await request('POST', `/api/storefront/orders/${token}/payments`, { headers: SF('demo'), form });
+        if (result.status !== 400 || result.json?.error?.code !== 'INVALID_PROOF') {
+          return { ok: false, detail: `PDF rusak halaman ${pages}: ${result.status}` };
+        }
       }
       const long = new FormData();
       long.append('proof', pngBlob(), 'bukti.png');

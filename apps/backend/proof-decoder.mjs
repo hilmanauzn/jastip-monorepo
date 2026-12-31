@@ -15,8 +15,11 @@ async function decodeImage() {
 }
 
 async function decodePdf() {
-  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const { getDocument, VerbosityLevel } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  let warned = false;
+  console.warn = () => { warned = true; };
   const task = getDocument({
+    verbosity: VerbosityLevel.WARNINGS,
     data: new Uint8Array(data), stopAtErrors: true, isEvalSupported: false,
     useWorkerFetch: false, useWasm: false, useSystemFonts: false, disableFontFace: true,
     maxImageSize: maxPixels, canvasMaxAreaInBytes: maxPixels * 4,
@@ -28,9 +31,11 @@ async function decodePdf() {
     const { width, height } = page.getViewport({ scale: 1 });
     if (!(width > 0 && height > 0 && width * height <= maxPixels)) throw new Error();
     await page.getOperatorList();
+    if (warned) throw new Error();
     page.cleanup();
   }
   await task.destroy();
+  if (warned) throw new Error();
 }
 
 try {
