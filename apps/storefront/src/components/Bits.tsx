@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { ApiError, tokenStore, useStorefrontContext } from '@jastip/api-client';
+import { ApiError, tokenStore, useCustomerLogout, useStorefrontContext } from '@jastip/api-client';
 import { resolveTenantBrand, type ThemeName } from '@jastip/ui/tokens';
 import {
   AlertTriangle,
@@ -96,11 +96,17 @@ export function hasInvalidSession(error: unknown) {
 }
 
 export function CustomerSessionInvalid() {
+  const logout = useCustomerLogout();
   return (
     <div data-testid="customer-session-invalid" className="rounded-lg border bg-card p-4 text-sm">
       <p role="alert">Sesi Anda sudah berakhir atau akun ini milik toko lain. Masuk lagi atau keluar di perangkat ini.</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Link href="/account/login" className="inline-flex min-h-[48px] items-center rounded-md bg-primary px-4 font-medium text-primary-foreground hover:bg-primary-hover">Masuk</Link>
+        {tokenStore.getCustomerRefresh() && (
+          <button type="button" disabled={logout.isPending} onClick={() => logout.mutate()} className="min-h-[48px] cursor-pointer rounded-md border px-4 hover:bg-secondary active:bg-muted disabled:opacity-60">
+            Keluar dan akhiri sesi lama
+          </button>
+        )}
         <button type="button" onClick={() => tokenStore.clearCustomerTokens()} className="min-h-[48px] cursor-pointer rounded-md border px-4 hover:bg-secondary active:bg-muted">
           Keluar di perangkat ini
         </button>

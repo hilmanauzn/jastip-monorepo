@@ -16,6 +16,10 @@ export default function SuperAdminUsersPage() {
     e.preventDefault();
     setError('');
     setSuccess('');
+    if (new TextEncoder().encode(form.password).length > 72) {
+      setError('Password maksimal 72 byte UTF-8');
+      return;
+    }
     if (form.password.length < 6) {
       setError('Password minimal 6 karakter');
       return;
@@ -72,7 +76,7 @@ export default function SuperAdminUsersPage() {
                 <input id="u-phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className={inputClass} />
               </div>
               <div>
-                <label htmlFor="u-password" className={labelClass}>Password awal</label>
+                <label htmlFor="u-password" className={labelClass}>Password awal (maks. 72 byte UTF-8)</label>
                 <input id="u-password" type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className={inputClass} required />
               </div>
               <div>

@@ -135,6 +135,8 @@ State:
 - Bila QRIS belum aktif atau ada item tidak tersedia, server menolak dan UI
   menampilkan alasan.
 - Mencegah double submit saat request berjalan.
+- Dari keranjang kosong, pilih **Periksa pesanan tertunda**. Tamu harus memilih **Buka pesanan tamu** sebelum melihat data. Setelah `400`, koreksi data tanpa menimpa keranjang baru.
+- Jika detail gagal dimuat, buka kembali pesanan dari checkout. Hapus percobaan hanya setelah detail yang cocok berhasil dimuat.
 
 ### 2.4 `/order/[accessToken]` — Konfirmasi dan Pembayaran Order
 
@@ -201,6 +203,8 @@ State:
 Aturan:
 
 - Akun hanya berlaku di tenant ini.
+- Jika access token kedaluwarsa, **Keluar dan akhiri sesi lama** memakai refresh token. Sesi lebih baru tetap aktif. **Keluar di perangkat ini** hanya menghapus sesi lokal.
+- Jika server tidak mengonfirmasi pencabutan, tampilkan peringatan. Password baru maksimal 72 byte UTF-8.
 - Riwayat hanya menampilkan order dengan `customer_id` milik customer tersebut.
 - Guest checkout sebelumnya tidak otomatis muncul di riwayat akun baru.
 
@@ -359,7 +363,7 @@ Tiga bagian atau tab:
 
 - Kartu QRIS aktif: gambar pratinjau, label, nama merchant, waktu aktif, tombol
   **Ganti QRIS**.
-- Form unggah QRIS: gambar, label, nama merchant.
+- Form unggah QRIS: gambar JPEG atau PNG, label, nama merchant. Jika gambar rusak, QRIS lama tetap aktif.
 - Konfirmasi bahwa mengganti QRIS tidak mengubah order lama yang masih menunggu
   pembayaran.
 - Riwayat QRIS: daftar QRIS nonaktif dengan waktu aktif dan nonaktif.

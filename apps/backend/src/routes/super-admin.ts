@@ -8,6 +8,7 @@ import {
   asyncHandler,
   badRequest,
   conflict,
+  newPassword,
   notImplemented,
   notFound,
   ok,
@@ -571,7 +572,7 @@ superAdminRouter.get(
 
 const createUserSchema = z.object({
   email: z.string().email(),
-  password: z.string().min(6).max(128),
+  password: newPassword,
   name: z.string().trim().min(2).max(120),
   phone: z.string().trim().max(30).optional(),
   platformRole: z.enum(['SUPER_ADMIN', 'MEMBER']).optional(),

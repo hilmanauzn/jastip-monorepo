@@ -2,6 +2,7 @@ import { Router, type Router as RouterType } from 'express';
 import { hasPermission } from '@jastip/auth';
 import { ORDER_STATUSES, TERMINAL_ORDER_STATUSES } from '@jastip/shared-types';
 import { prisma } from '../lib/prisma';
+import { isSqliteRuntime } from '../lib/json';
 import { asyncHandler, badRequest, forbidden, ok, qStr } from '../lib/http';
 import { requireMembership, type RequestContext, type StaffContext } from '../lib/context';
 
@@ -122,7 +123,7 @@ adminReportsRouter.get(
     const staff = staffOf(req as RequestContext);
     const range = parseRange((req as RequestContext).query);
 
-    const [orders, assignments, memberships] = await Promise.all([
+    const [orders, assignments, memberships] = await prisma.$transaction([
       prisma.order.findMany({
         where: { tenantId: staff.tenantId, createdAt: { gte: range.fromStart, lt: range.toEndExclusive } },
         select: { id: true, status: true, grandTotal: true, jastipTotal: true },
@@ -149,7 +150,7 @@ adminReportsRouter.get(
         where: { tenantId: staff.tenantId, role: 'RE_JASTIPER', status: 'ACTIVE' },
         select: { userId: true, user: { select: { id: true, name: true } } },
       }),
-    ]);
+    ], isSqliteRuntime() ? undefined : { isolationLevel: 'RepeatableRead' });
 
     const byStatus: Record<string, number> = {};
     for (const status of ORDER_STATUSES) byStatus[status] = 0;

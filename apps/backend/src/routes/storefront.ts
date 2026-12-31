@@ -20,6 +20,7 @@ import {
   asyncHandler,
   badRequest,
   conflict,
+  newPassword,
   notFound,
   ok,
   parse,
@@ -683,7 +684,7 @@ const registerSchema = z.object({
   name: z.string().trim().min(2).max(120),
   phone: z.string().trim().min(6).max(30),
   email: z.string().email().optional().nullable(),
-  password: z.string().min(6).max(128),
+  password: newPassword,
 });
 
 storefrontRouter.post(

@@ -18,6 +18,21 @@ async function inTx<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promis
   return prisma.$transaction(fn, { timeout: 15000 });
 }
 
+async function requireAssignedOrder(db: Prisma.TransactionClient, staff: StaffContext, id: string) {
+  const order = await db.order.findFirst({
+    where: {
+      id,
+      tenantId: staff.tenantId,
+      assignments: {
+        some: { tenantId: staff.tenantId, assigneeUserId: staff.user.id, status: 'ACTIVE' },
+      },
+    },
+    select: { id: true, status: true },
+  });
+  if (!order) throw notFound('Order tidak ditemukan');
+  return order;
+}
+
 async function addHistory(
   tx: Prisma.TransactionClient,
   data: {
@@ -214,17 +229,9 @@ rejastiperRouter.post(
     const detail = await inTx(async (tx) => {
       await lockAssignee(tx, staff.tenantId, staff.user.id, 'RE_JASTIPER');
       await lockOrder(tx, staff.tenantId, id);
-      const order = await tx.order.findFirst({ where: { id, tenantId: staff.tenantId } });
-      if (!order) throw notFound('Order tidak ditemukan');
+      const order = await requireAssignedOrder(tx, staff, id);
       if (order.status !== 'READY_TO_PROCESS') {
         throw conflict('Order harus berstatus Siap Diproses', 'ORDER_INVALID_STATUS');
-      }
-      const active = await tx.assignment.findFirst({
-        where: { orderId: order.id, tenantId: staff.tenantId, status: 'ACTIVE' },
-      });
-      if (!active) throw notFound('Order tidak di-assign ke Anda');
-      if (active.assigneeUserId !== staff.user.id) {
-        throw forbidden('Order di-assign ke Re-Jastiper lain');
       }
       const now = new Date();
       await tx.order.update({
@@ -255,6 +262,7 @@ rejastiperRouter.post(
   asyncHandler(async (req, res) => {
     const staff = staffOf(req as RequestContext);
     const { id } = (req as RequestContext).params;
+    await requireAssignedOrder(prisma, staff, id);
     const parsed = await parseUpload(req as RequestContext);
     const upload = extractSingleFile(parsed, 'proof') || extractSingleFile(parsed, 'file');
     const { file, mimeType, ext } = await assertProof(upload, 'Bukti pembelian');
@@ -263,15 +271,7 @@ rejastiperRouter.post(
     const detail = await withPrivateFile(staff.tenantId, id, 'proofs', async (tx, save) => {
       await lockAssignee(tx, staff.tenantId, staff.user.id, 'RE_JASTIPER');
       await lockOrder(tx, staff.tenantId, id);
-      const order = await tx.order.findFirst({
-        where: { id, tenantId: staff.tenantId },
-        include: { assignments: { where: { status: 'ACTIVE' } } },
-      });
-      if (!order) throw notFound('Order tidak ditemukan');
-      const active = order.assignments[0];
-      if (!active || active.assigneeUserId !== staff.user.id) {
-        throw forbidden('Hanya assignee aktif yang boleh mengunggah bukti pembelian');
-      }
+      const order = await requireAssignedOrder(tx, staff, id);
       if (order.status !== 'IN_PROCESS' && order.status !== 'PURCHASE_PROOF_UPLOADED') {
         throw conflict('Status order tidak mengizinkan unggah bukti pembelian', 'ORDER_INVALID_STATUS');
       }

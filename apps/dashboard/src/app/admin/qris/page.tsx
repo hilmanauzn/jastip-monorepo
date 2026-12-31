@@ -26,6 +26,10 @@ export default function AdminQrisPage() {
       setError('Pilih gambar QRIS terlebih dahulu');
       return;
     }
+    if (file.type !== 'image/jpeg' && file.type !== 'image/png') {
+      setError('Pilih gambar QRIS dalam format JPEG atau PNG');
+      return;
+    }
     if (label.trim().length < 2) {
       setError('Label QRIS wajib diisi');
       return;
@@ -79,8 +83,8 @@ export default function AdminQrisPage() {
             <p className="mb-3 text-xs text-muted-foreground">Mengganti QRIS tidak mengubah order lama yang masih menunggu pembayaran.</p>
             <form onSubmit={submit} className="space-y-2">
               <div>
-                <label htmlFor="qris-file" className={labelClass}>Gambar QRIS (JPEG/PNG/WebP, maks 5 MB)</label>
-                <input id="qris-file" ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="block w-full text-sm" required />
+                <label htmlFor="qris-file" className={labelClass}>Gambar QRIS (JPEG/PNG, maks 5 MB)</label>
+                <input id="qris-file" ref={fileRef} type="file" accept="image/jpeg,image/png" className="block w-full text-sm" required />
               </div>
               <div>
                 <label htmlFor="qris-label" className={labelClass}>Label</label>

@@ -11,6 +11,7 @@ import {
   badRequest,
   conflict,
   forbidden,
+  newPassword,
   notFound,
   ok,
   pageParams,
@@ -21,6 +22,7 @@ import { requireMembership, type RequestContext, type StaffContext } from '../li
 import {
   assertAllowedImage,
   assertProof,
+  assertQris,
   extractSingleFile,
   parseUpload,
   readPrivateFile,
@@ -224,7 +226,7 @@ const addRejastiperSchema = z.object({
   email: z.string().email(),
   name: z.string().trim().min(2).max(120).optional(),
   phone: z.string().trim().max(30).optional(),
-  password: z.string().min(6).max(128).optional(),
+  password: newPassword.optional(),
 });
 
 adminRouter.post(
@@ -391,8 +393,7 @@ adminRouter.post(
     const merchantName = (parsed.fields.merchantName || '').trim() || null;
     if (label.length < 2) throw badRequest('Label QRIS wajib diisi');
     const file = extractSingleFile(parsed, 'qris');
-    const { file: validFile, ext } = assertAllowedImage(file, { label: 'Gambar QRIS' });
-    if (validFile.data.length === 0) throw badRequest('Gambar QRIS wajib diunggah');
+    const { file: validFile, ext } = await assertQris(file);
     const saved = await savePublicFile(validFile.data, 'qris', ext);
 
     const account = await inTx(async (tx) => {

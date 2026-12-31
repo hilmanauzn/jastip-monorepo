@@ -1,11 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { devTenantHost, tokenStore, useCustomerMe, useStorefrontOrder, useUploadPaymentProof } from '@jastip/api-client';
+import { devTenantHost, tokenStore, useCustomerMe, useStorefrontContext, useStorefrontOrder, useUploadPaymentProof } from '@jastip/api-client';
 import { CustomerSessionInvalid, ErrorBox, hasInvalidSession, Loading, Money, Shell, StatusBadge } from '@/components/Bits';
 import { apiUrl, downloadBlob } from '@/lib/download';
+import { checkoutScope } from '@/lib/cart';
 
 export default function OrderPage({ params }: { params: { accessToken: string } }) {
   const { accessToken } = params;
@@ -13,11 +14,34 @@ export default function OrderPage({ params }: { params: { accessToken: string } 
   const order = useStorefrontOrder(accessToken);
   const upload = useUploadPaymentProof();
   const customer = useCustomerMe();
+  const context = useStorefrontContext();
+  const [mismatch, setMismatch] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const [senderName, setSenderName] = useState('');
   const [note, setNote] = useState('');
   const [formMessage, setFormMessage] = useState('');
   const [downloadError, setDownloadError] = useState('');
+
+  useEffect(() => {
+    if (!order.isSuccess || !context.data) return;
+    const account = customer.data?.customer;
+    if (tokenStore.getCustomerAccess() ? !account : tokenStore.getCustomerRefresh()) return;
+    const scope = checkoutScope(context.data.tenantId, account?.id);
+    try {
+      const saved = sessionStorage.getItem(scope);
+      if (!saved) return;
+      const result = JSON.parse(saved).result;
+      if (result?.accessToken !== accessToken) return;
+      if (result.orderId !== order.data.id) {
+        setMismatch(true);
+        return;
+      }
+      setMismatch(false);
+      sessionStorage.removeItem(scope);
+    } catch {
+      setMismatch(true);
+    }
+  }, [accessToken, customer.data, context.data, order.isSuccess, order.data]);
 
   async function submitProof(e: React.FormEvent) {
     e.preventDefault();
@@ -55,10 +79,11 @@ export default function OrderPage({ params }: { params: { accessToken: string } 
   }
 
   if (order.isLoading) return <Shell><Loading /></Shell>;
-  if (order.isError || !order.data) {
+  if (order.isError || !order.data || mismatch) {
     return (
       <Shell>
         <ErrorBox message="Order tidak ditemukan atau tautan tidak valid." onRetry={() => order.refetch()} />
+        <Link href="/checkout" className="mt-3 inline-flex min-h-[48px] items-center text-accent-ink underline">Kembali ke checkout</Link>
       </Shell>
     );
   }

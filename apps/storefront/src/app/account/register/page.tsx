@@ -18,6 +18,10 @@ export default function CustomerRegisterPage() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
+    if (new TextEncoder().encode(password).length > 72) {
+      setError('Password maksimal 72 byte UTF-8');
+      return;
+    }
     if (password.length < 6) {
       setError('Password minimal 6 karakter');
       return;
@@ -52,7 +56,7 @@ export default function CustomerRegisterPage() {
           <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="min-h-[48px] w-full rounded-md border px-3" />
         </div>
         <div>
-          <label htmlFor="password" className="mb-1 block text-sm font-medium">Password</label>
+          <label htmlFor="password" className="mb-1 block text-sm font-medium">Password (maks. 72 byte UTF-8)</label>
           <input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="min-h-[48px] w-full rounded-md border px-3" required />
         </div>
         {error ? <p className="text-sm text-danger-fg" role="alert">{error}</p> : null}

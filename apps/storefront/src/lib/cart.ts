@@ -67,10 +67,8 @@ export function takeCart(snapshot: CartSnapshot) {
   return clearCart();
 }
 
-export function restoreCart(revision: string, items: CartItem[]) {
-  if (localStorage.getItem(REVISION) !== revision || localStorage.getItem(KEY) !== null) return false;
-  writeCart(items);
-  return true;
+export function checkoutScope(tenantId: string, customerId?: string) {
+  return `jastip_checkout_v1:${JSON.stringify([tenantId, customerId ?? null])}`;
 }
 
 export function cartTotals(items: CartItem[]): { subtotal: number; jastipTotal: number; grandTotal: number; count: number } {

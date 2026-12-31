@@ -1,5 +1,9 @@
 import type { NextFunction, Request, Response } from 'express';
-import { ZodError, type ZodTypeAny, type z } from 'zod';
+import { ZodError, type ZodTypeAny, z } from 'zod';
+
+export const newPassword = z.string().min(6).refine(value => Buffer.byteLength(value, 'utf8') <= 72, {
+  message: 'Password maksimal 72 byte UTF-8',
+});
 
 export class AppError extends Error {
   status: number;

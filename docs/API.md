@@ -61,11 +61,13 @@ async dan proses bisa mati.
   `membershipRole`.
 - Token staff access, refresh dan pilih tenant wajib membawa `sessionVersion` yang cocok dengan akun. Suspend global dan perubahan role membatalkan sesi lama. Aktivasi ulang tidak memulihkan sesi. Token tanpa versi ditolak `401`.
 - Token customer membawa `customerId`, `tenantId` dan `loginSequence`. Token tanpa urutan login ditolak `401`. Token customer tidak boleh memanggil API staff.
-- Jika sesi kedaluwarsa atau milik tenant lain, pilih login ulang atau keluar di perangkat ini. Checkout dan unggah bukti tidak beralih otomatis ke mode tamu.
+- Jika access token kedaluwarsa, pilih login ulang, keluar lokal, atau cabut sesi lewat refresh token. Logout hanya mencabut sesi peminta dan sesi lebih lama pada akun dan tenant yang sama.
+- Checkout dan unggah bukti tidak beralih otomatis ke mode tamu.
 - Jika server tidak mengonfirmasi logout, browser menghapus sesi lokal dan memperingatkan pengguna. Sesi di perangkat lain bisa tetap aktif.
 - Tracking memakai token tracking jangka pendek (30 menit) terikat `orderId` dan
   `tenantId`.
 - `password_hash` tidak pernah muncul di response.
+- Password baru wajib minimal 6 karakter dan maksimal 72 byte UTF-8 untuk semua role. Bootstrap Super Admin tetap minimal 16 karakter. Input yang terlalu panjang mendapat `400`. Login akun lama tidak berubah.
 - Akses lintas tenant mengembalikan `404`.
 
 ### 1.4 Permission Per Aksi
@@ -225,7 +227,9 @@ Server wajib:
 - Simpan order, item dan riwayat dalam satu transaksi. Database hanya menyimpan hash kunci, payload dan token. Permintaan pertama menghasilkan `201`.
 - Jika respons hilang, kirim ulang kunci dan payload yang sama sebagai pembeli asli. Server mengembalikan `200` dengan order, status terkini, QRIS awal dan token yang sama. Perubahan harga atau ketersediaan tidak mengubah hasil.
 - Kunci yang sama dengan tenant, pembeli, atau payload berbeda menghasilkan `409 CHECKOUT_CONFLICT` tanpa token. Bandingkan kontak dan item setelah validasi. Abaikan harga dari client.
-- Browser menyimpan percobaan tertunda di tab asal. Buka ulang checkout di tenant yang sama sebagai tamu atau akun asal, lalu pilih Coba Lagi. Menutup tab dapat menghilangkan akses pemulihan.
+- Buka checkout di tab, tenant, dan akun asal. Tamu harus mengonfirmasi sebelum melihat data tersimpan. Menutup tab dapat menghilangkan akses pemulihan.
+- Setelah `400`, koreksi data dengan kunci yang sama. Jika data awal sudah diproses, `409 CHECKOUT_CONFLICT` mengarahkan pengguna untuk mencoba lagi dengan data awal. Keranjang baru tetap utuh.
+- Browser menyimpan percobaan sampai detail order dengan ID dan token yang sama berhasil dimuat. Jika navigasi gagal, buka kembali pesanan dari checkout.
 - Mengisi `customer_id` hanya bila customer login di tenant tersebut. Guest
   menggunakan snapshot kontak di order.
 - Mengembalikan `orderNumber`, `accessToken`, `grandTotal`, `subtotal`,
@@ -337,6 +341,7 @@ Aturan:
 
 Aturan:
 
+- Terima JPEG atau PNG hingga 5 MiB dan 16 juta piksel. Periksa MIME, struktur, dan hasil dekode sebelum menyimpan. Jika validasi gagal, QRIS lama tetap aktif. Validasi ini tidak memeriksa isi kode QR.
 - Transaksi mengganti QRIS aktif menjamin hanya satu `is_active = true` per tenant.
 - Riwayat tidak dihapus.
 - Order yang sudah dibuat tetap merujuk QRIS snapshot masing-masing.
@@ -434,6 +439,7 @@ Aturan:
   hari ini. Tanggal dihitung zona `Asia/Jakarta`; batas `from` inklusif dan `to`
   inklusif. `from > to` atau format salah dibalas `400`.
 - Semua angka memakai order yang `created_at`-nya masuk rentang.
+- PostgreSQL membaca order, penugasan dan anggota dari satu snapshot `RepeatableRead` agar perubahan status tidak memecah hitungan.
 - `orders.byStatus` memuat ketujuh kode status, termasuk yang bernilai `0`.
 - `orders.completedGrandTotal` dan `orders.completedJastipTotal` adalah jumlah
   snapshot `grand_total` dan `jastip_total` untuk order berstatus `COMPLETED` di
@@ -523,7 +529,7 @@ Aturan:
   - Buat assignment `ACTIVE` dengan `source = POOL_CLAIM`, `assignee = Re-Jastiper`,
     `assigned_by = Re-Jastiper`.
   - Bila kalah cepat, balas `409 ORDER_ALREADY_CLAIMED`.
-- Start hanya oleh assignee aktif.
+- Start dan unggah bukti memeriksa penugasan aktif sebelum status order. Bukan pemilik mendapat `404`, termasuk jika unggahan rusak. Pemilik dengan status tidak sesuai mendapat `409`.
 - Upload bukti pembelian hanya oleh assignee aktif. Upload pertama mengubah status
   ke `PURCHASE_PROOF_UPLOADED`.
 - Re-Jastiper tidak punya endpoint verify payment, complete, fail, assign,

@@ -37,6 +37,9 @@ export default function CartPage() {
       {items.length === 0 ? (
         <div className="rounded-lg border bg-card p-6 text-center">
           <p className="text-sm text-muted-foreground">Keranjang masih kosong.</p>
+          <Link href="/checkout" className="mt-3 flex min-h-[48px] items-center justify-center font-medium text-accent-ink underline">
+            Periksa pesanan tertunda
+          </Link>
           <Link href="/" className="mt-3 inline-flex min-h-[48px] items-center rounded-md bg-primary px-4 font-medium text-primary-foreground">
             Kembali ke Katalog
           </Link>

@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createHmac, randomBytes } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import { request as httpRequest } from 'node:http';
 import path from 'node:path';
@@ -57,6 +57,8 @@ function malformedPdf(pageCount) {
   pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.join('')}`;
   return Buffer.from(`${pdf}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
 }
+
+const emptyPng = Buffer.concat([PNG_BYTES.subarray(0, 33), Buffer.from('0000000849444154789c030000000001480689d2', 'hex'), PNG_BYTES.subarray(-12)]);
 
 function pngBlob() {
   return new Blob([PNG_BYTES], { type: 'image/png' });
@@ -559,6 +561,15 @@ export async function runApi(reporter, { keep = false } = {}) {
       const first = await request('POST', '/api/admin/qris-accounts', { token, form: makeForm('QRIS Awal') });
       const st1 = expectStatus(first, 201);
       if (!st1.ok) return st1;
+      const dir = path.join(uploadDir, 'public', 'qris');
+      const before = readdirSync(dir).sort().join();
+      const invalid = makeForm('QRIS Rusak');
+      invalid.set('qris', new Blob([emptyPng], { type: 'image/png' }), 'empty.png');
+      const rejected = await request('POST', '/api/admin/qris-accounts', { token, form: invalid });
+      const after = await request('GET', '/api/admin/qris-accounts', { token });
+      if (rejected.status !== 400 || rejected.json?.error?.code !== 'INVALID_PROOF' ||
+          after.json?.data?.length !== 1 || !after.json.data[0].isActive || after.json.data[0].id !== first.json.data.id ||
+          readdirSync(dir).sort().join() !== before) return { ok: false, detail: 'QRIS tanpa piksel mengubah data atau file' };
       const second = await request('POST', '/api/admin/qris-accounts', { token, form: makeForm('QRIS Baru') });
       const st2 = expectStatus(second, 201);
       if (!st2.ok) return st2;
@@ -726,7 +737,7 @@ export async function runApi(reporter, { keep = false } = {}) {
 
       for (const [type, bytes] of [
         ['image/png', PNG_BYTES.subarray(0, 4)],
-        ['image/png', Buffer.concat([PNG_BYTES.subarray(0, 33), Buffer.from('0000000849444154789c030000000001480689d2', 'hex'), PNG_BYTES.subarray(-12)])],
+        ['image/png', emptyPng],
         ['image/png', PNG_BYTES.subarray(0, -1)],
         ['image/jpeg', PNG_BYTES],
         ['image/jpeg', Buffer.from('ffd8ffe000104a464946', 'hex')],
@@ -1138,6 +1149,17 @@ export async function runApi(reporter, { keep = false } = {}) {
 
       const loginB = await login('re-b@harness.test', HARNESS_PASSWORD);
       if (!expectStatus(loginB.res, 200).ok) return { ok: false, detail: 'login re-b gagal' };
+      const path = `/api/rejastiper/orders/${ctx.order4.orderId}`;
+      const other = { token: loginB.data.accessToken };
+      const proof = new FormData();
+      proof.append('proof', pngBlob(), 'proof.png');
+      const denied = await Promise.all([
+        request('POST', `${path}/start`, other),
+        request('POST', `${path}/proof-of-purchase`, { ...other, form: proof }),
+        request('POST', `${path}/proof-of-purchase`, { ...other, form: new FormData() }),
+        request('POST', `${path}/proof-of-purchase`, { token: ctx.rejDemo.token, form: proof }),
+      ]);
+      if (denied.map(r => r.status).join() !== '404,404,404,409') return { ok: false, detail: 'Prioritas kepemilikan dan status RJ salah' };
       const claim2 = await request('POST', `/api/rejastiper/pool/${ctx.order4.orderId}/claim`, { token: loginB.data.accessToken });
       const stC2 = expectStatus(claim2, 409);
       if (!stC2.ok) return stC2;
@@ -1623,6 +1645,7 @@ export async function runApi(reporter, { keep = false } = {}) {
       ]);
       const remaining = a.status === 200 ? await login(email, HARNESS_PASSWORD) : await login(SUPER_EMAIL, DEMO_PASSWORD);
       const loser = a.status === 200 ? b : a;
+      ctx.remainingSuper = remaining.data.accessToken;
       const ok = [a.status, b.status].sort().join() === '200,409' && loser.json?.error?.code === 'LAST_SUPER_ADMIN' &&
         remaining.res.status === 200 && remaining.data.user?.platformRole === 'SUPER_ADMIN';
       return { ok, detail: `suspend=${a.status}, demote=${b.status}, login=${remaining.res.status}` };
@@ -1649,6 +1672,26 @@ export async function runApi(reporter, { keep = false } = {}) {
       return { ok: statuses === '400,201,201,400,201' && results[2].json.data.grandTotal === 2147483647, detail: statuses };
     });
 
+    test('password baru: batas 72 byte UTF-8 untuk customer dan semua role staff', async () => {
+      const cases = [
+        ['/api/storefront/auth/register', { headers: SF('demo') }, { name: 'Batas', phone: '081200009999' }],
+        ['/api/admin/rejastipers', { token: ctx.demoAdmin.token }, { email: 'bytes-rj@harness.test', name: 'Batas RJ' }],
+        ...['MEMBER', 'SUPER_ADMIN'].map(platformRole => ['/api/super-admin/users', { token: ctx.remainingSuper }, {
+          email: `bytes-${platformRole}@harness.test`, name: 'Batas Staff', platformRole,
+        }]),
+      ];
+      for (const [path, options, body] of cases) {
+        const post = password => request('POST', path, { ...options, body: { ...body, password } });
+        const limit = 'é'.repeat(36);
+        for (const input of [limit + 'a', 'a'.repeat(73)]) {
+          const rejected = await post(input);
+          if (rejected.status !== 400) return expectStatus(rejected, 400, `${path} >72 byte`);
+        }
+        const accepted = await post(limit);
+        if (accepted.status !== 201) return expectStatus(accepted, 201, path);
+      }
+      return { ok: true };
+    });
     test('storefront: access token tidak valid → 404', async () => {
       const res = await request('GET', '/api/storefront/orders/token-tidak-valid', { headers: SF('demo') });
       return expectStatus(res, 404);

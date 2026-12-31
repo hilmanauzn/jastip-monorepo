@@ -232,7 +232,7 @@ const EXT_BY_MIME: Record<string, string> = {
 
 let decodingProof = false;
 
-async function validateProof(data: Buffer, mime: string) {
+async function validateProof(data: Buffer, mime: string, label = 'bukti') {
   if (decodingProof) throw rateLimited('Validasi bukti sedang sibuk. Coba lagi.', 'PROOF_BUSY');
   decodingProof = true;
   try {
@@ -255,7 +255,7 @@ async function validateProof(data: Buffer, mime: string) {
         child.stdin.on('error', () => child.kill('SIGKILL'));
         child.stdin.end(data);
       });
-      if (!valid) throw badRequest('Isi bukti tidak dapat dibaca atau melebihi batas', 'INVALID_PROOF');
+      if (!valid) throw badRequest(`Isi ${label} tidak dapat dibaca atau melebihi batas`, 'INVALID_PROOF');
     } finally {
       clearInterval(monitor);
     }
@@ -268,6 +268,15 @@ export async function assertProof(file: UploadedFile | undefined, label: string)
   const proof = assertAllowedImage(file, { allowPdf: true, label });
   await validateProof(proof.file.data, proof.mimeType);
   return proof;
+}
+
+export async function assertQris(file: UploadedFile | undefined) {
+  const qris = assertAllowedImage(file, { label: 'Gambar QRIS' });
+  if (qris.mimeType !== 'image/jpeg' && qris.mimeType !== 'image/png') {
+    throw badRequest('Gunakan gambar QRIS dalam format JPEG atau PNG', 'UNSUPPORTED_FILE_TYPE');
+  }
+  await validateProof(qris.file.data, qris.mimeType, 'QRIS');
+  return qris;
 }
 
 export function assertAllowedImage(

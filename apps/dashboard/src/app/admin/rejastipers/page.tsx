@@ -16,6 +16,10 @@ export default function AdminRejastipersPage() {
     e.preventDefault();
     setError('');
     setSuccess('');
+    if (new TextEncoder().encode(form.password).length > 72) {
+      setError('Password maksimal 72 byte UTF-8');
+      return;
+    }
     if (!form.email.trim()) {
       setError('Email wajib diisi');
       return;
@@ -70,7 +74,7 @@ export default function AdminRejastipersPage() {
                 <input id="phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className={inputClass} />
               </div>
               <div>
-                <label htmlFor="password" className={labelClass}>Password awal (untuk akun baru)</label>
+                <label htmlFor="password" className={labelClass}>Password awal (akun baru, maks. 72 byte UTF-8)</label>
                 <input id="password" type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className={inputClass} />
               </div>
               <button type="submit" disabled={addMember.isPending} className={`${btnPrimary} w-full`}>Tambah Re-Jastiper</button>
