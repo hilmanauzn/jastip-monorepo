@@ -60,7 +60,7 @@ async dan proses bisa mati.
 - Access token staff berisi `userId`, `platformRole`, `activeTenantId`, dan
   `membershipRole`.
 - Token staff access, refresh dan pilih tenant wajib membawa `sessionVersion` yang cocok dengan akun. Suspend global dan perubahan role membatalkan sesi lama. Aktivasi ulang tidak memulihkan sesi. Token tanpa versi ditolak `401`.
-- Token customer membawa `customerId`, `tenantId` dan `sessionVersion`. Token tanpa versi atau versi lama ditolak `401`. Token customer tidak boleh memanggil API staff.
+- Token customer membawa `customerId`, `tenantId` dan `loginSequence`. Token tanpa urutan login ditolak `401`. Token customer tidak boleh memanggil API staff.
 - Jika sesi kedaluwarsa atau milik tenant lain, pilih login ulang atau keluar di perangkat ini. Checkout dan unggah bukti tidak beralih otomatis ke mode tamu.
 - Jika server tidak mengonfirmasi logout, browser menghapus sesi lokal dan memperingatkan pengguna. Sesi di perangkat lain bisa tetap aktif.
 - Tracking memakai token tracking jangka pendek (30 menit) terikat `orderId` dan
@@ -271,7 +271,8 @@ Aturan:
 |---|---|---|---|
 | `POST` | `/api/storefront/auth/register` | Publik | Body `{ name, phone, email?, password }`. Buat akun customer di tenant |
 | `POST` | `/api/storefront/auth/login` | Publik | Body `{ identifier, password }`. `identifier` nomor HP atau email |
-| `POST` | `/api/storefront/auth/logout` | Customer Bearer access atau refresh | Cabut sesi akun di semua perangkat pada tenant ini. Token lama tidak mencabut sesi baru. |
+| `POST` | `/api/storefront/auth/refresh` | Customer refresh | Body `{ refreshToken }`. Token baru mempertahankan urutan login asal. |
+| `POST` | `/api/storefront/auth/logout` | Customer Bearer access atau refresh | Cabut sesi peminta dan semua sesi yang lebih lama untuk akun di tenant ini. |
 | `GET` | `/api/storefront/auth/me` | Customer | Profil customer |
 | `GET` | `/api/storefront/me/orders` | Customer | Riwayat order milik customer di tenant |
 | `GET` | `/api/storefront/me/orders/:id` | Customer | Detail order milik customer |
@@ -279,6 +280,9 @@ Aturan:
 Aturan:
 
 - Duplikat nomor HP atau email di tenant yang sama mengembalikan `409`.
+- Registrasi membuat sesi pertama. Setiap login mendapat nomor berikutnya saat server memperbarui akun, bukan saat browser menerima respons.
+- Logout menaikkan batas pencabutan sampai nomor sesi peminta. Login yang lebih baru tetap aktif walau permintaan logout lama tiba belakangan.
+- Access dan refresh dari sesi yang dicabut ditolak `401`. Logout ulang dengan token yang masih sah secara tanda tangan dan masa berlaku mengembalikan `200` tanpa mencabut sesi baru. Token tenant lain mendapat `404`.
 - Akun customer tenant A tidak valid di tenant B.
 - Guest checkout tetap didukung tanpa akun.
 - Order guest tidak otomatis dihubungkan ke akun baru di MVP.

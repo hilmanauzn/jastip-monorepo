@@ -301,6 +301,8 @@ Akun customer opsional per tenant. Guest checkout tidak membuat baris di tabel i
 | `phone` | text | Wajib, dinormalisasi `+62...` |
 | `email` | text | Nullable, lowercase |
 | `password_hash` | text | Wajib untuk akun |
+| `login_sequence` | integer | Urutan login terakhir. Nilai awal 1 saat registrasi. |
+| `revoked_through` | integer | Batas sesi yang dicabut, termasuk nomor ini. Nilai awal 0. |
 | `status` | text | `ACTIVE`, `SUSPENDED`; default `ACTIVE` |
 | `last_login_at` | timestamptz | Nullable |
 | `created_at` | timestamptz | Default now |
@@ -312,7 +314,7 @@ Constraint:
 - `UNIQUE (tenant_id, email)`. PostgreSQL mengizinkan banyak `NULL`.
 - `INDEX (tenant_id)`.
 - Akun customer hanya berlaku di tenant tersebut. Token customer menyimpan
-  `tenantId` dan `customerId`.
+  `tenantId`, `customerId` dan `loginSequence`. Sesi aktif jika nomornya lebih besar dari `revoked_through` dan tidak melebihi `login_sequence`.
 - `password_hash` tidak pernah diserialisasi.
 
 ### 3.9 `orders`

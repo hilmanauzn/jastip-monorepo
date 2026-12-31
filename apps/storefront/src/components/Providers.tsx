@@ -55,7 +55,7 @@ export function Providers({ children }: { children: ReactNode }) {
       {warning ? (
         <div data-testid="customer-logout-warning" role="alert" className="mx-auto flex max-w-[1040px] items-start gap-2 border-b border-warning-border bg-warning-bg p-4 text-sm text-warning-foreground">
           <AlertTriangle aria-hidden="true" className="h-5 w-5 shrink-0" />
-          <p>Anda sudah keluar di perangkat ini. Server belum mengonfirmasi bahwa sesi di perangkat lain sudah berakhir.</p>
+          <p>Anda sudah keluar di perangkat ini. Server belum mengonfirmasi bahwa sesi yang lebih lama sudah berakhir.</p>
         </div>
       ) : null}
       {children}

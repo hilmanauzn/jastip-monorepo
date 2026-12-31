@@ -1254,10 +1254,12 @@ export async function runApi(reporter, { keep = false } = {}) {
       const refresh = refreshToken => request('POST', path + 'refresh', { headers, body: { refreshToken } });
       const statuses = [];
       statuses.push((await logout()).status, (await logout(old.refreshToken, SF('demo-2'))).status, (await me(old.accessToken)).status);
-      statuses.push((await logout(old.refreshToken)).status, (await me(ctx.customerToken)).status, (await me(old.accessToken)).status, (await refresh(old.refreshToken)).status);
       const fresh = (await signIn()).json.data;
-      statuses.push((await logout(old.accessToken)).status, (await me(fresh.accessToken)).status, (await logout(fresh.accessToken)).status, (await refresh(fresh.refreshToken)).status);
-      return { ok: statuses.join() === '401,404,200,200,401,401,401,200,200,200,401', detail: statuses.join() };
+      const renewed = (await refresh(old.refreshToken)).json.data;
+      statuses.push((await logout(renewed.refreshToken)).status, (await me(ctx.customerToken)).status, (await me(old.accessToken)).status, (await refresh(old.refreshToken)).status);
+      statuses.push((await me(renewed.accessToken)).status, (await logout(old.accessToken)).status, (await me(fresh.accessToken)).status, (await refresh(fresh.refreshToken)).status);
+      statuses.push((await logout(fresh.accessToken)).status, (await refresh(fresh.refreshToken)).status, (await me(old.accessToken)).status);
+      return { ok: statuses.join() === '401,404,200,200,401,401,401,401,200,200,200,200,401,401', detail: statuses.join() };
     });
 
     test('super-admin: monitoring read-only, custom domain 501, tanpa bukti file', async () => {

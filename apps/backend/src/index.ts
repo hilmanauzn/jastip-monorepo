@@ -147,7 +147,7 @@ async function start() {
     `;
     if (!check.ready || !indexes.ready) throw new Error('Skema platform belum siap');
     await prisma.user.findFirst({ select: { sessionVersion: true } });
-    await prisma.customer.findFirst({ select: { sessionVersion: true } });
+    await prisma.customer.findFirst({ select: { loginSequence: true, revokedThrough: true } });
     await prisma.order.findFirst({ select: { checkoutAttemptHash: true, checkoutPayloadHash: true } });
     const [checkout] = await prisma.$queryRaw<Array<{ ready: boolean }>>`
       SELECT EXISTS (SELECT 1 FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid

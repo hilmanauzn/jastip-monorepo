@@ -288,6 +288,16 @@ export async function resolveStorefrontTenant(req: Request, _res: Response, next
   }
 }
 
+export function activeCustomerSession(claims: CustomerClaims) {
+  return {
+    id: claims.customerId,
+    tenantId: claims.tenantId,
+    status: 'ACTIVE',
+    loginSequence: { gte: claims.loginSequence },
+    revokedThrough: { lt: claims.loginSequence },
+  };
+}
+
 export async function optionalCustomer(req: Request): Promise<RequestContext['customer'] | undefined> {
   const token = bearerToken(req);
   if (!token) return undefined;
@@ -297,7 +307,7 @@ export async function optionalCustomer(req: Request): Promise<RequestContext['cu
     const tenant = ctxReq.storefrontTenant;
     if (!tenant || claims.tenantId !== tenant.id) return undefined;
     const customer = await prisma.customer.findFirst({
-      where: { id: claims.customerId, tenantId: tenant.id, sessionVersion: claims.sessionVersion },
+      where: activeCustomerSession(claims),
       select: { id: true, tenantId: true, name: true, phone: true, email: true, status: true, createdAt: true },
     });
     if (!customer || customer.status !== 'ACTIVE') return undefined;
@@ -319,7 +329,7 @@ export async function requireCustomer(req: Request): Promise<NonNullable<Request
   const tenant = (req as RequestContext).storefrontTenant;
   if (!tenant || claims.tenantId !== tenant.id) throw notFound('Data tidak ditemukan');
   const customer = await prisma.customer.findFirst({
-    where: { id: claims.customerId, tenantId: tenant.id, sessionVersion: claims.sessionVersion },
+    where: activeCustomerSession(claims),
     select: { id: true, tenantId: true, name: true, phone: true, email: true, status: true, createdAt: true },
   });
   if (!customer || customer.status !== 'ACTIVE') throw unauthorized('Akun customer tidak aktif');

@@ -76,7 +76,7 @@ export interface CustomerClaims {
   type: 'access' | 'refresh';
   customerId: string;
   tenantId: string;
-  sessionVersion: number;
+  loginSequence: number;
 }
 
 export interface TrackingClaims {
@@ -169,26 +169,28 @@ export async function createSelectTenantToken(user: StaffUserLike): Promise<stri
   );
 }
 
-export async function createCustomerAccessToken(customer: { id: string; tenantId: string; sessionVersion: number }): Promise<string> {
+type CustomerSession = { id: string; tenantId: string; loginSequence: number };
+
+export async function createCustomerAccessToken(customer: CustomerSession): Promise<string> {
   return signClaims(
     {
       kind: 'customer',
       type: 'access',
       customerId: customer.id,
-      sessionVersion: customer.sessionVersion,
+      loginSequence: customer.loginSequence,
       tenantId: customer.tenantId,
     } satisfies CustomerClaims,
     ACCESS_TOKEN_EXPIRY
   );
 }
 
-export async function createCustomerRefreshToken(customer: { id: string; tenantId: string; sessionVersion: number }): Promise<string> {
+export async function createCustomerRefreshToken(customer: CustomerSession): Promise<string> {
   return signClaims(
     {
       kind: 'customer',
       type: 'refresh',
       customerId: customer.id,
-      sessionVersion: customer.sessionVersion,
+      loginSequence: customer.loginSequence,
       tenantId: customer.tenantId,
     } satisfies CustomerClaims,
     REFRESH_TOKEN_EXPIRY
@@ -205,7 +207,8 @@ export async function createTrackingToken(orderId: string, tenantId: string): Pr
 export async function verifyAnyToken(token: string): Promise<AnyClaims> {
   try {
     const { payload } = await jwtVerify(token, getJwtSecret());
-    if ((payload.kind === 'staff' || payload.kind === 'customer') && !Number.isSafeInteger(payload.sessionVersion)) throw new AuthTokenError();
+    if (payload.kind === 'staff' && !Number.isSafeInteger(payload.sessionVersion)) throw new AuthTokenError();
+    if (payload.kind === 'customer' && (!Number.isSafeInteger(payload.loginSequence) || Number(payload.loginSequence) < 1)) throw new AuthTokenError();
     return payload as unknown as AnyClaims;
   } catch {
     throw new AuthTokenError();

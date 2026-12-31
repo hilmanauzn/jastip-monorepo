@@ -27,6 +27,7 @@ import {
   unauthorized,
 } from '../lib/http';
 import {
+  activeCustomerSession,
   requireCustomer,
   requireTracking,
   resolveStorefrontTenant,
@@ -737,10 +738,13 @@ storefrontRouter.post(
     if (customer.status !== 'ACTIVE') throw unauthorized('Akun tidak aktif');
     const valid = await verifyPassword(body.password, customer.passwordHash);
     if (!valid) throw unauthorized('Nomor HP/email atau password salah', 'INVALID_CREDENTIALS');
-    await prisma.customer.update({ where: { id: customer.id }, data: { lastLoginAt: new Date() } });
-    const accessToken = await createCustomerAccessToken(customer);
-    const refreshToken = await createCustomerRefreshToken(customer);
-    ok(res, { customer: serializeCustomer(customer), accessToken, refreshToken });
+    const session = await prisma.customer.update({
+      where: { id: customer.id, tenantId: tenant.id },
+      data: { lastLoginAt: new Date(), loginSequence: { increment: 1 } },
+    });
+    const accessToken = await createCustomerAccessToken(session);
+    const refreshToken = await createCustomerRefreshToken(session);
+    ok(res, { customer: serializeCustomer(session), accessToken, refreshToken });
   })
 );
 
@@ -756,10 +760,11 @@ storefrontRouter.post(
       throw unauthorized('Refresh token tidak valid');
     }
     if (claims.tenantId !== tenant.id) throw notFound('Akun tidak ditemukan');
-    const customer = await prisma.customer.findFirst({ where: { id: claims.customerId, tenantId: tenant.id, sessionVersion: claims.sessionVersion } });
-    if (!customer || customer.status !== 'ACTIVE') throw unauthorized('Akun tidak aktif');
-    const accessToken = await createCustomerAccessToken(customer);
-    const refreshToken = await createCustomerRefreshToken(customer);
+    const customer = await prisma.customer.findFirst({ where: activeCustomerSession(claims), select: { id: true, tenantId: true } });
+    if (!customer) throw unauthorized('Sesi customer tidak aktif');
+    const session = { ...customer, loginSequence: claims.loginSequence };
+    const accessToken = await createCustomerAccessToken(session);
+    const refreshToken = await createCustomerRefreshToken(session);
     ok(res, { accessToken, refreshToken });
   })
 );
@@ -774,8 +779,8 @@ storefrontRouter.post(
     if (claims.kind !== 'customer' || !['access', 'refresh'].includes(claims.type)) throw unauthorized();
     if (claims.tenantId !== tenant.id) throw notFound('Akun tidak ditemukan');
     await prisma.customer.updateMany({
-      where: { id: claims.customerId, tenantId: tenant.id, sessionVersion: claims.sessionVersion },
-      data: { sessionVersion: { increment: 1 } },
+      where: activeCustomerSession(claims),
+      data: { revokedThrough: claims.loginSequence },
     });
     ok(res, { loggedOut: true });
   })

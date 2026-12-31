@@ -202,7 +202,8 @@ model TenantMenu {
 // ============================================
 
 model Customer {
-  sessionVersion Int     @default(0) @map("session_version")
+  loginSequence Int      @default(1) @map("login_sequence")
+  revokedThrough Int     @default(0) @map("revoked_through")
   id           String    @id @default(cuid())
   tenantId     String    @map("tenant_id")
   name         String

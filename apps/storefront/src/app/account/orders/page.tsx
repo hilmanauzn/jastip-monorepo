@@ -49,6 +49,9 @@ export default function CustomerOrdersPage() {
         </button>
       </div>
 
+      <p className="mb-4 text-sm text-muted-foreground">
+        Keluar juga mengakhiri sesi yang lebih lama di toko ini. Sesi yang lebih baru tetap aktif.
+      </p>
       {orders.isLoading ? <Loading /> : null}
       {orders.isError ? <ErrorBox message="Gagal memuat riwayat order." onRetry={() => orders.refetch()} /> : null}
       {orders.data && orders.data.length === 0 ? (
