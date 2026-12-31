@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { createHmac, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -6,7 +7,7 @@ import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } fro
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { Prisma } from '@prisma/client';
 import { MAX_UPLOAD_BYTES } from '@jastip/shared-types';
-import { AppError, badRequest, tooLarge } from './http';
+import { AppError, badRequest, rateLimited, tooLarge } from './http';
 import { prisma } from './prisma';
 import { detectMime } from './upload-format';
 
@@ -228,6 +229,46 @@ const EXT_BY_MIME: Record<string, string> = {
   'image/webp': '.webp',
   'application/pdf': '.pdf',
 };
+
+let decodingProof = false;
+
+async function validateProof(data: Buffer, mime: string) {
+  if (decodingProof) throw rateLimited('Validasi bukti sedang sibuk. Coba lagi.', 'PROOF_BUSY');
+  decodingProof = true;
+  try {
+    const child = spawn(process.execPath, [
+      '--max-old-space-size=96', path.resolve(__dirname, '../../proof-decoder.mjs'), mime,
+    ], { env: {}, stdio: ['pipe', 'ignore', 'ignore'], timeout: 5000, killSignal: 'SIGKILL' });
+    const monitor = process.platform === 'linux' && child.pid ? setInterval(() => {
+      try {
+        const status = readFileSync(`/proc/${child.pid}/status`, 'utf8');
+        const rss = Number(/^VmRSS:\s+(\d+)/m.exec(status)?.[1]);
+        if (rss > 256 * 1024) child.kill('SIGKILL');
+      } catch {
+        child.kill('SIGKILL');
+      }
+    }, 50) : undefined;
+    try {
+      const valid = await new Promise<boolean>((resolve, reject) => {
+        child.once('error', reject);
+        child.once('close', code => resolve(code === 0));
+        child.stdin.on('error', () => child.kill('SIGKILL'));
+        child.stdin.end(data);
+      });
+      if (!valid) throw badRequest('Isi bukti tidak dapat dibaca atau melebihi batas', 'INVALID_PROOF');
+    } finally {
+      clearInterval(monitor);
+    }
+  } finally {
+    decodingProof = false;
+  }
+}
+
+export async function assertProof(file: UploadedFile | undefined, label: string) {
+  const proof = assertAllowedImage(file, { allowPdf: true, label });
+  await validateProof(proof.file.data, proof.mimeType);
+  return proof;
+}
 
 export function assertAllowedImage(
   file: UploadedFile | undefined,

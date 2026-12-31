@@ -704,6 +704,7 @@ export async function runApi(reporter, { keep = false } = {}) {
 
       for (const [type, bytes] of [
         ['image/png', PNG_BYTES.subarray(0, 4)],
+        ['image/png', Buffer.concat([PNG_BYTES.subarray(0, 33), Buffer.from('0000000849444154789c030000000001480689d2', 'hex'), PNG_BYTES.subarray(-12)])],
         ['image/png', PNG_BYTES.subarray(0, -1)],
         ['image/jpeg', PNG_BYTES],
         ['image/jpeg', Buffer.from('ffd8ffe000104a464946', 'hex')],

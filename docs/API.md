@@ -633,6 +633,9 @@ Aturan upload:
 - Tipe yang diterima: JPEG, PNG, WebP, atau PDF untuk bukti. QRIS gambar JPEG/PNG.
   Receipt keluar sebagai PNG, bukan PDF.
 - Validasi MIME dan magic bytes, bukan hanya ekstensi.
+- Bukti bayar dan pembelian harus bisa dibaca. Gambar maksimal 16 juta piksel termasuk semua frame. PDF maksimal 20 halaman. Periksa isi setiap halaman.
+- Server menjalankan satu dekoder per proses. Jika sibuk, kembalikan `429 PROOF_BUSY`. Batasi waktu hingga 5 detik dan heap JavaScript hingga 96 MiB. Di Linux, hentikan proses bila penggunaan memori terukur melampaui 256 MiB.
+- Jika bukti rusak atau melebihi batas dekoder, kembalikan `400 INVALID_PROOF` sebelum menyimpan file atau mengubah order.
 - Nama file acak. Jangan pakai nama asli customer.
 - Jangan pernah menyajikan file privat lewat URL tanpa otorisasi.
 

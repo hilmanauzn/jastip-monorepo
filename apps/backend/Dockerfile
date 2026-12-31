@@ -15,6 +15,7 @@ COPY packages/auth/tsconfig.json ./packages/auth/
 COPY packages/auth/src ./packages/auth/src
 COPY apps/backend/tsconfig.json ./apps/backend/
 COPY apps/backend/src ./apps/backend/src
+COPY apps/backend/proof-decoder.mjs ./apps/backend/
 COPY apps/backend/fixtures ./apps/backend/fixtures
 RUN pnpm --filter @jastip/shared-types db:generate && pnpm --filter @jastip/backend... build
 WORKDIR /app/apps/backend

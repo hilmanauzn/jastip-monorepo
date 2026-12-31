@@ -20,6 +20,7 @@ import {
 import { requireMembership, type RequestContext, type StaffContext } from '../lib/context';
 import {
   assertAllowedImage,
+  assertProof,
   extractSingleFile,
   parseUpload,
   readPrivateFile,
@@ -1085,7 +1086,7 @@ adminRouter.post(
     const { id } = (req as RequestContext).params;
     const parsed = await parseUpload(req as RequestContext);
     const upload = extractSingleFile(parsed, 'proof') || extractSingleFile(parsed, 'file');
-    const { file, mimeType, ext } = assertAllowedImage(upload, { allowPdf: true, label: 'Bukti pembelian' });
+    const { file, mimeType, ext } = await assertProof(upload, 'Bukti pembelian');
     const note = (parsed.fields.note || '').trim() || null;
 
     const detail = await withPrivateFile(staff.tenantId, id, 'proofs', async (tx, save) => {

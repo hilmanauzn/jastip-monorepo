@@ -33,7 +33,7 @@ import {
   type RequestContext,
   type StorefrontTenantContext,
 } from '../lib/context';
-import { assertAllowedImage, extractSingleFile, parseUpload, readPrivateFile, signPrivateKey, withPrivateFile } from '../lib/upload';
+import { assertProof, extractSingleFile, parseUpload, readPrivateFile, signPrivateKey, withPrivateFile } from '../lib/upload';
 import { MAX_ORDER_LINES, MAX_SENDER_LENGTH, preflightReceipt } from '../lib/receipt';
 import { toJsonField } from '../lib/json';
 import { loadOrderDetail, serializeOrderDetail, sha256Hex } from '../lib/serialize';
@@ -516,7 +516,7 @@ storefrontRouter.post(
     if (senderName.length > MAX_SENDER_LENGTH) throw badRequest(`Nama pengirim maksimal ${MAX_SENDER_LENGTH} karakter`);
     const customerNote = (parsed.fields.note || '').trim() || null;
     const upload = extractSingleFile(parsed, 'proof') || extractSingleFile(parsed, 'file');
-    const { file, mimeType, ext } = assertAllowedImage(upload, { allowPdf: true, label: 'Bukti bayar' });
+    const { file, mimeType, ext } = await assertProof(upload, 'Bukti bayar');
     const payment = await withPrivateFile(tenant.id, orderRef.id, 'payments', async (tx, save) => {
       await lockOrder(tx, tenant.id, orderRef.id);
       const waiting = await tx.order.findFirst({

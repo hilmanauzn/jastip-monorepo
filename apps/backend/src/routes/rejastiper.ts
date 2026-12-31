@@ -3,7 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { lockAssignee, lockOrder, prisma } from '../lib/prisma';
 import { AppError, asyncHandler, conflict, forbidden, notFound, ok } from '../lib/http';
 import { requireMembership, type RequestContext, type StaffContext } from '../lib/context';
-import { assertAllowedImage, extractSingleFile, parseUpload, readPrivateFile, withPrivateFile } from '../lib/upload';
+import { assertProof, extractSingleFile, parseUpload, readPrivateFile, withPrivateFile } from '../lib/upload';
 import { mapOrderSummary, orderListInclude, rejastiperOrderDetailInclude, serializeRejastiperOrderDetail } from '../lib/serialize';
 
 export const rejastiperRouter: RouterType = Router();
@@ -257,7 +257,7 @@ rejastiperRouter.post(
     const { id } = (req as RequestContext).params;
     const parsed = await parseUpload(req as RequestContext);
     const upload = extractSingleFile(parsed, 'proof') || extractSingleFile(parsed, 'file');
-    const { file, mimeType, ext } = assertAllowedImage(upload, { allowPdf: true, label: 'Bukti pembelian' });
+    const { file, mimeType, ext } = await assertProof(upload, 'Bukti pembelian');
     const note = (parsed.fields.note || '').trim() || null;
 
     const detail = await withPrivateFile(staff.tenantId, id, 'proofs', async (tx, save) => {
