@@ -1,150 +1,82 @@
 # Jastip Monorepo
 
-Multi-tenant Jastip Management System with:
-- **Backend**: Express + Prisma + SQLite (Fly.io)
-- **Dashboard**: Next.js Admin Panel (Vercel)
-- **POS**: Next.js Point of Sale (Vercel)
+> **Konsep produk di-reset pada 2026-12-30.**
+> Produk adalah platform multi-tenant white-label jastip makanan viral Bandung,
+> bukan marketplace dan bukan POS resto multi-tenant. Dokumen baru mulai dari
+> [`PRD.md`](PRD.md). Requirement di PRD baru meng-override dokumen lama.
 
-## Project Structure
+## Dokumen Produk
+
+| Dokumen | Isi |
+|---|---|
+| [`PRD.md`](PRD.md) | Ringkasan konsep, peran, user story, alur, status, permission matrix, MVP, risiko, rekomendasi teknologi, peta dokumen |
+| [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md) | Struktur data lengkap, relasi, unique constraint, aturan isolasi tenant |
+| [`docs/API.md`](docs/API.md) | Rancangan API utama, tenant resolution, kontrak error |
+| [`docs/PAGES.md`](docs/PAGES.md) | Rancangan halaman dan dashboard per role (mobile-first) |
+| [`TEST_CASES.md`](TEST_CASES.md) | Test case konsep baru: 102 TC, 9 domain, pemetaan user story, status order, API, UI, isolasi tenant, desain/tema |
+| [`qa/README.md`](qa/README.md) | Panduan QA E2E Playwright dan exploratory testing; tidak mengubah kode produk/harness |
+| [`STATUS.md`](STATUS.md) | Status faktual proyek dan langkah berikutnya |
+| [`QUICK_REFERENCE.md`](QUICK_REFERENCE.md) | Ringkasan istilah, status order, dan tautan dokumen |
+
+Dokumen dan artefak konsep lama POS resto (PRD lama, rencana kerja, test case lama,
+rencana proyek, dokumen desain, UI rules, dan mockup) sudah dihapus dari branch ini
+pada 2026-12-30. Desain dan mockup baru disusun setelah PRD disetujui.
+
+## Status Kode Saat Ini
+
+Kode di repo ini **masih implementasi konsep lama POS resto**. Model Prisma lama
+(`Restaurant`, `JastipRuleGlobal`, `JastipRuleTenant`, `JastipRuleTier`, order
+resto), role lama (`ADMIN_TENANT`, `STAFF`), halaman POS, seed lama, dan harness
+lama belum direset. Jangan menganggap kode atau seed lama sebagai kebenaran produk
+baru.
+
+Rencana reset dijelaskan di `PRD.md` §12:
+
+- Backend Express, Prisma, dan PostgreSQL tetap dipakai. Schema dan route direset.
+- `apps/dashboard` menjadi backoffice multi-role: Super Admin, Admin Jastiper,
+  Re-Jastiper.
+- `apps/pos` diganti menjadi `apps/storefront` untuk customer.
+- `packages/shared-types`, `packages/auth`, `packages/api-client`, dan `packages/ui`
+  tetap dipakai dengan kontrak baru.
+
+## Struktur Repo
 
 ```
-jastip-monorepo/
 apps/
-  backend/          # Express API Server
-  dashboard/        # Next.js Admin Dashboard
-  pos/              # Next.js POS/Kasir
+  backend/          # Express API server
+  dashboard/        # Next.js backoffice (akan menjadi multi-role)
+  pos/              # Next.js POS lama (akan diganti storefront customer)
 packages/
-  shared-types/     # Prisma schema + TypeScript types
-  ui/               # Shared React components
-  api-client/       # React Query hooks + API client
-  auth/             # JWT auth utilities
-  config/           # Shared configs (TS, ESLint, Tailwind)
-turbo.json            # Turborepo config
-pnpm-workspace.yaml   # pnpm workspaces
-package.json          # Root package.json
+  shared-types/     # Prisma schema, tipe, seed
+  ui/               # Komponen UI dan Storybook
+  api-client/       # API client dan React Query hooks
+  auth/             # JWT, bcrypt, RBAC
+  config/           # Konfigurasi bersama
+scripts/
+  harness/          # Harness verifikasi repo
+docs/               # Dokumen rancangan konsep baru
 ```
 
-## Quick Start
-
-### Prerequisites
-- Node.js 20+
-- pnpm 9+
-- Fly.io CLI (for backend)
-- Vercel CLI (for dashboard and POS)
-
-### Local Development
+## Perintah Umum
 
 ```bash
-# Install dependencies
-pnpm install
-
-# Generate Prisma client
-pnpm db:generate
-
-# Start all dev servers
+pnpm install --frozen-lockfile
+pnpm harness
 pnpm dev
-```
-
-Or run separately:
-```bash
-# Terminal 1 - Backend
-cd apps/backend && pnpm dev
-
-# Terminal 2 - Dashboard
-cd apps/dashboard && pnpm dev
-
-# Terminal 3 - POS
-cd apps/pos && pnpm dev
-```
-
-### Environment Variables
-
-**Backend** (`apps/backend/.env`):
-```env
-DATABASE_URL="file:./dev.db"
-JWT_SECRET="your-secret-key"
-CORS_ORIGIN="http://localhost:3000,http://localhost:4000"
-NODE_ENV="development"
-PORT=8080
-```
-
-**Dashboard** (`apps/dashboard/.env.local`):
-```env
-NEXT_PUBLIC_API_URL="http://localhost:8080"
-```
-
-**POS** (`apps/pos/.env.local`):
-```env
-NEXT_PUBLIC_API_URL="http://localhost:8080"
-```
-
-### Database Setup
-
-```bash
-# Push schema to database
-pnpm db:push
-
-# Run migrations
-pnpm db:migrate
-
-# Seed database
+pnpm --filter @jastip/shared-types db:generate
+pnpm --filter @jastip/shared-types db:push
 pnpm --filter @jastip/shared-types db:seed
-
-# Open Prisma Studio
-pnpm db:studio
 ```
 
-## Deployment
+Catatan: `pnpm harness` saat ini masih memeriksa implementasi konsep lama. Harness
+harus diperbarui bersama reset kode.
 
-### Backend (Fly.io)
-```bash
-# Login to Fly.io
-flyctl auth login
+## Aturan Dokumen
 
-# Create app and volume
-flyctl launch --name jastip-backend --region sin --no-deploy
-flyctl volumes create data --size 1 --region sin
+1. `PRD.md` dan dokumen turunannya adalah sumber kebenaran produk baru.
+2. Dokumen bertanda USANG hanya arsip. Jangan menambah requirement baru di sana.
+3. Setiap perubahan konsep yang memengaruhi scope, data model, API, atau izin
+   wajib memperbarui PRD dan dokumen turunannya.
+4. Spesifikasi visual baru disusun designer setelah PRD disetujui.
 
-# Set secrets
-flyctl secrets set DATABASE_URL="file:/data/prod.db"
-flyctl secrets set JWT_SECRET="$(openssl rand -base64 32)"
-flyctl secrets set CORS_ORIGIN="https://admin.jastip.com,https://toko-a.jastip.com,https://toko-b.jastip.com"
-
-# Deploy
-flyctl deploy
-
-# Add custom domains
-flyctl certs add api.jastip.com admin.jastip.com toko-a.jastip.com toko-b.jastip.com
-```
-
-### Dashboard and POS (Vercel)
-```bash
-# Login to Vercel
-vercel login
-
-# Import projects from GitHub
-# Dashboard: apps/dashboard -> admin.jastip.com
-# POS: apps/pos -> toko-a.jastip.com, toko-b.jastip.com
-
-# Set environment variables in Vercel dashboard
-# NEXT_PUBLIC_API_URL = https://api.jastip.com
-```
-
-### GitHub Actions (Auto Deploy)
-Set these secrets in GitHub repository settings:
-- `FLY_API_TOKEN`
-- `DATABASE_URL`
-- `JWT_SECRET`
-- `CORS_ORIGIN`
-- `VERCEL_TOKEN`
-- `VERCEL_ORG_ID`
-- `VERCEL_DASHBOARD_PROJECT_ID`
-- `VERCEL_POS_PROJECT_ID`
-- `NEXT_PUBLIC_API_URL`
-
-## Multi-Tenant Architecture
-
-### Tenant Resolution
-- Subdomain-based: `toko-a.jastip.com`, `toko-b.jastip.com`
-- Header-based: `x-tenant-slug: toko-a`
-- JWT claims: `tenantId`, `tenantSlug`
+Lihat juga [`AGENTS.md`](AGENTS.md) untuk aturan kerja repo.

@@ -1,5 +1,12 @@
+// Platform Jastip Multi-Tenant White-Label — single source of truth schema.
+// PostgreSQL (Neon) di produksi; harness membuat salinan SQLite dari file ini.
+// Semua nama tabel/kolom memakai snake_case lewat @@map/@map.
+// Status disimpan sebagai String (divalidasi zod + service), bukan enum Prisma,
+// agar salinan SQLite kompatibel. Field JSON memakai Json (PostgreSQL jsonb);
+// harness SQLite mengubahnya menjadi String lewat salinan .harness-schema.
+
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
   binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
 }
 
@@ -9,287 +16,469 @@ datasource db {
 }
 
 // ============================================
-// TENANT & USER MANAGEMENT
+// PLATFORM: TENANTS & DOMAINS
 // ============================================
 
 model Tenant {
-  id        String   @id @default(cuid())
-  name      String
-  slug      String   @unique
-  domain    String?  @unique
-  logoUrl   String?
-  settings  String?  // JSON string
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id              String   @id @default(cuid())
+  name            String
+  slug            String   @unique
+  status          String   @default("ONBOARDING") // ONBOARDING | ACTIVE | SUSPENDED
+  description     String?
+  logoUrl         String?  @map("logo_url")
+  primaryColor    String?  @map("primary_color")
+  contactWhatsapp String?  @map("contact_whatsapp")
+  jastipFeePerItem Int     @default(0) @map("jastip_fee_per_item")
+  allowManualAssign Boolean @default(true) @map("allow_manual_assign")
+  allowPoolClaim  Boolean  @default(true) @map("allow_pool_claim")
+  settings        Json?
+  createdByUserId String?  @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
 
-  users           User[]
-  restaurants     Restaurant[]
-  menus           MenuItem[]
-  orders          Order[]
-  jastipRule      JastipRuleTenant?
-  jastipOverrides JastipOverride[]
-  menuCategories  MenuCategory[]
-  customers       Customer[]
-  settingsModel   Settings?
+  createdBy        User?                @relation("TenantCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  domains          Domain[]
+  memberships      TenantMembership[]
+  customMenus      Menu[]
+  tenantMenus      TenantMenu[]
+  customers        Customer[]
+  orders           Order[]
+  qrisAccounts     QrisAccount[]
+  settlementAccounts SettlementAccount[]
+  orderItems       OrderItem[]
+  payments         Payment[]
+  receipts         Receipt[]
+  resiTrackings    ResiTracking[]
+  statusHistory    OrderStatusHistory[]
+  assignments      Assignment[]
+  proofs           ProofOfPurchase[]
+
+  @@map("tenants")
 }
+
+model Domain {
+  id                String    @id @default(cuid())
+  tenantId          String    @map("tenant_id")
+  hostname          String    @unique
+  type              String    @default("PLATFORM_SUBDOMAIN") // PLATFORM_SUBDOMAIN | CUSTOM
+  isPrimary         Boolean   @default(false) @map("is_primary")
+  status            String    @default("PENDING") // ACTIVE | PENDING | FAILED | DISABLED
+  verificationToken String?   @map("verification_token")
+  verifiedAt        DateTime? @map("verified_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId])
+  @@map("domains")
+}
+
+// ============================================
+// ACCOUNTS: USERS & MEMBERSHIPS
+// ============================================
 
 model User {
-  id            String   @id @default(cuid())
-  email         String   @unique
-  passwordHash  String
-  name          String
-  role          String   @default("STAFF") // SUPER_ADMIN, ADMIN_TENANT, STAFF
-  tenantId      String
-  tenant        Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  lastLoginAt   DateTime?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  name         String
+  phone        String?
+  platformRole String    @default("MEMBER") @map("platform_role") // SUPER_ADMIN | MEMBER
+  status       String    @default("ACTIVE") // ACTIVE | SUSPENDED
+  sessionVersion Int     @default(0) @map("session_version")
+  lastLoginAt  DateTime? @map("last_login_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
 
+  createdTenants      Tenant[]           @relation("TenantCreator")
+  memberships         TenantMembership[] @relation("MembershipUser")
+  createdMemberships  TenantMembership[] @relation("MembershipCreator")
+  createdStores       Store[]            @relation("StoreCreator")
+  createdMenus        Menu[]             @relation("MenuCreator")
+  createdQrisAccounts QrisAccount[]      @relation("QrisCreator")
+  failedOrders        Order[]            @relation("OrderFailedBy")
+  verifiedPayments    Payment[]          @relation("PaymentVerifiedBy")
+  rejectedPayments    Payment[]          @relation("PaymentRejectedBy")
+  assignedAssignments Assignment[]       @relation("AssignmentAssignee")
+  createdAssignments  Assignment[]       @relation("AssignmentAssignedBy")
+  proofs              ProofOfPurchase[]
+  statusHistory       OrderStatusHistory[]
+
+  @@index([platformRole, status])
+  @@map("users")
+}
+
+model TenantMembership {
+  id              String    @id @default(cuid())
+  tenantId        String    @map("tenant_id")
+  userId          String    @map("user_id")
+  role            String    // ADMIN_JASTIPER | RE_JASTIPER
+  status          String    @default("ACTIVE") // ACTIVE | SUSPENDED | REMOVED
+  createdByUserId String?   @map("created_by_user_id")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  removedAt       DateTime? @map("removed_at")
+
+  tenant        Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  user          User   @relation("MembershipUser", fields: [userId], references: [id], onDelete: Restrict)
+  createdByUser User?  @relation("MembershipCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, userId])
+  @@index([userId])
   @@index([tenantId])
-  @@index([email])
+  @@map("tenant_memberships")
 }
 
 // ============================================
-// RESTAURANT & MENU
+// CATALOG: STORES, MENUS, TENANT_MENUS
 // ============================================
 
-model Restaurant {
-  id          String   @id
-  name        String
-  jastipFee   Int
-  multiple    Int      @default(1)
-  taxService  Int      @default(0)
-  taxCharge   Int      @default(0)
-  isActive    Boolean  @default(true)
-  tenantId    String
-  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  menus       MenuItem[]
-  orderItems  OrderItem[]
-
-  @@index([tenantId])
-  @@index([tenantId, isActive])
-}
-
-model MenuCategory {
-  id        String   @id @default(cuid())
-  name      String
-  tenantId  String
-  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  sortOrder Int      @default(0)
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@unique([tenantId, name])
-  @@index([tenantId])
-}
-
-model MenuItem {
-  id               String   @id
-  externalId       String?  @unique
-  restaurantId     String
-  restaurant       Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  name             String
-  description      String?
-  price            Int
-  category         String
-  includeJastip    Boolean  @default(true)
-  jastipFeeSpecial Int?
-  addons           String   @default("[]") // JSON string
-  imageUrl         String?
-  isAvailable      Boolean  @default(true)
-  sortOrder        Int      @default(0)
-  tenantId         String
-  tenant           Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
-
-  orderItems       OrderItem[]
-
-  @@index([tenantId])
-  @@index([restaurantId])
-  @@index([category])
-  @@index([tenantId, isAvailable])
-}
-
-// ============================================
-// JASTIP RULES ENGINE
-// ============================================
-
-model JastipRuleGlobal {
-  id          String   @id @default(cuid())
-  type        String   @default("PER_UNIT") // PER_UNIT, PER_MULTIPLE, PER_ORDER, TIERED
-  multiple    Int      @default(6)
-  fee         Int      @default(0)
-  appliesTo   String   @default("INCLUDE_JASTIP") // ALL, INCLUDE_JASTIP
-  minOrderQty Int      @default(1)
-  maxFee      Int?
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-}
-
-model JastipRuleTenant {
+model Store {
   id              String   @id @default(cuid())
-  tenantId        String   @unique
-  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  type            String?  // PER_UNIT, PER_MULTIPLE, PER_ORDER, TIERED
-  multiple        Int?
-  fee             Int?
-  appliesTo       String?  // ALL, INCLUDE_JASTIP
-  minOrderQty     Int?
-  maxFee          Int?
-  useGlobalRule   Boolean  @default(true)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  name            String
+  slug            String   @unique
+  description     String?
+  address         String?
+  imageUrl        String?  @map("image_url")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdByUserId String?  @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  createdByUser User? @relation("StoreCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  menus         Menu[]
+
+  @@map("stores")
 }
 
-model JastipRuleTier {
-  id        String   @id @default(cuid())
-  ruleId    String
-  minQty    Int
-  maxQty    Int?
-  fee       Int
-  createdAt DateTime @default(now())
+model Menu {
+  id              String   @id @default(cuid())
+  scope           String   // GLOBAL | TENANT_CUSTOM
+  tenantId        String?  @map("tenant_id")
+  storeId         String?  @map("store_id")
+  name            String
+  description     String?
+  category        String?
+  price           Int
+  imageUrl        String?  @map("image_url")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdByUserId String?  @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
 
-  @@index([ruleId])
+  tenant        Tenant?       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  store         Store?        @relation(fields: [storeId], references: [id], onDelete: SetNull)
+  createdByUser User?         @relation("MenuCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  tenantMenus   TenantMenu[]
+  orderItems    OrderItem[]
+
+  @@index([tenantId])
+  @@index([storeId])
+  @@index([scope, isActive])
+  @@index([tenantId, isActive])
+  @@map("menus")
+}
+
+model TenantMenu {
+  id          String   @id @default(cuid())
+  tenantId    String   @map("tenant_id")
+  menuId      String   @map("menu_id")
+  isAvailable Boolean  @default(true) @map("is_available")
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  menu   Menu   @relation(fields: [menuId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, menuId])
+  @@index([menuId])
+  @@map("tenant_menus")
 }
 
 // ============================================
-// ORDERS & CUSTOMERS
+// CUSTOMERS
 // ============================================
 
 model Customer {
-  id        String   @id @default(cuid())
-  name      String
-  phone     String?
-  email     String?
-  tenantId  String
-  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  loginSequence Int      @default(1) @map("login_sequence")
+  revokedThrough Int     @default(0) @map("revoked_through")
+  id           String    @id @default(cuid())
+  tenantId     String    @map("tenant_id")
+  name         String
+  phone        String
+  email        String?
+  passwordHash String    @map("password_hash")
+  status       String    @default("ACTIVE") // ACTIVE | SUSPENDED
+  lastLoginAt  DateTime? @map("last_login_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
 
-  orders    Order[]
+  tenant       Tenant               @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  orders       Order[]
+  statusActed  OrderStatusHistory[]
 
+  @@unique([tenantId, phone])
+  @@unique([tenantId, email])
   @@index([tenantId])
-  @@index([tenantId, name])
+  @@map("customers")
 }
 
+// ============================================
+// ORDERS
+// ============================================
+
 model Order {
-  id                String   @id @default(cuid())
-  orderNumber       String   @unique
-  customerId        String?
-  customer          Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
-  customerName      String
-  status            String   @default("DRAFT") // DRAFT, CONFIRMED, PREPARING, READY, DELIVERED, CANCELLED
-  subtotal          Int      @default(0)
-  jastipFeeTotal    Int      @default(0)
-  taxServiceTotal   Int      @default(0)
-  taxChargeTotal    Int      @default(0)
-  grandTotal        Int      @default(0)
-  ongkir            Int      @default(0)
-  destination       String?
-  paymentStatus     String   @default("UNPAID") // UNPAID, PARTIAL, PAID, REFUNDED
-  notes             String?
-  tenantId          String
-  tenant            Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  id                String    @id @default(cuid())
+  tenantId          String    @map("tenant_id")
+  orderNumber       String    @map("order_number")
+  customerId        String?   @map("customer_id")
+  customerName      String    @map("customer_name")
+  customerPhone     String    @map("customer_phone")
+  customerNote      String?   @map("customer_note")
+  status            String    @default("WAITING_PAYMENT")
+  subtotal          Int       @default(0)
+  jastipTotal       Int       @default(0) @map("jastip_total")
+  grandTotal        Int       @default(0) @map("grand_total")
+  qrisAccountId     String    @map("qris_account_id")
+  accessTokenHash   String    @unique @map("access_token_hash")
+  checkoutAttemptHash String? @unique @map("checkout_attempt_hash")
+  checkoutPayloadHash String? @map("checkout_payload_hash")
+  failureReason     String?   @map("failure_reason")
+  failedByUserId    String?   @map("failed_by_user_id")
+  failedAt          DateTime? @map("failed_at")
+  paidVerifiedAt    DateTime? @map("paid_verified_at")
+  readyAt           DateTime? @map("ready_at")
+  processingStartedAt DateTime? @map("processing_started_at")
+  proofUploadedAt   DateTime? @map("proof_uploaded_at")
+  completedAt       DateTime? @map("completed_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
 
-  items             OrderItem[]
-  restaurantFees    OrderRestaurantFee[]
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  customer     Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  qrisAccount  QrisAccount   @relation(fields: [qrisAccountId], references: [id], onDelete: Restrict)
+  failedByUser User?         @relation("OrderFailedBy", fields: [failedByUserId], references: [id], onDelete: SetNull)
+  items        OrderItem[]
+  payments     Payment[]
+  receipt      Receipt?
+  resiTracking ResiTracking?
+  statusHistory OrderStatusHistory[]
+  assignments  Assignment[]
+  proofs       ProofOfPurchase[]
 
-  @@index([tenantId])
+  @@unique([tenantId, orderNumber])
   @@index([tenantId, status])
   @@index([tenantId, createdAt])
-  @@index([tenantId, customerId])
+  @@index([customerId])
+  @@index([qrisAccountId])
+  @@map("orders")
 }
 
 model OrderItem {
-  id               String   @id @default(cuid())
-  orderId          String
-  order            Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  menuItemId       String?
-  menuItem         MenuItem? @relation(fields: [menuItemId], references: [id], onDelete: SetNull)
-  restaurantId     String?
-  restaurant       Restaurant? @relation(fields: [restaurantId], references: [id], onDelete: SetNull)
-  name             String
-  description      String?
-  price            Int
-  basePrice        Int?
-  quantity         Int      @default(1)
-  category         String
-  includeJastip    Boolean  @default(true)
-  jastipFeeSpecial Int?
-  selectedAddon    String?
-  isManual         Boolean  @default(false)
-  subtotal         Int
-  createdAt        DateTime @default(now())
+  id                String   @id @default(cuid())
+  tenantId          String   @map("tenant_id")
+  orderId           String   @map("order_id")
+  menuId            String?  @map("menu_id")
+  storeId           String?  @map("store_id")
+  storeName         String?  @map("store_name")
+  menuName          String   @map("menu_name")
+  menuPrice         Int      @map("menu_price")
+  jastipFeePerItem  Int      @map("jastip_fee_per_item")
+  quantity          Int
+  lineTotal         Int      @map("line_total")
+  notes             String?
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  order  Order  @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  menu   Menu?  @relation(fields: [menuId], references: [id], onDelete: SetNull)
 
   @@index([orderId])
-  @@index([menuItemId])
-  @@index([restaurantId])
-}
-
-model OrderRestaurantFee {
-  id                   String   @id @default(cuid())
-  orderId              String
-  order                Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  restaurantId         String
-  restaurantName       String
-  subtotal             Int
-  subtotalTaxable      Int
-  subtotalNonTax       Int
-  calculatedFee        Int
-  overrideFee          Int?
-  finalFee             Int
-  taxServiceAmount     Int
-  taxChargeAmount      Int
-  total                Int
-  totalQuantity        Int
-  qtyIncludeJastip     Int
-  multiple             Int
-  batches              Int
-  hasMultipleWarning   Boolean  @default(false)
-  createdAt            DateTime @default(now())
-
-  @@unique([orderId, restaurantId])
-  @@index([orderId])
-}
-
-// ============================================
-// JASTIP OVERRIDES (Legacy - per restaurant)
-// ============================================
-
-model JastipOverride {
-  id            String   @id @default(cuid())
-  tenantId      String
-  tenant        Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  restaurantId  String
-  fee           Int
-  createdBy     String?
-  createdAt     DateTime @default(now())
-
-  @@unique([tenantId, restaurantId])
   @@index([tenantId])
+  @@index([menuId])
+  @@map("order_items")
 }
 
 // ============================================
-// SETTINGS
+// PAYMENTS & RECEIPTS
 // ============================================
 
-model Settings {
-  id           String   @id @default(cuid())
-  tenantId     String   @unique
-  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  shopName     String   @default("Titipmarinceu")
-  tagline      String   @default("Jasa Titip Makanan Viral")
-  bankAccounts String   @default("[]")
-  qrisImageUrl String?
-  logoUrl      String?
-  updatedAt    DateTime @updatedAt
+model Payment {
+  id                String    @id @default(cuid())
+  tenantId          String    @map("tenant_id")
+  orderId           String    @map("order_id")
+  amount            Int
+  method            String    @default("QRIS_STATIC")
+  status            String    // SUBMITTED | VERIFIED | REJECTED
+  proofUrl          String    @map("proof_url")
+  senderName        String    @map("sender_name")
+  customerNote      String?   @map("customer_note")
+  submittedAt       DateTime  @default(now()) @map("submitted_at")
+  verifiedByUserId  String?   @map("verified_by_user_id")
+  verifiedAt        DateTime? @map("verified_at")
+  rejectedByUserId  String?   @map("rejected_by_user_id")
+  rejectedAt        DateTime? @map("rejected_at")
+  rejectionReason   String?   @map("rejection_reason")
+  externalRef       String?   @map("external_ref")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  tenant         Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  order          Order   @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  verifiedByUser User?   @relation("PaymentVerifiedBy", fields: [verifiedByUserId], references: [id], onDelete: SetNull)
+  rejectedByUser User?   @relation("PaymentRejectedBy", fields: [rejectedByUserId], references: [id], onDelete: SetNull)
+  receipt        Receipt?
+
+  @@index([tenantId])
+  @@index([orderId, status])
+  @@map("payments")
+}
+
+model Receipt {
+  id            String   @id @default(cuid())
+  tenantId      String   @map("tenant_id")
+  orderId       String   @unique @map("order_id")
+  paymentId     String   @unique @map("payment_id")
+  receiptNumber String   @unique @map("receipt_number")
+  generatedAt   DateTime @default(now()) @map("generated_at")
+  fileUrl       String   @map("file_url")
+  fileName      String   @map("file_name")
+  mimeType      String   @default("image/png") @map("mime_type")
+  payload       Json
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId])
+  @@map("receipts")
+}
+
+model ResiTracking {
+  id                String   @id @default(cuid())
+  tenantId          String   @map("tenant_id")
+  orderId           String   @unique @map("order_id")
+  resiNumber        String   @unique @map("resi_number")
+  trackingTokenHash String   @unique @map("tracking_token_hash")
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  order  Order  @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId])
+  @@map("resi_tracking")
+}
+
+// ============================================
+// AUDIT, FULFILLMENT, PAYMENT ACCOUNTS
+// ============================================
+
+model OrderStatusHistory {
+  id              String   @id @default(cuid())
+  tenantId        String   @map("tenant_id")
+  orderId         String   @map("order_id")
+  fromStatus      String?  @map("from_status")
+  toStatus        String   @map("to_status")
+  actorRole       String   @map("actor_role") // SYSTEM | CUSTOMER | ADMIN_JASTIPER | RE_JASTIPER
+  actorUserId     String?  @map("actor_user_id")
+  actorCustomerId String?  @map("actor_customer_id")
+  note            String?
+  metadata        Json?
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  tenant        Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  order         Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  actorUser     User?     @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  actorCustomer Customer? @relation(fields: [actorCustomerId], references: [id], onDelete: SetNull)
+
+  @@index([orderId, createdAt])
+  @@index([tenantId])
+  @@map("order_status_history")
+}
+
+model Assignment {
+  id                String    @id @default(cuid())
+  tenantId          String    @map("tenant_id")
+  orderId           String    @map("order_id")
+  assigneeUserId    String    @map("assignee_user_id")
+  assignedByUserId  String?   @map("assigned_by_user_id")
+  source            String    // MANUAL_ASSIGN | POOL_CLAIM | SELF
+  status            String    @default("ACTIVE") // ACTIVE | RELEASED | COMPLETED | CANCELLED
+  assignedAt        DateTime  @default(now()) @map("assigned_at")
+  releasedAt        DateTime? @map("released_at")
+  releaseReason     String?   @map("release_reason")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  tenant          Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  order           Order  @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  assigneeUser    User   @relation("AssignmentAssignee", fields: [assigneeUserId], references: [id], onDelete: Restrict)
+  assignedByUser  User?  @relation("AssignmentAssignedBy", fields: [assignedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, assigneeUserId])
+  @@index([orderId])
+  @@map("assignments")
+}
+
+model ProofOfPurchase {
+  id                String   @id @default(cuid())
+  tenantId          String   @map("tenant_id")
+  orderId           String   @map("order_id")
+  uploadedByUserId  String   @map("uploaded_by_user_id")
+  fileUrl           String   @map("file_url")
+  fileName          String   @map("file_name")
+  mimeType          String   @map("mime_type")
+  sizeBytes         Int      @map("size_bytes")
+  note              String?
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  tenant          Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  order           Order  @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  uploadedByUser  User   @relation(fields: [uploadedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([orderId, createdAt])
+  @@index([tenantId])
+  @@index([uploadedByUserId])
+  @@map("proof_of_purchase")
+}
+
+model QrisAccount {
+  id              String    @id @default(cuid())
+  tenantId        String    @map("tenant_id")
+  label           String
+  merchantName    String?   @map("merchant_name")
+  qrisImageUrl    String    @map("qris_image_url")
+  qrisPayload     String?   @map("qris_payload")
+  isActive        Boolean   @default(false) @map("is_active")
+  createdByUserId String    @map("created_by_user_id")
+  deactivatedAt   DateTime? @map("deactivated_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  tenant        Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  createdByUser User   @relation("QrisCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  orders        Order[]
+
+  @@index([tenantId])
+  @@map("qris_accounts")
+}
+
+model SettlementAccount {
+  id                 String   @id @default(cuid())
+  tenantId           String   @map("tenant_id")
+  provider           String
+  providerAccountRef String?  @map("provider_account_ref")
+  status             String   @default("PENDING") // PENDING | ACTIVE | DISABLED
+  metadata           String?
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, provider])
+  @@index([tenantId])
+  @@map("settlement_accounts")
 }

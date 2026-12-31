@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin Jastiper · Dialog aksi · Mockup NOTA</title>
+  <link rel="stylesheet" href="../../packages/ui/src/design-system/tokens.css">
+  <link rel="stylesheet" href="mockup.css">
+</head>
+<body class="mockup">
+  <header class="mockup-bar">
+    <span class="brand">NOTA · Mockup</span>
+    <span class="route">State dialog: verify, reject, fail, assign, complete</span>
+    <span>Admin Jastiper</span>
+    <span class="note"><span class="mockup-tag">Data contoh</span><a href="index.html">Katalog mockup</a></span>
+  </header>
+  <main class="bo-app" data-surface="backoffice" style="padding:24px 16px">
+  <div class="sf-wrap">
+    <a class="breadcrumb" href="admin-orders.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Kembali ke daftar order</span></a>
+    <div class="page-head">
+      <div><h1>State dialog aksi Admin Jastiper</h1><p>Semua dialog dapat ditutup dengan Escape dan mengembalikan fokus ke tombol pemicu.</p></div>
+    </div>
+
+    <div class="grid cols-2">
+      <section class="dialog-card" id="verify">
+        <h2>Verifikasi pembayaran</h2>
+        <p class="small muted">Order ORD-20261230-000124</p>
+        <p>Verifikasi bukti bayar <strong>Rp80.000</strong> dari <strong>Rani Puspita</strong>?</p>
+        <div class="callout info"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg><div><strong>Setelah diverifikasi.</strong><span>Status menjadi Pembayaran Diverifikasi. Receipt PNG dan nomor resi dibuat otomatis dalam transaksi yang sama.</span></div></div>
+        <div class="dialog-actions">
+          <a class="btn secondary" href="admin-order-waiting.html">Batal</a>
+          <button class="btn primary" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5L16 9"/></svg><span>Verifikasi Pembayaran</span></button>
+        </div>
+      </section>
+
+      <section class="dialog-card" id="reject">
+        <h2>Tolak bukti bayar</h2>
+        <p class="small muted">Order tetap Menunggu Pembayaran. Customer bisa mengunggah bukti baru.</p>
+        <div class="field">
+          <label class="label" for="reject-reason">Alasan penolakan (wajib)</label>
+          <textarea class="textarea" id="reject-reason" placeholder="Contoh: nominal tidak sesuai total tagihan"></textarea>
+          <span class="helper">Alasan tampil ke customer di halaman order.</span>
+        </div>
+        <div class="dialog-actions">
+          <a class="btn secondary" href="admin-order-waiting.html">Batal</a>
+          <button class="btn danger" type="button">Tolak Bukti Bayar</button>
+        </div>
+      </section>
+
+      <section class="dialog-card" id="fail">
+        <h2>Tandai Gagal/Kadaluarsa</h2>
+        <div class="callout warning"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2L12 3z"/><path d="M12 9v5M12 17h.01"/></svg><div><strong>Status terminal.</strong><span>Order tidak bisa diubah lagi di MVP. Assignment aktif dilepas. Refund di luar sistem.</span></div></div>
+        <div class="field">
+          <label class="label" for="fail-reason">Alasan (wajib)</label>
+          <textarea class="textarea" id="fail-reason" placeholder="Contoh: stok menu habis dan tidak ada pengganti"></textarea>
+          <span class="helper">Alasan tampil ke customer di tracking.</span>
+        </div>
+        <div class="dialog-actions">
+          <a class="btn secondary" href="admin-order-waiting.html">Batal</a>
+          <button class="btn danger" type="button">Tandai Gagal/Kadaluarsa</button>
+        </div>
+      </section>
+
+      <section class="dialog-card" id="assign">
+        <h2>Assign ke Re-Jastiper</h2>
+        <p class="small muted">Order ORD-20261230-000124 · status Siap Diproses</p>
+        <div class="field">
+          <label class="label" for="assign-member">Pilih Re-Jastiper aktif</label>
+          <select class="select" id="assign-member"><option selected>Dimas Anggara · 2 assignment aktif</option><option>Tika Lestari · 0 assignment aktif</option></select>
+          <span class="helper">Hanya membership RE_JASTIPER aktif di tenant ini yang tampil.</span>
+        </div>
+        <div class="callout info"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg><div><strong>Jika sudah ada assignment aktif.</strong><span>Assignment lama dilepas menjadi RELEASED, lalu assignment baru dibuat dengan sumber MANUAL_ASSIGN.</span></div></div>
+        <div class="dialog-actions">
+          <a class="btn secondary" href="admin-order-fulfillment.html">Batal</a>
+          <button class="btn primary" type="button">Assign Order</button>
+        </div>
+      </section>
+
+      <section class="dialog-card" id="complete">
+        <h2>Tandai Selesai</h2>
+        <p class="small muted">Order ORD-20261230-000124</p>
+        <p>Order sudah memiliki bukti pembelian. Tandai <strong>Selesai</strong>?</p>
+        <div class="callout warning"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2L12 3z"/><path d="M12 9v5M12 17h.01"/></svg><div><strong>Status terminal.</strong><span>Setelah Selesai, status tidak bisa diubah lagi di MVP. Assignment aktif menjadi COMPLETED.</span></div></div>
+        <div class="dialog-actions">
+          <a class="btn secondary" href="admin-order-proof.html">Batal</a>
+          <button class="btn primary" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4.5 4.5L19 7"/></svg><span>Tandai Selesai</span></button>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+</body>
+</html>

@@ -1,140 +1,123 @@
-# STATUS — Jastip Monorepo (Migration and UI Updates)
+# STATUS — Jastip Monorepo
 
-Date: 2026-10-28
+**Tanggal**: 2026-12-30  
+**Fase**: PRD v2.1 disetujui; test case dan skrip QA E2E/exploratory siap; menunggu integrasi untuk eksekusi
+**Branch kerja**: `feature/pm` (commit lokal, belum di-push)
 
-## Goal
+## Ringkasan Fase
 
-Move provider from Fly.io (free trial ended) to Render (backend) and Neon (PostgreSQL free tier). Update dashboard UI to be more casual.
+Konsep produk lama (multi-tenant POS resto) sudah diganti dengan konsep baru:
+platform multi-tenant white-label jastip makanan viral Bandung. Platform bukan
+marketplace. Setiap Admin Jastiper punya tenant, domain, dan storefront sendiri.
+Pembayaran memakai QRIS statis tenant dengan verifikasi manual. Sistem membuat
+receipt dan nomor resi setelah verifikasi. Pelaksana order adalah Admin Jastiper
+sendiri atau Re-Jastiper.
 
----
+PRD v2.1 sudah disetujui Bos. Desain NOTA dan asumsi D-02..D-09 disetujui;
+D-01 `/admin/reports` masuk MVP dan D-03 dark mode wajib di MVP. PM sudah
+menyusun `TEST_CASES.md` konsep baru dari PRD v2.1 dan dokumen turunan: 102 test
+case dalam 9 domain, mencakup semua user story MVP, status order, API, halaman,
+isolasi tenant, desain NOTA, dark mode, laporan, dan build/harness.
 
-## 1. Infrastructure: Fly.io to Render and Neon
+## Dokumen Baru (Aktif)
 
-### Database (Neon)
-- Project: `gentle-tooth-99901550`, Org: `org-floral-moon-27786415`, Branch: `production`
-- Region: `ap-southeast-1` (Singapore)
-- Connection string stored in `.env.local` (gitignored)
-- Prisma provider changed: `sqlite` to `postgresql`
+| Dokumen | Status |
+|---|---|
+| `PRD.md` | Final v2.1, disetujui Bos |
+| `docs/DATA_MODEL.md` | Final v2.1, disetujui Bos |
+| `docs/API.md` | Final v2.1, dimasukkan laporan Admin (`/admin/reports`) |
+| `docs/PAGES.md` | Final v2.1, dimasukkan route `/admin/reports` dan requirement dark mode |
+| `TEST_CASES.md` | Final v2.0, 102 test case konsep baru (belum dieksekusi) |
+| `qa/EXPLORATORY_CHECKLIST.md` | Siap: 8 charter exploratory, gate blocker, format temuan |
+| `qa/e2e/` | Siap: 8 spec Playwright, 28 test, runner terisolasi dari kode produk/harness |
+| `STATUS.md` | Diperbarui untuk konsep baru |
+| `QUICK_REFERENCE.md` | Diperbarui untuk konsep baru |
+| `README.md` | Diperbarui untuk konsep baru |
 
-### Backend (Render Free Tier)
-- URL: `https://jastip-backend.onrender.com`
-- Health check: `GET /health` returns `{"status":"ok"}`
-- Render file: `render.yaml` (blueprint, auto-deploy from GitHub)
-- Region: Singapore
-- Plan: Free
+## Dokumen Lama (Dihapus)
 
-### Files Changed or Created
-| File | Change |
-|------|--------|
-| `packages/shared-types/prisma/schema.prisma` | `provider = "sqlite"` to `"postgresql"`; remove `@default(cuid())` from `Restaurant.id` and `MenuItem.id` (to keep custom ID from invoice-generator) |
-| `apps/backend/Dockerfile` | Multi-stage to single-stage, build in container, pnpm in runner |
-| `apps/backend/entrypoint.sh` | `prisma migrate deploy` to `prisma db push` (create tables first time) |
-| `render.yaml` | New — Render blueprint config |
-| `.dockerignore` | New |
-| `neon.ts` | New — Neon config (Postgres service, `auth: false`) |
-| `.neon` | New — link Neon project |
-| `.env.local` | New — `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `NEON_BRANCH` (gitignored) |
+Seluruh dokumen dan artefak konsep lama POS resto sudah dihapus dari branch
+`feature/pm` pada 2026-12-30 sesuai instruksi Bos: PRD lama, rencana kerja, test
+case lama, rencana proyek, dokumen desain, UI rules, dan mockup lama. Desain baru
+menjadi tugas designer setelah PRD disetujui.
 
----
+## Status Kode
 
-## 2. Database Seeding (Invoice Generator Mock Data)
+Kode di repo masih implementasi konsep lama POS resto. Belum ada perubahan kode
+pada reset PRD ini.
 
-Seed run on Neon with data from `invoice-generator` (separate project at `C:/Users/Hilman Auzan/Documents/invoice-generator`):
+- Prisma schema masih memuat `Restaurant`, `JastipRuleGlobal`, `JastipRuleTenant`,
+  `JastipRuleTier`, `Settings`, order resto, dan role `ADMIN_TENANT`/`STAFF`.
+- `apps/backend` masih memakai route dan domain lama.
+- `apps/dashboard` masih halaman tenant/user konsep lama.
+- `apps/pos` masih halaman POS staff.
+- Seed masih data resto lama (`admin@demo.com`, 19 restoran, 279 menu).
+- `scripts/harness/**` masih memeriksa kontrak lama.
 
-| Data | Count |
-|------|-------|
-| Tenant | 1 (`Toko Demo`, slug: `demo`) |
-| User | 1 (`admin@demo.com`) |
-| Restaurant | 19 (`rest1` to `rest19`) |
-| Menu Category | 42 |
-| Menu Item | 279 (`m1` to `m279`) |
-| Settings | 1 |
+Designer dan fullstack sudah aktif paralel dari baseline `feature/pm` `e3673a5`.
+Branch `feature/pm` tetap hanya dokumen produk dan QA; kode aplikasi belum
+berubah di branch ini. Reset kode, schema, seed, dan harness dilakukan oleh
+fullstack/backend/frontend dan diverifikasi lewat harness baru.
 
-**Login credentials:**
-- Email: `admin@demo.com`
-- Password: `password123`
-- Role: SUPER_ADMIN
+## Verifikasi
 
-Seed file: `packages/shared-types/prisma/seed.ts` (replaced with invoice-generator data)
+- Task ini hanya dokumentasi produk dan rancangan.
+- Tidak ada build, test aplikasi, atau `pnpm harness` yang dijalankan karena kode
+  belum direset dan harness masih memeriksa konsep lama.
+- Pemeriksaan yang dilakukan: tautan dokumen internal, konsistensi istilah,
+  kelengkapan 13 keputusan Bos, keputusan desain D-01..D-09, rute `/admin/reports`
+  di PAGES/API, requirement dark mode, dan larangan istilah lama.
+- `TEST_CASES.md` divalidasi struktur: 102 ID unik, 6 kolom per baris, cakupan
+  domain AUTH/TNT/SF/ADM/RJ/SA/UI/XC/BLD, dan pemetaan user story/desain. Test
+  case belum dieksekusi karena implementasi dan pembaruan desain belum tersedia
+  di branch ini.
+- Aset QA E2E divalidasi lokal: semua file `.mjs` lolos `node --check`;
+  `qa/e2e/run.sh --list` mendaftar 28 test dalam 8 spec; smoke launch Chromium
+  Playwright berhasil. Belum dijalankan terhadap aplikasi karena app konsep baru
+  belum terintegrasi/berjalan di branch ini.
 
-Conversion script: `scripts/convert-invoice-data.js` (reads data from invoice-generator, generates `seed.ts`)
+## Keputusan yang Sudah Dijawab Bos
 
----
+- **Fee jastip (2026-12-30)**: flat Rupiah per unit quantity, satu nilai per tenant.
+  Harga asli menu dan fee jastip ditampilkan terpisah.
+- **Tracking HP (2026-12-30)**: cocokkan nomor HP yang dinormalisasi ke `+62`
+  tanpa OTP. Rate limit wajib. OTP WhatsApp masuk fitur lanjutan.
+- **Receipt (2026-12-30)**: output gambar (PNG), bukan PDF. Render server-side
+  HTML ke PNG dari komponen/template receipt repo; detail package render dipilih
+  saat implementasi.
+- **Membership Re-Jastiper (2026-12-30)**: Admin Jastiper boleh
+  mengundang/mendaftarkan Re-Jastiper ke tenantnya. Super Admin tetap mengelola
+  seluruh akun dan membership.
+- **Bukti pembelian (2026-12-30)**: gambar bukti pembelian tampil di tracking
+  customer dengan peringatan privasi.
+- **Desain NOTA (2026-12-30, i13)**: desain NOTA, token/mockup, dan asumsi D-02
+  serta D-04 sampai D-09 disetujui sebagai dasar implementasi.
+- **Laporan `/admin/reports` (2026-12-30, i14)**: D-01 masuk MVP; AJ-17 pindah ke
+  Wajib MVP. Scope MVP mengikuti D-09: ringkasan order per status dan per
+  Re-Jastiper, tanpa per menu/Toko/tren/ekspor.
+- **Dark mode (2026-12-30, i15)**: D-03 wajib di MVP untuk storefront dan
+  backoffice dengan token gelap terpisah, toggle, persistensi, tanpa flash, dan
+  kontras AA. Receipt PNG tetap template terang 720px.
 
-## 3. Frontend: Dashboard UI Update
+## Keputusan yang Dibutuhkan dari Bos
 
-### Login Form (`apps/dashboard/src/app/(auth)/login/LoginForm.tsx`)
-- Fixed error message showing before submit (first state `String(null)` to `"null"`)
-- Demo account changed to `admin@demo.com` / `password123` (matches seed)
-- More casual design: background gradient indigo to purple to pink, emoji 📦, larger rounded corners, friendlier copy
-- Show and hide password button
-- Demo account selector
+Tidak ada. Semua pertanyaan produk sudah dijawab (2026-12-30).
 
-### Sidebar (`apps/dashboard/src/app/(super-admin)/layout.tsx`)
-- Collapse and expand on desktop (icon only when collapsed, `w-16`)
-- Sidebar fixed, always visible on desktop
-- Collapse button at top right of sidebar header (aligned right, not offside)
-- Tenant switcher and user menu only show when expanded
-- Mobile: slide-in overlay via hamburger
+## Langkah Berikutnya
 
-### Dashboard Page (`apps/dashboard/src/app/(super-admin)/dashboard/page.tsx`)
-- Removed duplicate navbar (only one navbar from layout)
-- Removed forced padding from `<main>`
-- Casual design: gradient background, soft shadows, colored icons, emoji ☕ / 🔥 / 🎁
-- Quick actions with hover effect
+1. Designer memperbarui token/mockup NOTA untuk dark mode dan `/admin/reports`
+   (branch designer).
+2. Fullstack/backend/frontend mereset schema Prisma, backend, backoffice, dan
+   storefront sesuai PRD v2.1.
+3. QA menjalankan `qa/e2e/run.sh` dan charter `qa/EXPLORATORY_CHECKLIST.md`
+   setelah slice implementasi dan pembaruan desain/token terintegrasi, lalu
+   melaporkan lulus/gagal/belum diuji/terblokir beserta bukti.
+4. Harness-verifier menulis ulang cek untuk kontrak baru.
+5. Implementasi diverifikasi dengan harness baru setelah slice tersedia.
 
-### Frontend Env
-| File | Content |
-|------|---------|
-| `apps/dashboard/.env.local` | `NEXT_PUBLIC_API_URL=https://jastip-backend.onrender.com` |
-| `apps/pos/.env.local` | `NEXT_PUBLIC_API_URL=https://jastip-backend.onrender.com` |
+## Riwayat
 
----
+Riwayat status lama (migrasi Fly.io ke Render/Neon dan UI POS resto) sudah tidak
+berlaku untuk konsep produk. Riwayat lengkap ada di git history.
 
-## 4. Git
-
-- Repo initialized and committed: `14d32a9` to `6be2e27` (latest)
-- Remote: `https://github.com/hilmanauzn/jastip-monorepo.git`
-- Branch: `main`
-- `.env.local` not committed (in `.gitignore`)
-
----
-
-## 5. Issues Fixed
-
-| Issue | Cause | Solution |
-|-------|-------|----------|
-| Docker build fails: `packages/config/tsconfig.json` not found | File is actually `tsconfig.base.json` | Change path in Dockerfile |
-| Docker build fails: `packages/config/src` not found | Config package has no `src` folder | Remove COPY line |
-| `pnpm run build` fails (turbo filter in container) | Turbo filter works differently in container | Build each package separately (`shared-types`, `auth`, `backend`) |
-| `Cannot find module 'express'` | `pnpm install --prod` removes workspace deps | Remove `--prod`, keep all node_modules |
-| `pnpm: not found` in runner | pnpm only in builder stage | Single-stage Dockerfile, pnpm in runner |
-| `prisma migrate deploy` fails (no migration files) | Migrations not committed to git | Change to `prisma db push` |
-| Login error shows on first state | `String(null)` becomes `"null"` (truthy) | Fix `errorMessage` logic |
-| Login fails (Invalid credentials) | Demo account does not match database | Change demo account to `admin@demo.com` |
-| Two navbars on dashboard | Header duplicated in page and layout | Remove header from page |
-
----
-
-## 6. Important Notes
-
-- **Render Free Tier**: Auto-sleeps after 15 minutes idle, cold start 30-60 seconds on first access
-- **Neon Free Tier**: 0.5 GB storage, compute auto-suspends
-- **CORS_ORIGIN**: Must be set in Render Environment Variables if frontend uses custom domain
-- **JWT_SECRET**: Must be set in Render Environment Variables
-- `.env.local` at root and frontend must not be committed to GitHub
-
----
-
-## 7. Next Steps (Optional)
-
-- Commit and push all changes to GitHub
-- Deploy frontend (dashboard and POS) to Vercel or Netlify
-- Set up custom domain on Render
-- Set up keep-alive cron to prevent Render auto-sleep (optional)
-- Implement POS page (`apps/pos`)
-
----
-
-Created by: Pi Coding Agent
-Session: Migration Fly.io to Render and Neon + Dashboard UI Update
+Dokumen ini dibuat oleh pm / QA.

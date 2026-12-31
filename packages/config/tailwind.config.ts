@@ -10,82 +10,118 @@ export default {
   theme: {
     extend: {
       colors: {
-        border: 'hsl(var(--border))',
-        input: 'hsl(var(--input))',
-        ring: 'hsl(var(--ring))',
-        background: 'hsl(var(--background))',
-        foreground: 'hsl(var(--foreground))',
+        // NOTA design system tokens (packages/ui/src/design-system/tokens.css).
+        // Tailwind names map to semantic CSS variables so light/dark switch via
+        // data-surface + data-theme without duplicating colours in components.
+        border: 'var(--surface-border)',
+        input: 'var(--surface-border-control)',
+        ring: 'var(--focus-ring)',
+        background: 'var(--surface-bg)',
+        foreground: 'var(--text-primary)',
         primary: {
-          DEFAULT: 'hsl(var(--primary))',
-          foreground: 'hsl(var(--primary-foreground))',
-          hover: 'hsl(var(--primary-hover))',
+          DEFAULT: 'var(--accent)',
+          foreground: 'var(--accent-contrast)',
+          hover: 'var(--accent-hover)',
+          ink: 'var(--accent-ink)',
+          soft: 'var(--accent-soft)',
         },
         secondary: {
-          DEFAULT: 'hsl(var(--secondary))',
-          foreground: 'hsl(var(--secondary-foreground))',
+          DEFAULT: 'var(--surface-subtle)',
+          foreground: 'var(--text-primary)',
         },
         destructive: {
-          DEFAULT: 'hsl(var(--destructive))',
-          foreground: 'hsl(var(--destructive-foreground))',
+          DEFAULT: 'var(--danger-solid)',
+          foreground: '#FFFFFF',
+        },
+        danger: {
+          DEFAULT: 'var(--danger-solid)',
+          bg: 'var(--danger-bg)',
+          fg: 'var(--danger-fg)',
+          border: 'var(--danger-border)',
+          solid: 'var(--danger-solid)',
+          hover: 'var(--danger-solid-hover)',
         },
         muted: {
-          DEFAULT: 'hsl(var(--muted))',
-          foreground: 'hsl(var(--muted-foreground))',
+          DEFAULT: 'var(--surface-subtle)',
+          foreground: 'var(--text-muted)',
         },
         accent: {
-          DEFAULT: 'hsl(var(--accent))',
-          foreground: 'hsl(var(--accent-foreground))',
-          hover: 'hsl(var(--accent-hover))',
+          DEFAULT: 'var(--accent)',
+          foreground: 'var(--accent-contrast)',
+          hover: 'var(--accent-hover)',
+          ink: 'var(--accent-ink)',
+          soft: 'var(--accent-soft)',
         },
         popover: {
-          DEFAULT: 'hsl(var(--popover))',
-          foreground: 'hsl(var(--popover-foreground))',
+          DEFAULT: 'var(--surface-card)',
+          foreground: 'var(--text-primary)',
         },
         card: {
-          DEFAULT: 'hsl(var(--card))',
-          foreground: 'hsl(var(--card-foreground))',
+          DEFAULT: 'var(--surface-card)',
+          foreground: 'var(--text-primary)',
+        },
+        surface: {
+          bg: 'var(--surface-bg)',
+          card: 'var(--surface-card)',
+          subtle: 'var(--surface-subtle)',
+          media: 'var(--surface-media)',
+          border: 'var(--surface-border)',
+          control: 'var(--surface-border-control)',
+        },
+        sidebar: {
+          bg: 'var(--sidebar-bg)',
+          text: 'var(--sidebar-text)',
+          muted: 'var(--sidebar-muted)',
+          active: 'var(--sidebar-active)',
+          hover: 'var(--sidebar-hover)',
+          border: 'var(--sidebar-border)',
+          focus: 'var(--sidebar-focus)',
+        },
+        nav: {
+          bg: 'var(--nav-bg)',
+          border: 'var(--nav-border)',
         },
         success: {
-          DEFAULT: 'hsl(var(--success))',
-          foreground: 'hsl(var(--success-foreground))',
-          bg: 'hsl(var(--success-bg))',
+          DEFAULT: 'var(--success-solid)',
+          foreground: 'var(--success-fg)',
+          bg: 'var(--success-bg)',
+          border: 'var(--success-border)',
         },
         warning: {
-          DEFAULT: 'hsl(var(--warning))',
-          foreground: 'hsl(var(--warning-foreground))',
-          bg: 'hsl(var(--warning-bg))',
+          DEFAULT: 'var(--warning-solid)',
+          foreground: 'var(--warning-fg)',
+          bg: 'var(--warning-bg)',
+          border: 'var(--warning-border)',
         },
         info: {
-          DEFAULT: 'hsl(var(--info))',
-          foreground: 'hsl(var(--info-foreground))',
-          bg: 'hsl(var(--info-bg))',
+          DEFAULT: 'var(--info-solid)',
+          foreground: 'var(--info-fg)',
+          bg: 'var(--info-bg)',
+          border: 'var(--info-border)',
         },
-        // Legacy aliases — komponen lama memakai `error-*` dan `cream-*`.
-        // Dipetakan ke token shadcn supaya tidak jadi class yang tidak ada.
         error: {
-          DEFAULT: 'hsl(var(--destructive))',
-          foreground: 'hsl(var(--destructive-foreground))',
+          DEFAULT: 'var(--danger-solid)',
+          foreground: 'var(--danger-fg)',
         },
         cream: {
-          50: 'hsl(var(--background))',
-          100: 'hsl(var(--muted))',
-          200: 'hsl(var(--border))',
-          300: 'hsl(var(--input))',
-          400: 'hsl(var(--muted-foreground))',
-          800: 'hsl(var(--border))',
+          50: 'var(--surface-bg)',
+          100: 'var(--surface-subtle)',
+          200: 'var(--surface-border)',
+          300: 'var(--surface-border-control)',
+          400: 'var(--text-muted)',
+          800: 'var(--surface-border)',
         },
       },
       borderRadius: {
-        // Updated radius scale (friendlier)
-        'sm': 'calc(var(--radius) - 2px)',      // 6px
-        'md': 'var(--radius)',                   // 10px
-        'lg': 'calc(var(--radius) + 4px)',       // 14px
-        'xl': 'calc(var(--radius) + 10px)',      // 20px
-        '2xl': 'calc(var(--radius) + 18px)',     // 28px
-        'full': '9999px',
+        sm: 'var(--radius-sm)',
+        md: 'var(--radius-md)',
+        lg: 'var(--radius-lg)',
+        xl: 'var(--radius-xl)',
+        '2xl': 'var(--radius-2xl)',
+        full: '9999px',
       },
       fontFamily: {
-        sans: ['IBM Plex Sans', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        sans: ['var(--font-sans)', 'Plus Jakarta Sans', 'Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
         mono: ['var(--font-mono)', 'JetBrains Mono', 'ui-monospace', 'monospace'],
       },
       fontSize: {

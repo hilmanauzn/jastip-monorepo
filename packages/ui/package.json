@@ -19,7 +19,13 @@
       "types": "./dist/utils/*.d.ts",
       "import": "./dist/utils/*.js",
       "require": "./dist/utils/*.js"
-    }
+    },
+    "./tokens": {
+      "types": "./dist/design-system/tokens.d.ts",
+      "import": "./dist/design-system/tokens.js",
+      "require": "./dist/design-system/tokens.js"
+    },
+    "./tokens.css": "./src/design-system/tokens.css"
   },
   "scripts": {
     "build": "tsc",

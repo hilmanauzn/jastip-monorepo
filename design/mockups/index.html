@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Katalog mockup · Mockup NOTA</title>
+  <link rel="stylesheet" href="../../packages/ui/src/design-system/tokens.css">
+  <link rel="stylesheet" href="mockup.css">
+</head>
+<body class="mockup">
+  <header class="mockup-bar">
+    <span class="brand">NOTA · Mockup</span>
+    <span class="route">Index semua layar</span>
+    <span>Designer</span>
+    <span class="note"><span class="mockup-tag">Data contoh</span><a href="index.html">Katalog mockup</a></span>
+  </header>
+  <main class="bo-app" data-surface="backoffice" style="padding:24px 16px 64px">
+  <div class="sf-wrap" style="max-width:1120px">
+    <div class="page-head">
+      <div>
+        <h1>Katalog Mockup NOTA</h1>
+        <p>Semua layar utama konsep jastip multi-tenant white-label. Data di dalam mockup adalah data contoh, bukan data nyata.</p>
+      </div>
+      <div class="page-actions">
+        <a class="btn secondary" href="design-system.html">Design system</a>
+        <a class="btn secondary" href="receipt-template.html">Receipt</a>
+        <a class="btn secondary" href="../README.md">Traceability</a>
+      </div>
+    </div>
+    <div class="callout info"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg><div><strong>Cara memeriksa.</strong><span>Buka file di browser atau jalankan design/check.mjs untuk cek kontras, link, dan overflow mobile. Setiap file memuat label Data contoh.</span></div></div>
+    <section class="mt-6">
+      <div class="section-head">
+        <h2>Storefront Customer (mobile-first)</h2>
+      </div>
+      <p class="small muted">Host: <slug>.jastip.example. Tidak ada tautan lintas tenant atau pemilihan jastiper.</p>
+      <div class="grid cols-2 mt-3">
+        <a class="card" href="storefront-catalog.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Katalog tenant</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Katalog tenant: brand, pencarian, filter Toko, harga menu + fee jastip terpisah, bar keranjang sticky.</p>
+              <div class="small"><strong>Trace:</strong> C-01, C-02, C-03, C-04</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">storefront-catalog.html</div>
+            </a><a class="card" href="storefront-cart.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Keranjang</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/cart</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Keranjang, ubah jumlah, ringkasan subtotal menu, total fee jastip, total tagihan.</p>
+              <div class="small"><strong>Trace:</strong> C-04</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">storefront-cart.html</div>
+            </a><a class="card" href="storefront-checkout.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Guest checkout dan tautan akun opsional</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/checkout</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Guest checkout dan tautan akun opsional, validasi nama dan nomor HP/WA.</p>
+              <div class="small"><strong>Trace:</strong> C-05, C-06</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">storefront-checkout.html</div>
+            </a><a class="card" href="storefront-order-waiting.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Order Menunggu Pembayaran</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/order/[accessToken]</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Order Menunggu Pembayaran: QRIS statis snapshot, unduh QRIS, unggah bukti bayar.</p>
+              <div class="small"><strong>Trace:</strong> C-07, C-08, C-09</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">storefront-order-waiting.html</div>
+            </a><a class="card" href="storefront-order-verified.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Setelah verifikasi</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/order/[accessToken]</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Setelah verifikasi: receipt PNG, nomor resi, tautan tracking, timeline.</p>
+              <div class="small"><strong>Trace:</strong> C-10</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">storefront-order-verified.html</div>
+            </a><a class="card" href="storefront-track-verify.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Dua pintu masuk tracking</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/track, /track/[trackingToken]</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Dua pintu masuk tracking: nomor resi + HP, atau token tracking + HP.</p>
+              <div class="small"><strong>Trace:</strong> C-11, A-02</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">storefront-track-verify.html</div>
+            </a><a class="card" href="storefront-track-detail.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Tracking customer</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/track/[trackingToken]</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Tracking customer: status, timeline, receipt, bukti pembelian + peringatan privasi, state gagal.</p>
+              <div class="small"><strong>Trace:</strong> C-11, C-12, C-13, A-07</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">storefront-track-detail.html</div>
+            </a><a class="card" href="storefront-account.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Akun customer per tenant</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/account/login, /account/register</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Akun customer per tenant: login dan daftar.</p>
+              <div class="small"><strong>Trace:</strong> C-06, A-05</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">storefront-account.html</div>
+            </a><a class="card" href="storefront-account-orders.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Riwayat order akun dan detail order customer</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/account/orders, /account/orders/[id]</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Riwayat order akun dan detail order customer.</p>
+              <div class="small"><strong>Trace:</strong> C-06</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">storefront-account-orders.html</div>
+            </a><a class="card" href="storefront-states.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Etalase kosong</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">Semua state storefront</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Etalase kosong, QRIS belum aktif, keranjang kosong, loading, error, 404 tenant, bukti bayar ditolak.</p>
+              <div class="small"><strong>Trace:</strong> C-03, C-09; PAGES 2.1-2.5</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">storefront-states.html</div>
+            </a><a class="card" href="receipt-template.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Template receipt 720px</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">Receipt PNG</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Template receipt 720px: item, harga menu dan fee terpisah, total, payment, resi. Pratinjau: receipt-sample.png.</p>
+              <div class="small"><strong>Trace:</strong> A-04, AJ-09, C-10</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">receipt-template.html</div>
+            </a>
+      </div>
+    </section><section class="mt-6">
+      <div class="section-head">
+        <h2>Backoffice Auth</h2>
+      </div>
+      <p class="small muted">Host: admin.jastip.example.</p>
+      <div class="grid cols-2 mt-3">
+        <a class="card" href="backoffice-login.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Login staff; redirect berdasarkan peran atau ke select-tenant</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/login</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Login staff; redirect berdasarkan peran atau ke select-tenant.</p>
+              <div class="small"><strong>Trace:</strong> PAGES 3.1</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">backoffice-login.html</div>
+            </a><a class="card" href="select-tenant.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Pilih tenant aktif untuk Re-Jastiper multi-tenant</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/select-tenant</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Pilih tenant aktif untuk Re-Jastiper multi-tenant.</p>
+              <div class="small"><strong>Trace:</strong> RJ-01, RJ-02; PAGES 3.2</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">select-tenant.html</div>
+            </a>
+      </div>
+    </section><section class="mt-6">
+      <div class="section-head">
+        <h2>Admin Jastiper</h2>
+      </div>
+      <p class="small muted">Backoffice operasional tenant. Verifikasi manual, receipt/resi otomatis, assign/self, QRIS, pengaturan.</p>
+      <div class="grid cols-2 mt-3">
+        <a class="card" href="admin-dashboard.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Antrean kerja</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/admin/dashboard</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Antrean kerja: perlu dicek, menunggu pembayaran, siap diproses, sedang diproses, kesiapan storefront.</p>
+              <div class="small"><strong>Trace:</strong> AJ-01, AJ-07, AJ-16; PAGES 4.1</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">admin-dashboard.html</div>
+            </a><a class="card" href="admin-orders.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Filter status</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/admin/orders</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Filter status, tanggal, pencarian; kartu order dengan status, pelaksana, resi, pagination.</p>
+              <div class="small"><strong>Trace:</strong> AJ-07; PAGES 4.2</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">admin-orders.html</div>
+            </a><a class="card" href="admin-order-waiting.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">State WAITING_PAYMENT</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/admin/orders/[id]</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">State WAITING_PAYMENT: item, kontak customer, bukti bayar, riwayat percobaan, aksi verifikasi/tolak/gagal.</p>
+              <div class="small"><strong>Trace:</strong> AJ-08, AJ-09; PAGES 4.3</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">admin-order-waiting.html</div>
+            </a><a class="card" href="admin-order-fulfillment.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">State READY_TO_PROCESS</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/admin/orders/[id]</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">State READY_TO_PROCESS: receipt/resi terbit, Proses Sendiri, Assign ke Re-Jastiper.</p>
+              <div class="small"><strong>Trace:</strong> AJ-10, AJ-11, AJ-16; PAGES 4.3</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">admin-order-fulfillment.html</div>
+            </a><a class="card" href="admin-order-progress.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">State IN_PROCESS (SELF)</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/admin/orders/[id]</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">State IN_PROCESS (SELF): assignment, unggah bukti pembelian, peringatan privasi.</p>
+              <div class="small"><strong>Trace:</strong> AJ-12; PAGES 4.3</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">admin-order-progress.html</div>
+            </a><a class="card" href="admin-order-proof.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">State PURCHASE_PROOF_UPLOADED</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/admin/orders/[id]</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">State PURCHASE_PROOF_UPLOADED: cek bukti, Tandai Selesai, unggah bukti tambahan.</p>
+              <div class="small"><strong>Trace:</strong> AJ-13; PAGES 4.3</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">admin-order-proof.html</div>
+            </a><a class="card" href="admin-dialogs.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Dialog verifikasi</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">State dialog</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Dialog verifikasi, tolak bukti bayar, gagal/kadaluarsa, assign Re-Jastiper, tandai selesai.</p>
+              <div class="small"><strong>Trace:</strong> AJ-08, AJ-11, AJ-13, AJ-14; PAGES 4.3</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">admin-dialogs.html</div>
+            </a><a class="card" href="admin-menus.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Tab Etalase Tenant</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/admin/menus</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Tab Etalase Tenant: harga katalog + fee jastip terpisah, toggle ketersediaan, urutan, keluarkan.</p>
+              <div class="small"><strong>Trace:</strong> AJ-04; PAGES 4.4</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">admin-menus.html</div>
+            </a><a class="card" href="admin-menus-global.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Tab Katalog Global</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/admin/menus</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Tab Katalog Global: cari menu global, filter Toko/kategori, Tambahkan ke Etalase, harga baca saja.</p>
+              <div class="small"><strong>Trace:</strong> AJ-04; PAGES 4.4</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">admin-menus-global.html</div>
+            </a><a class="card" href="admin-menus-custom.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Tab Menu Custom</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/admin/menus</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Tab Menu Custom: daftar, tambah menu custom terkait Toko atau berdiri sendiri.</p>
+              <div class="small"><strong>Trace:</strong> AJ-05; PAGES 4.4</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">admin-menus-custom.html</div>
+            </a><a class="card" href="admin-rejastipers.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Daftar Re-Jastiper</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/admin/rejastipers</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Daftar Re-Jastiper, status, assignment aktif, tambah/undang akun baru atau akun terdaftar, batas suspend/hapus.</p>
+              <div class="small"><strong>Trace:</strong> AJ-15, AJ-18, A-06; PAGES 4.5</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">admin-rejastipers.html</div>
+            </a><a class="card" href="admin-qris.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">QRIS aktif</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/admin/qris</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">QRIS aktif, ganti QRIS dengan konfirmasi snapshot order, riwayat dan aktifkan kembali.</p>
+              <div class="small"><strong>Trace:</strong> AJ-06; PAGES 4.6</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">admin-qris.html</div>
+            </a><a class="card" href="admin-settings.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Profil & branding</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/admin/settings</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Profil & branding, fee jastip flat per unit, fulfillment (assign manual, pool klaim), alamat storefront.</p>
+              <div class="small"><strong>Trace:</strong> AJ-02, AJ-03, AJ-16; PAGES 4.7</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">admin-settings.html</div>
+            </a><a class="card" href="admin-reports.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Laporan order selesai dan performa Re-Jastiper</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/admin/reports</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Laporan order selesai dan performa Re-Jastiper, mengikuti filter periode dan Toko.</p>
+              <div class="small"><strong>Trace:</strong> AJ-17; masuk MVP via D-01</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">admin-reports.html</div>
+            </a>
+      </div>
+    </section><section class="mt-6">
+      <div class="section-head">
+        <h2>Re-Jastiper</h2>
+      </div>
+      <p class="small muted">Backoffice Re-Jastiper; semua data mengikuti tenant aktif.</p>
+      <div class="grid cols-2 mt-3">
+        <a class="card" href="rejastiper-dashboard.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Tenant aktif</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/rejastiper/dashboard</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Tenant aktif, ringkasan pool/order aktif/selesai, pintasan, info pool tidak aktif.</p>
+              <div class="small"><strong>Trace:</strong> RJ-01, RJ-02, RJ-03; PAGES 5.1</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">rejastiper-dashboard.html</div>
+            </a><a class="card" href="rejastiper-pool.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Pool order tanpa data pribadi customer sebelum klaim</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/rejastiper/pool</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Pool order tanpa data pribadi customer sebelum klaim, tombol Klaim Order, state 409.</p>
+              <div class="small"><strong>Trace:</strong> RJ-04, RJ-05; PAGES 5.2</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">rejastiper-pool.html</div>
+            </a><a class="card" href="rejastiper-orders.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Daftar order yang di-assign/diklaim</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/rejastiper/orders</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Daftar order yang di-assign/diklaim, filter aktif dan riwayat.</p>
+              <div class="small"><strong>Trace:</strong> RJ-06, RJ-09; PAGES 5.3</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">rejastiper-orders.html</div>
+            </a><a class="card" href="rejastiper-order-detail.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">State READY_TO_PROCESS</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/rejastiper/orders/[id]</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">State READY_TO_PROCESS: kontak customer terbuka setelah klaim, tombol Mulai Proses, tanpa aksi verifikasi/selesai/gagal.</p>
+              <div class="small"><strong>Trace:</strong> RJ-07, RJ-10; PAGES 5.4</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">rejastiper-order-detail.html</div>
+            </a><a class="card" href="rejastiper-order-upload.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">State IN_PROCESS</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/rejastiper/orders/[id]</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">State IN_PROCESS: unggah bukti pembelian dengan peringatan privasi.</p>
+              <div class="small"><strong>Trace:</strong> RJ-08, RJ-09, RJ-10; PAGES 5.4</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">rejastiper-order-upload.html</div>
+            </a><a class="card" href="rejastiper-order-completed.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">State COMPLETED</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/rejastiper/orders/[id]</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">State COMPLETED: status terminal hanya lihat, bukti pembelian, receipt/resi, tanpa aksi ubah status.</p>
+              <div class="small"><strong>Trace:</strong> RJ-09, RJ-10; PAGES 5.4</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">rejastiper-order-completed.html</div>
+            </a>
+      </div>
+    </section><section class="mt-6">
+      <div class="section-head">
+        <h2>Super Admin</h2>
+      </div>
+      <p class="small muted">Backoffice platform; monitoring read-only dan tanpa aksi operasional tenant.</p>
+      <div class="grid cols-2 mt-3">
+        <a class="card" href="super-admin-dashboard.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Ringkasan tenant</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/super-admin/dashboard</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Ringkasan tenant, Toko, menu, order per status lintas tenant.</p>
+              <div class="small"><strong>Trace:</strong> SA-08, SA-09; PAGES 6.1</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">super-admin-dashboard.html</div>
+            </a><a class="card" href="super-admin-tenants.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Daftar tenant</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/super-admin/tenants</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Daftar tenant, buat tenant + subdomain, aktifkan/suspend.</p>
+              <div class="small"><strong>Trace:</strong> SA-01, SA-02; PAGES 6.2</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">super-admin-tenants.html</div>
+            </a><a class="card" href="super-admin-tenant-detail.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Profil</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/super-admin/tenants/[id]</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Profil, domain, anggota/membership, QRIS metadata, ringkasan monitoring.</p>
+              <div class="small"><strong>Trace:</strong> SA-03, SA-07; PAGES 6.3</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">super-admin-tenant-detail.html</div>
+            </a><a class="card" href="super-admin-domains.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Daftar domain; custom domain ditandai belum tersedia di MVP</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/super-admin/domains</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Daftar domain; custom domain ditandai belum tersedia di MVP.</p>
+              <div class="small"><strong>Trace:</strong> SA-03, SA-11; PAGES 6.4</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">super-admin-domains.html</div>
+            </a><a class="card" href="super-admin-stores.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Toko global</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/super-admin/stores</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Toko global: daftar, tambah/ubah, nonaktifkan dengan info dampak.</p>
+              <div class="small"><strong>Trace:</strong> SA-04; PAGES 6.5</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">super-admin-stores.html</div>
+            </a><a class="card" href="super-admin-catalog.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Menu global</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/super-admin/catalog</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Menu global: filter, tambah/ubah, harga katalog, nonaktifkan.</p>
+              <div class="small"><strong>Trace:</strong> SA-05; PAGES 6.6</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">super-admin-catalog.html</div>
+            </a><a class="card" href="super-admin-users.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Akun staff</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/super-admin/users</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Akun staff, buat akun, status, membership, tanpa password hash.</p>
+              <div class="small"><strong>Trace:</strong> SA-06, SA-07; PAGES 6.7</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">super-admin-users.html</div>
+            </a><a class="card" href="super-admin-monitoring.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Order lintas tenant read-only</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/super-admin/monitoring</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Order lintas tenant read-only, filter, banner read-only, tanpa bukti file.</p>
+              <div class="small"><strong>Trace:</strong> SA-08, SA-09, SA-10; PAGES 6.8</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">super-admin-monitoring.html</div>
+            </a><a class="card" href="super-admin-monitoring-order.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Detail order read-only</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/super-admin/monitoring/orders/[id]</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Detail order read-only: item, status, timeline, metadata payment/receipt/resi.</p>
+              <div class="small"><strong>Trace:</strong> SA-10; PAGES 6.8</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">super-admin-monitoring-order.html</div>
+            </a>
+      </div>
+    </section><section class="mt-6">
+      <div class="section-head">
+        <h2>Design System</h2>
+      </div>
+      <p class="small muted">Spesimen token terang dan gelap, tipografi, komponen, dan status.</p>
+      <div class="grid cols-2 mt-3">
+        <a class="card" href="design-system.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Warna</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">Specimen</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Warna, tipografi, tombol, form, status, contoh pemisahan harga menu dan fee jastip, token mode gelap.</p>
+              <div class="small"><strong>Trace:</strong> DESIGN.md §2</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">design-system.html</div>
+            </a>
+      </div>
+    </section><section class="mt-6">
+      <div class="section-head">
+        <h2>Mode Gelap (dark)</h2>
+      </div>
+      <p class="small muted">Varian gelap layar utama. Token memakai data-surface + data-theme="dark"; receipt PNG dan QRIS tetap di kanvas terang.</p>
+      <div class="grid cols-2 mt-3">
+        <a class="card" href="storefront-catalog-dark.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Katalog tenant dalam mode gelap</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Katalog tenant dalam mode gelap: media token, harga menu + fee jastip, bar keranjang sticky.</p>
+              <div class="small"><strong>Trace:</strong> C-01, C-02, C-03, C-04; D-03</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">storefront-catalog-dark.html</div>
+            </a><a class="card" href="storefront-cart-dark.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Keranjang dan ringkasan dalam mode gelap</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/cart</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Keranjang dan ringkasan dalam mode gelap.</p>
+              <div class="small"><strong>Trace:</strong> C-04; D-03</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">storefront-cart-dark.html</div>
+            </a><a class="card" href="storefront-checkout-dark.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Checkout guest dan ringkasan dalam mode gelap</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/checkout</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Checkout guest dan ringkasan dalam mode gelap.</p>
+              <div class="small"><strong>Trace:</strong> C-05, C-06; D-03</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">storefront-checkout-dark.html</div>
+            </a><a class="card" href="storefront-track-verify-dark.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Form verifikasi tracking dalam mode gelap</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/track, /track/[trackingToken]</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Form verifikasi tracking dalam mode gelap.</p>
+              <div class="small"><strong>Trace:</strong> C-11, A-02; D-03</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">storefront-track-verify-dark.html</div>
+            </a><a class="card" href="storefront-track-detail-dark.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Tracking detail</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/track/[trackingToken]</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Tracking detail, receipt PNG, dan bukti pembelian dalam mode gelap.</p>
+              <div class="small"><strong>Trace:</strong> C-11, C-12, C-13, A-07; D-03</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">storefront-track-detail-dark.html</div>
+            </a><a class="card" href="admin-dashboard-dark.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Dasbor Admin Jastiper dan antrean kerja dalam mode gelap</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/admin/dashboard</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Dasbor Admin Jastiper dan antrean kerja dalam mode gelap.</p>
+              <div class="small"><strong>Trace:</strong> AJ-01, AJ-07, AJ-16; D-03</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">admin-dashboard-dark.html</div>
+            </a><a class="card" href="admin-reports-dark.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Laporan Admin Jastiper (MVP) dalam mode gelap</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/admin/reports</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Laporan Admin Jastiper (MVP) dalam mode gelap.</p>
+              <div class="small"><strong>Trace:</strong> AJ-17; D-01, D-03</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">admin-reports-dark.html</div>
+            </a><a class="card" href="rejastiper-dashboard-dark.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Dasbor Re-Jastiper dalam mode gelap</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/rejastiper/dashboard</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Dasbor Re-Jastiper dalam mode gelap.</p>
+              <div class="small"><strong>Trace:</strong> RJ-01, RJ-02, RJ-03; D-03</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">rejastiper-dashboard-dark.html</div>
+            </a><a class="card" href="rejastiper-pool-dark.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Pool order Re-Jastiper dalam mode gelap</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/rejastiper/pool</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Pool order Re-Jastiper dalam mode gelap.</p>
+              <div class="small"><strong>Trace:</strong> RJ-04, RJ-05; D-03</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">rejastiper-pool-dark.html</div>
+            </a><a class="card" href="super-admin-dashboard-dark.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Dasbor Super Admin dalam mode gelap</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/super-admin/dashboard</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Dasbor Super Admin dalam mode gelap.</p>
+              <div class="small"><strong>Trace:</strong> SA-08, SA-09; D-03</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">super-admin-dashboard-dark.html</div>
+            </a><a class="card" href="super-admin-monitoring-dark.html" style="text-decoration:none;color:inherit">
+              <div class="between align-start">
+                <strong style="font-size:15px">Monitoring read-only Super Admin dalam mode gelap</strong>
+                <span class="small" style="color:var(--accent-ink);font-weight:700;flex-shrink:0">Buka</span>
+              </div>
+              <div class="mono mt-2" style="color:var(--text-muted)">/super-admin/monitoring</div>
+              <p class="small muted mt-2" style="margin-bottom:6px">Monitoring read-only Super Admin dalam mode gelap.</p>
+              <div class="small"><strong>Trace:</strong> SA-08, SA-09, SA-10; D-03</div>
+              <div class="mono small mt-2" style="color:var(--text-muted)">super-admin-monitoring-dark.html</div>
+            </a>
+      </div>
+    </section>
+  </div>
+</main>
+</body>
+</html>

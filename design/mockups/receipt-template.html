@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Receipt template · Mockup NOTA</title>
+  <link rel="stylesheet" href="../../packages/ui/src/design-system/tokens.css">
+  <link rel="stylesheet" href="mockup.css">
+</head>
+<body class="mockup">
+  <header class="mockup-bar">
+    <span class="brand">NOTA · Mockup</span>
+    <span class="route">Template receipt PNG acuan 720px</span>
+    <span>Sistem</span>
+    <span class="note"><span class="mockup-tag">Data contoh</span><a href="index.html">Katalog mockup</a></span>
+  </header>
+  <main data-surface="storefront" style="background:#E7E2D8;padding:24px 12px;overflow-x:auto">
+  <style>
+    .receipt-sheet {
+      width: 720px;
+      margin: 0 auto;
+      padding: 32px;
+      background: #FFFFFF;
+      color: var(--ink-950);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      border: 1px solid var(--surface-border);
+      border-radius: 12px;
+    }
+    .receipt-sheet h1 { margin: 0; font-size: 24px; line-height: 1.2; }
+    .receipt-sheet h2 { margin: 0 0 8px; font-size: 15px; }
+    .receipt-sheet .rs-head { display: flex; justify-content: space-between; gap: 24px; padding-bottom: 18px; border-bottom: 2px dashed var(--surface-border-strong); }
+    .receipt-sheet .rs-brand { display: flex; gap: 12px; align-items: center; }
+    .receipt-sheet .rs-mark { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 12px; background: var(--sambal-50); color: var(--sambal-700); font-weight: 800; font-size: 18px; border: 1px solid var(--surface-border); }
+    .receipt-sheet .rs-meta { text-align: right; font-size: 12px; color: var(--ink-600); }
+    .receipt-sheet .rs-meta strong { display: block; color: var(--ink-950); font-size: 13px; }
+    .receipt-sheet .rs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding: 18px 0; border-bottom: 1px dashed var(--surface-border-strong); }
+    .receipt-sheet .rs-label { color: var(--ink-600); font-size: 12px; display: block; }
+    .receipt-sheet .rs-strong { font-weight: 700; }
+    .receipt-sheet table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    .receipt-sheet th, .receipt-sheet td { padding: 8px 4px; border-bottom: 1px solid var(--surface-border); text-align: left; vertical-align: top; }
+    .receipt-sheet th { font-size: 11px; color: var(--ink-600); font-weight: 600; }
+    .receipt-sheet .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .receipt-sheet .rs-totals { margin-left: auto; width: 320px; margin-top: 16px; display: grid; gap: 6px; }
+    .receipt-sheet .rs-total-row { display: flex; justify-content: space-between; gap: 24px; }
+    .receipt-sheet .rs-total-row.grand { border-top: 2px dashed var(--surface-border-strong); padding-top: 10px; font-size: 17px; font-weight: 800; }
+    .receipt-sheet .rs-paying { margin-top: 20px; padding: 16px; border: 1px solid var(--surface-border); border-radius: 10px; background: var(--paper-50); }
+    .receipt-sheet .rs-foot { margin-top: 20px; padding-top: 14px; border-top: 1px dashed var(--surface-border-strong); font-size: 11px; color: var(--ink-600); display: flex; justify-content: space-between; gap: 24px; }
+    .receipt-sheet .rs-mono { font-family: var(--font-mono); font-size: 12px; }
+  </style>
+  <article class="receipt-sheet" id="receipt-sheet">
+    <header class="rs-head">
+      <div class="rs-brand">
+        <span class="rs-mark" aria-hidden="true">DJ</span>
+        <div>
+          <h1>Dapur Jajan Bandung</h1>
+          <div style="color:var(--ink-600);font-size:13px">Storefront jastip · dapurjajan.jastip.example</div>
+          <div style="color:var(--ink-600);font-size:13px">WA 0812-3456-7890</div>
+        </div>
+      </div>
+      <div class="rs-meta">
+        <strong>RECEIPT</strong>
+        <span class="rs-mono">RCP-20261230-206417</span><br>
+        <span>Dibuat 30 Des 2026, 14.18 WIB</span>
+      </div>
+    </header>
+
+    <section class="rs-grid">
+      <div>
+        <span class="rs-label">Nomor order</span>
+        <div class="rs-strong rs-mono">ORD-20261230-000124</div>
+        <span class="rs-label" style="margin-top:10px">Nomor resi</span>
+        <div class="rs-strong rs-mono">JST-20261230-482913</div>
+      </div>
+      <div>
+        <span class="rs-label">Customer</span>
+        <div class="rs-strong">Rani Puspita</div>
+        <div>0812-3456-7890</div>
+        <span class="rs-label" style="margin-top:10px">Status</span>
+        <div class="rs-strong">Pembayaran Diverifikasi</div>
+      </div>
+    </section>
+
+    <section>
+      <h2 style="margin-top:16px">Item order</h2>
+      <table>
+        <thead>
+          <tr><th>Menu / Toko</th><th class="num">Qty</th><th class="num">Harga menu</th><th class="num">Fee jastip/unit</th><th class="num">Subtotal</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+                <td><strong>Seblak Jeletot</strong><br><span style="color:var(--ink-600);font-size:12px">Seblak Bu Rini · Level 3, tanpa sosis</span></td>
+                <td class="num">2</td>
+                <td class="num">Rp20.000</td>
+                <td class="num">Rp5.000</td>
+                <td class="num">Rp50.000</td>
+              </tr><tr>
+                <td><strong>Batagor Riri Komplit</strong><br><span style="color:var(--ink-600);font-size:12px">Batagor Riri</span></td>
+                <td class="num">1</td>
+                <td class="num">Rp25.000</td>
+                <td class="num">Rp5.000</td>
+                <td class="num">Rp30.000</td>
+              </tr>
+        </tbody>
+      </table>
+      <div class="rs-totals">
+        <div class="rs-total-row"><span>Subtotal menu</span><span class="rs-strong">Rp65.000</span></div>
+        <div class="rs-total-row"><span>Total fee jastip</span><span class="rs-strong">Rp15.000</span></div>
+        <div class="rs-total-row grand"><span>Total tagihan</span><span>Rp80.000</span></div>
+      </div>
+    </section>
+
+    <section class="rs-paying">
+      <h2>Pembayaran</h2>
+      <div class="row wrap" style="justify-content:space-between">
+        <span>Metode: <strong>QRIS statis</strong></span>
+        <span>QRIS Utama · Dapur Jajan Bandung</span>
+        <span>Diverifikasi oleh <strong>Nadia Puspita</strong></span>
+      </div>
+      <p style="margin:10px 0 0;font-size:12px;color:var(--ink-600)">Simpan receipt ini dan nomor resi. Tracking: <span class="rs-mono">https://dapurjajan.jastip.example/track/&lt;trackingToken&gt;</span></p>
+    </section>
+
+    <footer class="rs-foot">
+      <span>Receipt dibuat otomatis oleh sistem setelah pembayaran diverifikasi. Harga menu dan fee jastip ditampilkan terpisah.</span>
+      <span style="white-space:nowrap">Contoh desain · data contoh</span>
+    </footer>
+  </article>
+</main>
+</body>
+</html>

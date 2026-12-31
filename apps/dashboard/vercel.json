@@ -1,10 +1,8 @@
 {
-  "buildCommand": "npm run build",
+  "git": { "deploymentEnabled": false },
+  "buildCommand": "pnpm --filter @jastip/dashboard... build",
   "devCommand": "npm run dev",
   "installCommand": "pnpm install",
   "framework": "nextjs",
-  "regions": ["sin1"],
-  "env": {
-    "NEXT_PUBLIC_API_URL": "https://api.jastip.com"
-  }
+  "regions": ["sin1"]
 }

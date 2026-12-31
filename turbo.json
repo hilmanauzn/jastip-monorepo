@@ -15,9 +15,9 @@
     "db:generate": {
       "outputs": ["node_modules/.prisma/**"]
     },
-    "db:push": {},
-    "db:migrate": {},
-    "db:studio": {}
+    "db:push": { "cache": false },
+    "db:migrate": { "cache": false },
+    "db:studio": { "cache": false }
   },
-  "globalEnv": ["DATABASE_URL", "JWT_SECRET", "CORS_ORIGIN", "NEXT_PUBLIC_API_URL"]
+  "globalEnv": ["DATABASE_URL", "JWT_SECRET", "CORS_ORIGIN", "NEXT_PUBLIC_API_URL", "PLATFORM_BASE_DOMAIN"]
 }

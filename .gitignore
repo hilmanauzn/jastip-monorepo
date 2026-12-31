@@ -34,11 +34,13 @@ pnpm-debug.log*
 coverage/
 .nyc_output/
 
+# AI harness temp files
+packages/shared-types/prisma/.harness-schema.prisma
+
 # Database
 *.db
 *.sqlite
 *.sqlite3
-prisma/migrations/
 
 # Fly.io
 fly.toml.local

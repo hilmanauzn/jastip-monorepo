@@ -1,468 +1,204 @@
-// ============================================
-// SHARED TYPES - Core domain types
-// ============================================
+// Shared domain types & constants for Platform Jastip Multi-Tenant White-Label.
 
-export type Role = 'SUPER_ADMIN' | 'ADMIN_TENANT' | 'STAFF' | string;
+export const ORDER_STATUSES = [
+  'WAITING_PAYMENT',
+  'PAYMENT_VERIFIED',
+  'READY_TO_PROCESS',
+  'IN_PROCESS',
+  'PURCHASE_PROOF_UPLOADED',
+  'COMPLETED',
+  'FAILED_EXPIRED',
+] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
-export type OrderStatus = 'DRAFT' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'DELIVERED' | 'CANCELLED' | string;
-export type PaymentStatus = 'UNPAID' | 'PARTIAL' | 'PAID' | 'REFUNDED' | string;
+export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  WAITING_PAYMENT: 'Menunggu Pembayaran',
+  PAYMENT_VERIFIED: 'Pembayaran Diverifikasi',
+  READY_TO_PROCESS: 'Siap Diproses',
+  IN_PROCESS: 'Diproses',
+  PURCHASE_PROOF_UPLOADED: 'Bukti Pembelian Diunggah',
+  COMPLETED: 'Selesai',
+  FAILED_EXPIRED: 'Gagal/Kadaluarsa',
+};
 
-export type RuleType = 'PER_UNIT' | 'PER_MULTIPLE' | 'PER_ORDER' | 'TIERED' | string;
-export type AppliesTo = 'ALL' | 'INCLUDE_JASTIP' | string;
+export const TERMINAL_ORDER_STATUSES: OrderStatus[] = ['COMPLETED', 'FAILED_EXPIRED'];
 
-// ============================================
-// TENANT
-// ============================================
+export const TENANT_STATUSES = ['ONBOARDING', 'ACTIVE', 'SUSPENDED'] as const;
+export type TenantStatus = (typeof TENANT_STATUSES)[number];
+
+export const PLATFORM_ROLES = ['SUPER_ADMIN', 'MEMBER'] as const;
+export type PlatformRole = (typeof PLATFORM_ROLES)[number];
+
+export const MEMBERSHIP_ROLES = ['ADMIN_JASTIPER', 'RE_JASTIPER'] as const;
+export type MembershipRole = (typeof MEMBERSHIP_ROLES)[number];
+
+export const MEMBERSHIP_STATUSES = ['ACTIVE', 'SUSPENDED', 'REMOVED'] as const;
+export type MembershipStatus = (typeof MEMBERSHIP_STATUSES)[number];
+
+export const PAYMENT_STATUSES = ['SUBMITTED', 'VERIFIED', 'REJECTED'] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+
+export const ASSIGNMENT_SOURCES = ['MANUAL_ASSIGN', 'POOL_CLAIM', 'SELF'] as const;
+export type AssignmentSource = (typeof ASSIGNMENT_SOURCES)[number];
+
+export const ASSIGNMENT_STATUSES = ['ACTIVE', 'RELEASED', 'COMPLETED', 'CANCELLED'] as const;
+export type AssignmentStatus = (typeof ASSIGNMENT_STATUSES)[number];
+
+export const DOMAIN_TYPES = ['PLATFORM_SUBDOMAIN', 'CUSTOM'] as const;
+export const DOMAIN_STATUSES = ['ACTIVE', 'PENDING', 'FAILED', 'DISABLED'] as const;
+
+export const FORBIDDEN_SLUGS = [
+  'www',
+  'admin',
+  'api',
+  'app',
+  'dashboard',
+  'auth',
+  'login',
+  'register',
+  'track',
+  'status',
+  'help',
+  'support',
+] as const;
+
+export const SLUG_REGEX = /^[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])?$/;
+
+export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
 export interface Tenant {
   id: string;
   name: string;
   slug: string;
-  domain?: string | null;
+  status: TenantStatus;
+  description?: string | null;
   logoUrl?: string | null;
-  settings?: Record<string, unknown> | string | null;
-  isActive: boolean;
+  primaryColor?: string | null;
+  contactWhatsapp?: string | null;
+  jastipFeePerItem: number;
+  allowManualAssign: boolean;
+  allowPoolClaim: boolean;
+  settings?: string | null;
   createdAt: Date | string;
   updatedAt: Date | string;
 }
 
-export interface CreateTenantInput {
+export interface Domain {
+  id: string;
+  tenantId: string;
+  hostname: string;
+  type: 'PLATFORM_SUBDOMAIN' | 'CUSTOM';
+  isPrimary: boolean;
+  status: 'ACTIVE' | 'PENDING' | 'FAILED' | 'DISABLED';
+}
+
+export interface StaffUser {
+  id: string;
+  email: string;
+  name: string;
+  phone?: string | null;
+  platformRole: PlatformRole;
+  status: 'ACTIVE' | 'SUSPENDED';
+  createdAt?: Date | string;
+  updatedAt?: Date | string;
+}
+
+export interface MembershipSummary {
+  membershipId: string;
+  tenantId: string;
+  tenantName: string;
+  tenantSlug: string;
+  role: MembershipRole;
+  status: MembershipStatus;
+}
+
+export interface Store {
+  id: string;
   name: string;
   slug: string;
-  domain?: string;
-  logoUrl?: string;
-  settings?: Record<string, unknown> | string;
-}
-
-export interface UpdateTenantInput {
-  name?: string;
-  slug?: string;
-  domain?: string | null;
-  logoUrl?: string | null;
-  settings?: Record<string, unknown> | string | null;
-  isActive?: boolean;
-}
-
-// ============================================
-// USER
-// ============================================
-
-export interface User {
-  id: string;
-  email: string;
-  name: string;
-  role: Role;
-  tenantId: string;
-  lastLoginAt?: Date | string | null;
-  createdAt: Date | string;
-  updatedAt: Date | string;
-}
-
-export interface CreateUserInput {
-  email: string;
-  password: string;
-  name: string;
-  role: Role;
-  tenantId: string;
-}
-
-export interface UpdateUserInput {
-  email?: string;
-  name?: string;
-  role?: Role;
-  password?: string;
-}
-
-// ============================================
-// RESTAURANT
-// ============================================
-
-export interface Restaurant {
-  id: string;
-  name: string;
-  jastipFee: number;
-  multiple: number;
-  taxService: number;
-  taxCharge: number;
+  description?: string | null;
+  address?: string | null;
+  imageUrl?: string | null;
   isActive: boolean;
-  tenantId: string;
-  createdAt: Date | string;
-  updatedAt: Date | string;
-  _count?: { menus: number };
-  jastipOverride?: number | null;
 }
 
-export interface CreateRestaurantInput {
-  name: string;
-  jastipFee: number;
-  multiple?: number;
-  taxService?: number;
-  taxCharge?: number;
-  isActive?: boolean;
-  tenantId: string;
-}
-
-export interface UpdateRestaurantInput {
-  name?: string;
-  jastipFee?: number;
-  multiple?: number;
-  taxService?: number;
-  taxCharge?: number;
-  isActive?: boolean;
-}
-
-// ============================================
-// MENU
-// ============================================
-
-export interface MenuItem {
+export interface Menu {
   id: string;
-  externalId?: string | null;
-  restaurantId: string;
-  restaurant?: Restaurant;
+  scope: 'GLOBAL' | 'TENANT_CUSTOM';
+  tenantId?: string | null;
+  storeId?: string | null;
   name: string;
   description?: string | null;
+  category?: string | null;
   price: number;
-  category: string;
-  includeJastip: boolean;
-  jastipFeeSpecial?: number | null;
-  addons: string[];
   imageUrl?: string | null;
+  isActive: boolean;
+}
+
+export interface StorefrontMenuItem {
+  menuId: string;
+  name: string;
+  description: string | null;
+  imageUrl: string | null;
+  category: string | null;
+  store: { id: string; name: string; slug: string } | null;
+  price: number;
+  jastipFeePerItem: number;
   isAvailable: boolean;
-  sortOrder: number;
-  tenantId: string;
-  createdAt: Date | string;
-  updatedAt: Date | string;
 }
 
-export interface CreateMenuItemInput {
-  restaurantId: string;
-  externalId?: string;
+export interface StorefrontContext {
+  tenantId: string;
   name: string;
-  description?: string;
-  price: number;
-  category: string;
-  includeJastip?: boolean;
-  jastipFeeSpecial?: number;
-  addons?: string[];
-  imageUrl?: string;
-  isAvailable?: boolean;
-  sortOrder?: number;
-  tenantId: string;
-}
-
-export interface UpdateMenuItemInput {
-  restaurantId?: string;
-  externalId?: string | null;
-  name?: string;
-  description?: string | null;
-  price?: number;
-  category?: string;
-  includeJastip?: boolean;
-  jastipFeeSpecial?: number | null;
-  addons?: string[];
-  imageUrl?: string | null;
-  isAvailable?: boolean;
-  sortOrder?: number;
-}
-
-export interface MenuCategory {
-  id: string;
-  name: string;
-  tenantId: string;
-  sortOrder: number;
-  isActive: boolean;
-  createdAt: Date | string;
-  updatedAt: Date | string;
-}
-
-// ============================================
-// JASTIP RULES
-// ============================================
-
-export interface JastipRuleGlobal {
-  id: string;
-  type: RuleType;
-  multiple: number;
-  fee: number;
-  appliesTo: AppliesTo;
-  minOrderQty: number;
-  maxFee?: number | null;
-  isActive: boolean;
-  createdAt: Date | string;
-  updatedAt: Date | string;
-}
-
-export interface JastipRuleTenant {
-  id: string;
-  tenantId: string;
-  type?: RuleType | null;
-  multiple?: number | null;
-  fee?: number | null;
-  appliesTo?: AppliesTo | null;
-  minOrderQty?: number | null;
-  maxFee?: number | null;
-  useGlobalRule: boolean;
-  createdAt: Date | string;
-  updatedAt: Date | string;
-}
-
-export interface JastipRuleTier {
-  id: string;
-  ruleId: string;
-  minQty: number;
-  maxQty?: number | null;
-  fee: number;
-  createdAt: Date | string;
-}
-
-export interface CreateJastipRuleGlobalInput {
-  type?: RuleType;
-  multiple?: number;
-  fee?: number;
-  appliesTo?: AppliesTo;
-  minOrderQty?: number;
-  maxFee?: number;
-}
-
-export interface UpdateJastipRuleGlobalInput {
-  type?: RuleType;
-  multiple?: number;
-  fee?: number;
-  appliesTo?: AppliesTo;
-  minOrderQty?: number;
-  maxFee?: number | null;
-  isActive?: boolean;
-}
-
-export interface UpdateJastipRuleTenantInput {
-  type?: RuleType | null;
-  multiple?: number | null;
-  fee?: number | null;
-  appliesTo?: AppliesTo | null;
-  minOrderQty?: number | null;
-  maxFee?: number | null;
-  useGlobalRule?: boolean;
-}
-
-// ============================================
-// CUSTOMER
-// ============================================
-
-export interface Customer {
-  id: string;
-  name: string;
-  phone?: string | null;
-  email?: string | null;
-  tenantId: string;
-  createdAt: Date | string;
-  updatedAt: Date | string;
-}
-
-export interface CreateCustomerInput {
-  name: string;
-  phone?: string;
-  email?: string;
-  tenantId: string;
-}
-
-export interface UpdateCustomerInput {
-  name?: string;
-  phone?: string | null;
-  email?: string | null;
-}
-
-// ============================================
-// ORDERS
-// ============================================
-
-export interface Order {
-  id: string;
-  orderNumber: string;
-  customerId?: string | null;
-  customer?: Customer | null;
-  customerName: string;
-  status: OrderStatus;
-  subtotal: number;
-  jastipFeeTotal: number;
-  taxServiceTotal: number;
-  taxChargeTotal: number;
-  grandTotal: number;
-  ongkir: number;
-  destination?: string | null;
-  paymentStatus: PaymentStatus;
-  notes?: string | null;
-  tenantId: string;
-  createdAt: Date | string;
-  updatedAt: Date | string;
-  items?: OrderItem[];
-  restaurantFees?: OrderRestaurantFee[];
+  slug: string;
+  description: string | null;
+  logoUrl: string | null;
+  primaryColor: string | null;
+  contactWhatsapp: string | null;
+  jastipFeePerItem: number;
+  allowManualAssign: boolean;
+  allowPoolClaim: boolean;
+  hostname: string;
+  qrisReady: boolean;
 }
 
 export interface OrderItem {
   id: string;
-  orderId: string;
-  menuItemId?: string | null;
-  name: string;
-  description?: string | null;
-  price: number;
-  basePrice?: number | null;
+  menuId?: string | null;
+  storeId?: string | null;
+  storeName?: string | null;
+  menuName: string;
+  menuPrice: number;
+  jastipFeePerItem: number;
   quantity: number;
-  category: string;
-  includeJastip: boolean;
-  jastipFeeSpecial?: number | null;
-  selectedAddon?: string | null;
-  isManual: boolean;
-  subtotal: number;
-  createdAt: Date | string;
+  lineTotal: number;
+  notes?: string | null;
 }
 
-export interface OrderRestaurantFee {
+export interface OrderSummary {
   id: string;
-  orderId: string;
-  restaurantId: string;
-  restaurantName: string;
-  subtotal: number;
-  subtotalTaxable: number;
-  subtotalNonTax: number;
-  calculatedFee: number;
-  overrideFee?: number | null;
-  finalFee: number;
-  taxServiceAmount: number;
-  taxChargeAmount: number;
-  total: number;
-  totalQuantity: number;
-  qtyIncludeJastip: number;
-  multiple: number;
-  batches: number;
-  hasMultipleWarning: boolean;
-  createdAt: Date | string;
-}
-
-export interface CreateOrderInput {
-  customerId?: string;
+  orderNumber: string;
   customerName: string;
-  items: CreateOrderItemInput[];
-  ongkir?: number;
-  destination?: string;
-  notes?: string;
-  jastipOverrides?: Record<string, number>;
-  tenantId: string;
-}
-
-export interface CreateOrderItemInput {
-  menuItemId?: string;
-  name: string;
-  description?: string;
-  price: number;
-  basePrice?: number;
-  quantity: number;
-  category: string;
-  includeJastip?: boolean;
-  jastipFeeSpecial?: number;
-  selectedAddon?: string;
-  isManual?: boolean;
-}
-
-export interface UpdateOrderStatusInput {
+  customerPhone: string;
+  customerNote?: string | null;
   status: OrderStatus;
+  subtotal: number;
+  jastipTotal: number;
+  grandTotal: number;
+  failureReason?: string | null;
+  createdAt: string;
+  items?: OrderItem[];
 }
 
-export interface UpdateOrderPaymentInput {
-  paymentStatus: PaymentStatus;
+export interface ApiSuccess<T> {
+  success: true;
+  data: T;
+  meta?: { page?: number; limit?: number; total?: number; totalPages?: number };
 }
 
-export interface OrderPreviewInput {
-  items: CreateOrderItemInput[];
-  ongkir?: number;
-  destination?: string;
-  jastipOverrides?: Record<string, number>;
-  tenantId: string;
+export interface ApiFailure {
+  success: false;
+  error: { code: string; message: string; details?: unknown };
 }
 
-// ============================================
-// SETTINGS
-// ============================================
-
-export interface Settings {
-  id: string;
-  tenantId: string;
-  shopName: string;
-  tagline: string;
-  bankAccounts: string[];
-  qrisImageUrl?: string | null;
-  logoUrl?: string | null;
-  updatedAt: Date | string;
-}
-
-export interface UpdateSettingsInput {
-  shopName?: string;
-  tagline?: string;
-  bankAccounts?: string[];
-  qrisImageUrl?: string | null;
-  logoUrl?: string | null;
-}
-
-// ============================================
-// ANALYTICS
-// ============================================
-
-export interface SalesAnalytics {
-  period: 'daily' | 'weekly' | 'monthly';
-  data: SalesDataPoint[];
-  summary: {
-    totalOrders: number;
-    totalRevenue: number;
-    totalJastipFee: number;
-    avgOrderValue: number;
-  };
-}
-
-export interface SalesDataPoint {
-  date: string;
-  orders: number;
-  revenue: number;
-  jastipFee: number;
-}
-
-export interface TopItemAnalytics {
-  menuItemId: string;
-  name: string;
-  category: string;
-  quantity: number;
-  revenue: number;
-}
-
-export interface CategoryAnalytics {
-  category: string;
-  orders: number;
-  revenue: number;
-  items: number;
-}
-
-// ============================================
-// API RESPONSE WRAPPERS
-// ============================================
-
-export interface ApiResponse<T> {
-  success: boolean;
-  data?: T;
-  error?: string;
-  meta?: {
-    page?: number;
-    limit?: number;
-    total?: number;
-    totalPages?: number;
-  };
-}
-
-export interface PaginatedResponse<T> {
-  success: boolean;
-  data: T[];
-  meta: {
-    page: number;
-    limit: number;
-    total: number;
-    totalPages: number;
-  };
-}
+export type ApiResponse<T> = ApiSuccess<T> | ApiFailure;

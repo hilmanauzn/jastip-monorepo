@@ -9,6 +9,7 @@
     "dev": "turbo run dev",
     "build": "turbo run build",
     "lint": "turbo run lint",
+    "harness": "node scripts/harness/verify.mjs",
     "format": "prettier --write \"**/*.{ts,tsx,json,md}\"",
     "db:generate": "turbo run db:generate",
     "db:push": "turbo run db:push",
@@ -19,9 +20,7 @@
     "storybook:ui": "storybook dev -p 6006 --config-dir packages/ui/.storybook",
     "build-storybook:ui": "storybook build --config-dir packages/ui/.storybook",
     "storybook:dashboard": "storybook dev -p 6007 --config-dir apps/dashboard/.storybook",
-    "build-storybook:dashboard": "storybook build --config-dir apps/dashboard/.storybook --output-dir apps/dashboard/storybook-static",
-    "storybook:pos": "storybook dev -p 6008 --config-dir apps/pos/.storybook",
-    "build-storybook:pos": "storybook build --config-dir apps/pos/.storybook --output-dir apps/pos/storybook-static"
+    "build-storybook:dashboard": "storybook build --config-dir apps/dashboard/.storybook --output-dir apps/dashboard/storybook-static"
   },
   "devDependencies": {
     "@chromatic-com/storybook": "^3.2.0",

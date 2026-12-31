@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Storefront · Akun customer · Mockup NOTA</title>
+  <link rel="stylesheet" href="../../packages/ui/src/design-system/tokens.css">
+  <link rel="stylesheet" href="mockup.css">
+</head>
+<body class="mockup">
+  <header class="mockup-bar">
+    <span class="brand">NOTA · Mockup</span>
+    <span class="route">https://dapurjajan.jastip.example/account/login and /account/register</span>
+    <span>Customer</span>
+    <span class="note"><span class="mockup-tag">Data contoh</span><a href="index.html">Katalog mockup</a></span>
+  </header>
+  <div class="mock-frames"><section class="phone-frame" id="login">
+        <div class="frame-label">/account/login · Masuk akun customer</div>
+        <div class="sf-app" data-surface="storefront"><header class="sf-topbar">
+    <div class="row grow" style="gap:6px">
+      <a class="icon-btn" href="storefront-catalog.html" aria-label="Kembali ke katalog"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+      <div class="sf-brandline grow">
+        <div class="grow">
+          <strong>Masuk Akun</strong>
+          <span>Dapur Jajan Bandung</span>
+        </div>
+      </div>
+    </div>
+    <div class="sf-actions">
+      
+      <button class="icon-btn" type="button" aria-label="Ganti mode terang atau gelap" title="Mode terang atau gelap"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/></svg></button>
+    </div>
+  </header>
+      <div class="sf-wrap">
+        <h1 class="card-title mt-3" style="font-size:20px">Masuk ke Dapur Jajan Bandung</h1>
+        <p class="small muted">Akun hanya berlaku di storefront tenant ini.</p>
+        <form class="form-grid mt-4" action="#" method="post">
+          <div class="field">
+            <label class="label" for="login-identifier">Nomor HP/WhatsApp atau email</label>
+            <input class="input" id="login-identifier" autocomplete="username" placeholder="0812-3456-7890">
+          </div>
+          <div class="field">
+            <label class="label" for="login-password">Password</label>
+            <input class="input" id="login-password" type="password" autocomplete="current-password" placeholder="Password">
+          </div>
+          <button class="btn primary lg block" type="button">Masuk</button>
+        </form>
+        <p class="small muted mt-3">Belum punya akun? <a href="#register">Daftar akun tenant</a></p>
+        <a class="btn ghost block" href="storefront-catalog.html">Lanjut sebagai tamu</a>
+      </div></div>
+      </section><section class="phone-frame" id="register">
+        <div class="frame-label">/account/register · Buat akun customer</div>
+        <div class="sf-app" data-surface="storefront"><header class="sf-topbar">
+    <div class="row grow" style="gap:6px">
+      <a class="icon-btn" href="storefront-catalog.html" aria-label="Kembali ke katalog"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+      <div class="sf-brandline grow">
+        <div class="grow">
+          <strong>Buat Akun</strong>
+          <span>Dapur Jajan Bandung</span>
+        </div>
+      </div>
+    </div>
+    <div class="sf-actions">
+      
+      <button class="icon-btn" type="button" aria-label="Ganti mode terang atau gelap" title="Mode terang atau gelap"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/></svg></button>
+    </div>
+  </header>
+      <div class="sf-wrap">
+        <h1 class="card-title mt-3" style="font-size:20px">Buat akun customer</h1>
+        <p class="small muted">Opsional. Guest checkout tetap bisa tanpa akun.</p>
+        <form class="form-grid mt-4" action="#" method="post">
+          <div class="field">
+            <label class="label" for="register-name">Nama lengkap</label>
+            <input class="input" id="register-name" autocomplete="name" placeholder="Nama lengkap">
+          </div>
+          <div class="field">
+            <label class="label" for="register-phone">Nomor HP/WhatsApp</label>
+            <input class="input" id="register-phone" inputmode="tel" autocomplete="tel" placeholder="0812-3456-7890">
+          </div>
+          <div class="field">
+            <label class="label" for="register-email">Email (opsional)</label>
+            <input class="input" id="register-email" type="email" autocomplete="email" placeholder="nama@email.com">
+          </div>
+          <div class="field">
+            <label class="label" for="register-password">Password</label>
+            <input class="input" id="register-password" type="password" autocomplete="new-password" placeholder="Minimal 8 karakter">
+          </div>
+          <button class="btn primary lg block" type="button">Daftar</button>
+        </form>
+        <p class="small muted mt-3">Sudah punya akun? <a href="#login">Masuk</a></p>
+      </div></div>
+      </section></div>
+</body>
+</html>
